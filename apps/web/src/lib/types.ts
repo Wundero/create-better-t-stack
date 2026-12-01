@@ -41,11 +41,17 @@ export type StackState = Pick<
   shadcnPointer: boolean;
 };
 
+// `i18nOptions` is a nested value object, not a selectable tech option.
 export type TechCategory = Exclude<
   keyof StackState,
-  "projectName" | "yolo" | "shadcnPreset" | "shadcnBase" | "shadcnRtl" | "shadcnPointer"
+  | "projectName"
+  | "yolo"
+  | "i18nOptions"
+  | "shadcnPreset"
+  | "shadcnBase"
+  | "shadcnRtl"
+  | "shadcnPointer"
 >;
-// `i18nOptions` is a nested value object, not a selectable tech option.
 export type TechCategory = Exclude<keyof StackState, "projectName" | "yolo" | "i18nOptions">;
 type StackOptionIds = {
   [K in TechCategory]: Extract<StackState[K] extends (infer Id)[] ? Id : StackState[K], string>;

@@ -4,6 +4,7 @@ import {
   getPaymentProvider,
   I18nOptionsSchema,
   isPaymentProvider,
+  usesShadcnLocaleDirection,
   type I18nIntegrationId,
   type I18nSurface,
   type PaymentProviderId,
@@ -1067,7 +1068,6 @@ const POLAR_CONVEX_DASHBOARDS = [
   "apps/web/src/app/dashboard/page.tsx",
   "apps/web/src/routes/_auth/dashboard.tsx",
   "apps/web/src/routes/dashboard.tsx",
-] as const;
 
 function patchStripeCheckoutLocale(vfs: VirtualFileSystem, config: ProjectConfig): void {
   const importStatement = `import { getClientLocale } from "@${config.projectName}/i18n/client";`;
@@ -1112,42 +1112,29 @@ function patchPolarAuthClient(vfs: VirtualFileSystem, config: ProjectConfig): vo
     if (!withImports) return undefined;
     return replaceOnce(withImports, original, replacement);
   });
-}
 
 function patchPolarConvexDashboards(vfs: VirtualFileSystem, config: ProjectConfig): void {
-  const importStatement = `import { getClientLocale } from "@${config.projectName}/i18n/client";`;
   const productIdsLine = /^([ \t]*)productIds=\{\[product\.id\]\}$/m;
 
   for (const path of POLAR_CONVEX_DASHBOARDS) {
-    patchFile(vfs, path, (content) => {
-      if (content.includes("getClientLocale")) return undefined;
       if (countOccurrences(content, "productIds={[product.id]}") !== 1) return undefined;
       const withImport = insertAfterOnce(
         content,
         'import { CheckoutLink, CustomerPortalLink } from "@convex-dev/polar/react";',
         `\n${importStatement}`,
-      );
       if (!withImport) return undefined;
       const match = productIdsLine.exec(withImport);
-      if (!match) return undefined;
-      const indent = match[1] ?? "";
       return withImport.replace(
         productIdsLine,
         `${indent}productIds={[product.id]}\n${indent}locale={getClientLocale()}`,
-      );
-    });
-  }
-}
 
 function processPolarCheckoutLocale(ctx: IntegrationContext): void {
   const { vfs, config } = ctx;
   if (config.backend === "convex") {
     patchPolarConvexDashboards(vfs, config);
     return;
-  }
   addWorkspaceDependency(vfs, "packages/auth/package.json", config);
   patchPolarAuthClient(vfs, config);
-}
 
 type PaymentsCheckoutLocaleHandlers = Partial<
   Record<PaymentProviderId, (ctx: IntegrationContext) => void>
@@ -1164,6 +1151,39 @@ function processPaymentsCheckoutLocale(ctx: IntegrationContext): void {
   const { checkoutLocale } = getPaymentProvider(payments);
   if (checkoutLocale === "none") return;
   PAYMENTS_CHECKOUT_LOCALE_HANDLERS[payments]?.(ctx);
+// --- shadcn-direction --------------------------------------------------------
+
+/**
+ * shadcn direction derived from the active locale (task 7.9). The root layout
+ * templates import `LocaleDirectionProvider` whenever
+ * `usesShadcnLocaleDirection` holds; this emits that provider and the shared
+ * `getLocaleDirection` helper. RTL support is auto-enabled when any configured
+ * locale is RTL, and an explicit `shadcn.rtl` still wins for the source locale.
+ */
+function emitShadcnDirectionFiles(ctx: IntegrationContext): void {
+  const { vfs, config, templates } = ctx;
+  if (templates === undefined) return;
+  if (!hasWebReactSurface(config)) return;
+  if (
+    !usesShadcnLocaleDirection({
+      shadcn: config.shadcn,
+      i18n: config.i18n,
+      i18nOptions: config.i18nOptions,
+    })
+  ) {
+
+  processSingleTemplate(
+    vfs,
+    templates,
+    "i18n/integrations/shadcn/direction.ts",
+    "packages/i18n/src/integrations/shadcn-direction.ts",
+    config,
+  );
+
+  const library = config.i18n;
+  if (library === undefined || library === "none") return;
+    `i18n/integrations/shadcn/${library}/locale-direction-provider.tsx`,
+    "apps/web/src/components/locale-direction-provider.tsx",
 }
 
 // --- dispatch ----------------------------------------------------------------
@@ -1184,6 +1204,7 @@ const TEMPLATE_HANDLERS = {
     processEmailLocaleTemplates(vfs, templates, config);
   },
   "turnstile-language": emitTurnstileFiles,
+  "shadcn-direction": emitShadcnDirectionFiles,
 } satisfies IntegrationHandlers;
 
 const DEPENDENCY_HANDLERS = {

@@ -239,6 +239,7 @@ export async function gatherConfig(
         {
           label: "Product",
           prompts: ["auth", "payments", "emails", "addons", "i18n", "i18nOptions", "examples"],
+          prompts: ["auth", "payments", "addons", "i18n", "i18nOptions", "examples", "shadcn"],
         },
         {
           label: "Ship",

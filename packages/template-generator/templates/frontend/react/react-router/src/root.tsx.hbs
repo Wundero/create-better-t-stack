@@ -12,7 +12,8 @@ import Header from "./components/header";
 import { ThemeProvider } from "./components/theme-provider";
 import { ThemeScript } from "@wrksz/themes/script";
 import { Toaster } from "@{{projectName}}/ui/components/sonner";
-{{#if shadcn.rtl}}import { DirectionProvider } from "@{{projectName}}/ui/components/direction";
+{{#if (usesShadcnDirection shadcn i18n i18nOptions)}}import { LocaleDirectionProvider } from "./components/locale-direction-provider";
+{{else if shadcn.rtl}}import { DirectionProvider } from "@{{projectName}}/ui/components/direction";
 {{/if}}{{#if (eq auth "clerk")}}
 {{#if (eq payments "autumn")}}
 import { AutumnProvider } from "autumn-js/react";
@@ -85,7 +86,7 @@ export const links: Route.LinksFunction = () => [
 
 export function Layout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en"{{#if shadcn.rtl}} dir="rtl"{{/if}} suppressHydrationWarning>
+    <html lang="en"{{#unless (usesShadcnDirection shadcn i18n i18nOptions)}}{{#if shadcn.rtl}} dir="rtl"{{/if}}{{/unless}} suppressHydrationWarning>
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -94,10 +95,13 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <ThemeScript attribute="class" defaultTheme="dark" storageKey="vite-ui-theme" />
       </head>
       <body>
-        {{#if shadcn.rtl}}<DirectionProvider direction="rtl">
+        {{#if (usesShadcnDirection shadcn i18n i18nOptions)}}<LocaleDirectionProvider>
+        {{else if shadcn.rtl}}<DirectionProvider direction="rtl">
         {{/if}}{children}
         <ScrollRestoration />
-        <Scripts />{{#if shadcn.rtl}}
+        <Scripts />{{#if (usesShadcnDirection shadcn i18n i18nOptions)}}
+        </LocaleDirectionProvider>
+        {{else if shadcn.rtl}}
         </DirectionProvider>{{/if}}
         <AutumnProvider useBetterAuth={true}>
         {children}

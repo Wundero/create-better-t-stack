@@ -422,758 +422,6 @@ export default defineConfig({
   images: ["public/logo.png"],
 });
 `],
-  ["addons/turnstile/astro/apps/web/src/components/Turnstile.astro.hbs", `{{#if (includes addons "turnstile")}}
----
-interface Props {
-  action?: string;
-}
-
-const { action } = Astro.props;
----
-
-<div class="cf-turnstile-container" data-action={action}></div>
-
-<script>
-{{#if (and i18n (ne i18n "none"))}}
-  import { LOCALE_COOKIE, negotiateLocale } from "@{{projectName}}/i18n/config";
-  import { getTurnstileLanguage } from "@{{projectName}}/i18n/integrations/turnstile";
-
-{{/if}}
-  type TurnstileWidgetId = string;
-
-  interface TurnstileRenderOptions {
-    sitekey: string;
-    action?: string;
-{{#if (and i18n (ne i18n "none"))}}
-    language?: string;
-{{/if}}
-    callback: (token: string) => void;
-    "expired-callback": () => void;
-    "error-callback": () => void;
-  }
-
-  interface TurnstileApi {
-    render: (container: HTMLElement, options: TurnstileRenderOptions) => TurnstileWidgetId;
-    remove: (widgetId: TurnstileWidgetId) => void;
-    reset: (widgetId: TurnstileWidgetId) => void;
-    getResponse: (widgetId?: TurnstileWidgetId) => string | undefined;
-  }
-
-  declare global {
-    interface Window {
-      turnstile?: TurnstileApi;
-      __resetTurnstile?: () => void;
-    }
-  }
-
-  const TURNSTILE_SCRIPT_SRC =
-    "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
-
-  let turnstileScriptPromise: Promise<void> | null = null;
-
-  function loadTurnstileScript(): Promise<void> {
-    if (window.turnstile) {
-      return Promise.resolve();
-    }
-
-    if (turnstileScriptPromise) {
-      return turnstileScriptPromise;
-    }
-
-    turnstileScriptPromise = new Promise<void>((resolve, reject) => {
-      const existingScript = document.querySelector<HTMLScriptElement>(
-        \`script[src="\${TURNSTILE_SCRIPT_SRC}"]\`,
-      );
-
-      if (existingScript) {
-        existingScript.addEventListener("load", () => resolve());
-        existingScript.addEventListener("error", () => {
-          turnstileScriptPromise = null;
-          reject(new Error("Failed to load the Turnstile script"));
-        });
-        return;
-      }
-
-      const script = document.createElement("script");
-      script.src = TURNSTILE_SCRIPT_SRC;
-      script.async = true;
-      script.defer = true;
-      script.addEventListener("load", () => resolve());
-      script.addEventListener("error", () => {
-        turnstileScriptPromise = null;
-        reject(new Error("Failed to load the Turnstile script"));
-      });
-      document.head.appendChild(script);
-    });
-
-    return turnstileScriptPromise;
-  }
-
-{{#if (and i18n (ne i18n "none"))}}
-  function turnstileLanguage(): string {
-    if (typeof window === "undefined") {
-      return "auto";
-    }
-    return getTurnstileLanguage(
-      negotiateLocale({
-        pathname: window.location.pathname,
-        host: window.location.host,
-        stored: window.localStorage.getItem(LOCALE_COOKIE) ?? undefined,
-        system: navigator.language,
-      }),
-    );
-  }
-
-{{/if}}
-  function renderWidget(container: HTMLElement): void {
-    if (container.dataset.turnstileRendered === "true") {
-      return;
-    }
-
-    container.dataset.turnstileRendered = "true";
-
-    void loadTurnstileScript()
-      .then(() => {
-        if (!window.turnstile) {
-          return;
-        }
-
-        const widgetId = window.turnstile.render(container, {
-          sitekey: import.meta.env.PUBLIC_TURNSTILE_SITE_KEY,
-          action: container.dataset.action,
-{{#if (and i18n (ne i18n "none"))}}
-          language: turnstileLanguage(),
-{{/if}}
-          callback: (token) => {
-            document.dispatchEvent(
-              new CustomEvent("turnstile-token", { detail: { token } }),
-            );
-          },
-          "expired-callback": () => {
-            document.dispatchEvent(
-              new CustomEvent("turnstile-token", { detail: { token: null } }),
-            );
-          },
-          "error-callback": () => {
-            document.dispatchEvent(
-              new CustomEvent("turnstile-token", { detail: { token: null } }),
-            );
-          },
-        });
-
-        container.dataset.turnstileWidgetId = widgetId;
-        window.__resetTurnstile = () => {
-          window.turnstile?.reset(widgetId);
-        };
-      })
-      .catch((error) => {
-        container.dataset.turnstileRendered = "false";
-        console.error(error);
-      });
-  }
-
-  function initTurnstileWidgets(): void {
-    document
-      .querySelectorAll<HTMLElement>(".cf-turnstile-container")
-      .forEach(renderWidget);
-  }
-
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", initTurnstileWidgets);
-  } else {
-    initTurnstileWidgets();
-  }
-
-  document.addEventListener("astro:page-load", initTurnstileWidgets);
-</script>
-{{/if}}
-`],
-  ["addons/turnstile/nuxt/apps/web/app/components/Turnstile.client.vue.hbs", `{{#if (includes addons "turnstile")}}
-<script setup lang="ts">
-{{#if (and i18n (ne i18n "none"))}}
-import { LOCALE_COOKIE, negotiateLocale } from "@{{projectName}}/i18n/config"
-import { getTurnstileLanguage } from "@{{projectName}}/i18n/integrations/turnstile"
-{{/if}}
-
-const props = withDefaults(
-  defineProps<{
-    siteKey: string
-    action?: string
-    resetKey?: number
-  }>(),
-  {
-    resetKey: 0,
-  },
-)
-
-const emit = defineEmits<{
-  "update:token": [token: string | null]
-}>()
-
-type TurnstileWidgetId = string
-
-interface TurnstileRenderOptions {
-  sitekey: string
-  action?: string
-{{#if (and i18n (ne i18n "none"))}}
-  language?: string
-{{/if}}
-  callback: (token: string) => void
-  "expired-callback": () => void
-  "error-callback": () => void
-}
-
-interface TurnstileApi {
-  render: (container: HTMLElement, options: TurnstileRenderOptions) => TurnstileWidgetId
-  remove: (widgetId: TurnstileWidgetId) => void
-  reset: (widgetId: TurnstileWidgetId) => void
-}
-
-const TURNSTILE_SCRIPT_SRC = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"
-
-let turnstileScriptPromise: Promise<void> | null = null
-
-function getTurnstile(): TurnstileApi | undefined {
-  if (typeof window === "undefined") {
-    return undefined
-  }
-
-  return (window as Window & { turnstile?: TurnstileApi }).turnstile
-}
-
-function loadTurnstileScript(): Promise<void> {
-  if (typeof window === "undefined") {
-    return Promise.reject(new Error("Turnstile can only load in the browser"))
-  }
-
-  if (getTurnstile()) {
-    return Promise.resolve()
-  }
-
-  if (turnstileScriptPromise) {
-    return turnstileScriptPromise
-  }
-
-  turnstileScriptPromise = new Promise<void>((resolve, reject) => {
-    const existingScript = document.querySelector<HTMLScriptElement>(
-      \`script[src="\${TURNSTILE_SCRIPT_SRC}"]\`,
-    )
-
-    if (existingScript) {
-      existingScript.addEventListener("load", () => resolve())
-      existingScript.addEventListener("error", () => {
-        turnstileScriptPromise = null
-        reject(new Error("Failed to load the Turnstile script"))
-      })
-      return
-    }
-
-    const script = document.createElement("script")
-    script.src = TURNSTILE_SCRIPT_SRC
-    script.async = true
-    script.defer = true
-    script.addEventListener("load", () => resolve())
-    script.addEventListener("error", () => {
-      turnstileScriptPromise = null
-      reject(new Error("Failed to load the Turnstile script"))
-    })
-    document.head.appendChild(script)
-  })
-
-  return turnstileScriptPromise
-}
-
-{{#if (and i18n (ne i18n "none"))}}
-function turnstileLanguage(): string {
-  if (typeof window === "undefined") {
-    return "auto"
-  }
-  return getTurnstileLanguage(
-    negotiateLocale({
-      pathname: window.location.pathname,
-      host: window.location.host,
-      stored: window.localStorage.getItem(LOCALE_COOKIE) ?? undefined,
-      system: navigator.language,
-    }),
-  )
-}
-{{/if}}
-
-const container = ref<HTMLDivElement | null>(null)
-let widgetId: TurnstileWidgetId | null = null
-
-onMounted(() => {
-  if (!container.value) {
-    return
-  }
-
-  void loadTurnstileScript()
-    .then(() => {
-      const turnstile = getTurnstile()
-
-      if (!turnstile || !container.value) {
-        return
-      }
-
-      widgetId = turnstile.render(container.value, {
-        sitekey: props.siteKey,
-        action: props.action,
-{{#if (and i18n (ne i18n "none"))}}
-        language: turnstileLanguage(),
-{{/if}}
-        callback: (token) => emit("update:token", token),
-        "expired-callback": () => emit("update:token", null),
-        "error-callback": () => emit("update:token", null),
-      })
-    })
-    .catch(() => {
-      emit("update:token", null)
-    })
-})
-
-onBeforeUnmount(() => {
-  const turnstile = getTurnstile()
-
-  if (widgetId !== null && turnstile) {
-    turnstile.remove(widgetId)
-  }
-
-  widgetId = null
-})
-
-watch(
-  () => props.resetKey,
-  () => {
-    emit("update:token", null)
-
-    const turnstile = getTurnstile()
-
-    if (widgetId !== null && turnstile) {
-      turnstile.reset(widgetId)
-    }
-  },
-)
-</script>
-
-<template>
-  <div ref="container"></div>
-</template>
-{{/if}}
-`],
-  ["addons/turnstile/react/apps/web/src/components/turnstile-widget.tsx.hbs", `"use client";
-
-import { useEffect, useRef } from "react";
-{{#if (and i18n (ne i18n "none"))}}
-import { LOCALE_COOKIE, negotiateLocale } from "@{{projectName}}/i18n/config";
-import { getTurnstileLanguage } from "@{{projectName}}/i18n/integrations/turnstile";
-{{/if}}
-
-const TURNSTILE_SCRIPT_SRC =
-  "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
-
-type TurnstileWidgetId = string;
-
-interface TurnstileRenderOptions {
-  sitekey: string;
-  action?: string;
-{{#if (and i18n (ne i18n "none"))}}
-  language?: string;
-{{/if}}
-  callback: (token: string) => void;
-  "expired-callback": () => void;
-  "error-callback": () => void;
-}
-
-interface TurnstileApi {
-  render: (container: HTMLElement, options: TurnstileRenderOptions) => TurnstileWidgetId;
-  remove: (widgetId: TurnstileWidgetId) => void;
-  reset: (widgetId: TurnstileWidgetId) => void;
-}
-
-declare global {
-  interface Window {
-    turnstile?: TurnstileApi;
-  }
-}
-
-interface TurnstileWidgetProps {
-  siteKey: string;
-  action?: string;
-  onToken: (token: string | null) => void;
-  resetKey?: number;
-}
-
-let turnstileScriptPromise: Promise<void> | null = null;
-
-function loadTurnstileScript(): Promise<void> {
-  if (typeof window === "undefined") {
-    return Promise.resolve();
-  }
-
-  if (window.turnstile) {
-    return Promise.resolve();
-  }
-
-  if (turnstileScriptPromise) {
-    return turnstileScriptPromise;
-  }
-
-  turnstileScriptPromise = new Promise<void>((resolve, reject) => {
-    const existingScript = document.querySelector<HTMLScriptElement>(
-      \`script[src="\${TURNSTILE_SCRIPT_SRC}"]\`,
-    );
-
-    if (existingScript) {
-      existingScript.addEventListener("load", () => resolve());
-      existingScript.addEventListener("error", () => {
-        turnstileScriptPromise = null;
-        reject(new Error("Failed to load the Turnstile script"));
-      });
-      return;
-    }
-
-    const script = document.createElement("script");
-    script.src = TURNSTILE_SCRIPT_SRC;
-    script.async = true;
-    script.defer = true;
-    script.addEventListener("load", () => resolve());
-    script.addEventListener("error", () => {
-      turnstileScriptPromise = null;
-      reject(new Error("Failed to load the Turnstile script"));
-    });
-    document.head.appendChild(script);
-  });
-
-  return turnstileScriptPromise;
-}
-
-{{#if (and i18n (ne i18n "none"))}}
-function turnstileLanguage(): string {
-  if (typeof window === "undefined") {
-    return "auto";
-  }
-  return getTurnstileLanguage(
-    negotiateLocale({
-      pathname: window.location.pathname,
-      host: window.location.host,
-      stored: window.localStorage.getItem(LOCALE_COOKIE) ?? undefined,
-      system: navigator.language,
-    }),
-  );
-}
-{{/if}}
-
-export function TurnstileWidget({ siteKey, action, onToken, resetKey }: TurnstileWidgetProps) {
-  const containerRef = useRef<HTMLDivElement>(null);
-  const widgetIdRef = useRef<TurnstileWidgetId | null>(null);
-  const onTokenRef = useRef(onToken);
-  const previousResetKeyRef = useRef(resetKey);
-
-  useEffect(() => {
-    onTokenRef.current = onToken;
-  }, [onToken]);
-
-  useEffect(() => {
-    let cancelled = false;
-
-    if (typeof window === "undefined") {
-      return;
-    }
-
-    loadTurnstileScript()
-      .then(() => {
-        if (cancelled || !containerRef.current || !window.turnstile) {
-          return;
-        }
-
-        widgetIdRef.current = window.turnstile.render(containerRef.current, {
-          sitekey: siteKey,
-          action,
-{{#if (and i18n (ne i18n "none"))}}
-          language: turnstileLanguage(),
-{{/if}}
-          callback: (token) => onTokenRef.current(token),
-          "expired-callback": () => onTokenRef.current(null),
-          "error-callback": () => onTokenRef.current(null),
-        });
-      })
-      .catch(() => {
-        onTokenRef.current(null);
-      });
-
-    return () => {
-      cancelled = true;
-      if (widgetIdRef.current !== null && window.turnstile) {
-        window.turnstile.remove(widgetIdRef.current);
-      }
-      widgetIdRef.current = null;
-    };
-  }, [siteKey, action]);
-
-  useEffect(() => {
-    if (previousResetKeyRef.current === resetKey) {
-      return;
-    }
-
-    previousResetKeyRef.current = resetKey;
-    onTokenRef.current(null);
-
-    if (widgetIdRef.current !== null && window.turnstile) {
-      window.turnstile.reset(widgetIdRef.current);
-    }
-  }, [resetKey]);
-
-  return <div ref={containerRef} />;
-}
-`],
-  ["addons/turnstile/solid/apps/web/src/components/Turnstile.tsx.hbs", `import { createEffect, on, onCleanup, onMount } from "solid-js";
-{{#if (and i18n (ne i18n "none"))}}
-import { LOCALE_COOKIE, negotiateLocale } from "@{{projectName}}/i18n/config";
-import { getTurnstileLanguage } from "@{{projectName}}/i18n/integrations/turnstile";
-{{/if}}
-
-type TurnstileWidgetOptions = {
-  sitekey: string;
-  action?: string;
-{{#if (and i18n (ne i18n "none"))}}
-  language?: string;
-{{/if}}
-  callback?: (token: string) => void;
-  "expired-callback"?: () => void;
-  "error-callback"?: () => void;
-};
-
-type TurnstileApi = {
-  render: (container: HTMLElement, options: TurnstileWidgetOptions) => string;
-  reset: (widgetId?: string) => void;
-  remove: (widgetId?: string) => void;
-};
-
-declare global {
-  interface Window {
-    turnstile?: TurnstileApi;
-  }
-}
-
-const SCRIPT_URL = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
-
-// Module-level singleton so multiple widgets share one script load.
-let scriptPromise: Promise<void> | null = null;
-
-function loadScript(): Promise<void> {
-  if (typeof window === "undefined") return Promise.resolve();
-  if (window.turnstile) return Promise.resolve();
-  if (scriptPromise) return scriptPromise;
-
-  scriptPromise = new Promise<void>((resolve, reject) => {
-    const existing = document.querySelector<HTMLScriptElement>(\`script[src="\${SCRIPT_URL}"]\`);
-    if (existing) {
-      existing.addEventListener("load", () => resolve(), { once: true });
-      return;
-    }
-
-    const script = document.createElement("script");
-    script.src = SCRIPT_URL;
-    script.async = true;
-    script.defer = true;
-    script.addEventListener("load", () => resolve(), { once: true });
-    script.addEventListener("error", () => reject(new Error("Failed to load Turnstile")), {
-      once: true,
-    });
-    document.head.appendChild(script);
-  });
-
-  return scriptPromise;
-}
-
-{{#if (and i18n (ne i18n "none"))}}
-function turnstileLanguage(): string {
-  if (typeof window === "undefined") return "auto";
-  return getTurnstileLanguage(
-    negotiateLocale({
-      pathname: window.location.pathname,
-      host: window.location.host,
-      stored: window.localStorage.getItem(LOCALE_COOKIE) ?? undefined,
-      system: navigator.language,
-    }),
-  );
-}
-{{/if}}
-
-export default function Turnstile(props: {
-  siteKey: string;
-  action?: string;
-  onToken: (token: string | null) => void;
-  resetKey?: number;
-}) {
-  let container: HTMLDivElement | undefined;
-  let widgetId: string | undefined;
-  let disposed = false;
-
-  onMount(() => {
-    loadScript()
-      .then(() => {
-        if (disposed || !container || typeof window === "undefined" || !window.turnstile) {
-          return;
-        }
-        widgetId = window.turnstile.render(container, {
-          sitekey: props.siteKey,
-          action: props.action,
-{{#if (and i18n (ne i18n "none"))}}
-          language: turnstileLanguage(),
-{{/if}}
-          callback: (token) => props.onToken(token),
-          "expired-callback": () => props.onToken(null),
-          "error-callback": () => props.onToken(null),
-        });
-      })
-      .catch(() => props.onToken(null));
-  });
-
-  onCleanup(() => {
-    disposed = true;
-    if (widgetId && typeof window !== "undefined" && window.turnstile) {
-      window.turnstile.remove(widgetId);
-    }
-  });
-
-  createEffect(
-    on(
-      () => props.resetKey,
-      () => {
-        if (!widgetId || typeof window === "undefined" || !window.turnstile) return;
-        props.onToken(null);
-        window.turnstile.reset(widgetId);
-      },
-      { defer: true },
-    ),
-  );
-
-  return <div ref={container} />;
-}
-`],
-  ["addons/turnstile/svelte/apps/web/src/components/Turnstile.svelte.hbs", `<script lang="ts">
-	import { onDestroy, onMount } from 'svelte';
-{{#if (and i18n (ne i18n "none"))}}
-	import { LOCALE_COOKIE, negotiateLocale } from '@{{projectName}}/i18n/config';
-	import { getTurnstileLanguage } from '@{{projectName}}/i18n/integrations/turnstile';
-{{/if}}
-
-	export let siteKey: string;
-	export let action: string | undefined = undefined;
-	export let resetKey = 0;
-	export let onToken: (token: string | null) => void = () => {};
-
-	type TurnstileWidgetOptions = {
-		sitekey: string;
-		action?: string;
-{{#if (and i18n (ne i18n "none"))}}
-		language?: string;
-{{/if}}
-		callback?: (token: string) => void;
-		'expired-callback'?: () => void;
-		'error-callback'?: () => void;
-	};
-
-	type TurnstileApi = {
-		render: (container: HTMLElement, options: TurnstileWidgetOptions) => string;
-		reset: (widgetId?: string) => void;
-		remove: (widgetId?: string) => void;
-	};
-
-	declare global {
-		interface Window {
-			turnstile?: TurnstileApi;
-		}
-	}
-
-	const SCRIPT_URL = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
-
-	let scriptPromise: Promise<void> | null = null;
-
-	let container: HTMLDivElement | undefined = undefined;
-	let widgetId: string | undefined = undefined;
-
-	function loadScript(): Promise<void> {
-		if (typeof window === 'undefined') return Promise.resolve();
-		if (window.turnstile) return Promise.resolve();
-		if (scriptPromise) return scriptPromise;
-
-		scriptPromise = new Promise<void>((resolve, reject) => {
-			const existing = document.querySelector<HTMLScriptElement>(\`script[src="\${SCRIPT_URL}"]\`);
-			if (existing) {
-				existing.addEventListener('load', () => resolve(), { once: true });
-				return;
-			}
-
-			const script = document.createElement('script');
-			script.src = SCRIPT_URL;
-			script.async = true;
-			script.defer = true;
-			script.addEventListener('load', () => resolve(), { once: true });
-			script.addEventListener('error', () => reject(new Error('Failed to load Turnstile')), {
-				once: true,
-			});
-			document.head.appendChild(script);
-		});
-
-		return scriptPromise;
-	}
-
-{{#if (and i18n (ne i18n "none"))}}
-	function turnstileLanguage(): string {
-		if (typeof window === 'undefined') return 'auto';
-		return getTurnstileLanguage(
-			negotiateLocale({
-				pathname: window.location.pathname,
-				host: window.location.host,
-				stored: window.localStorage.getItem(LOCALE_COOKIE) ?? undefined,
-				system: navigator.language,
-			}),
-		);
-	}
-{{/if}}
-
-	onMount(() => {
-		let cancelled = false;
-
-		loadScript()
-			.then(() => {
-				if (cancelled || !container || typeof window === 'undefined' || !window.turnstile) {
-					return;
-				}
-				widgetId = window.turnstile.render(container, {
-					sitekey: siteKey,
-					action,
-{{#if (and i18n (ne i18n "none"))}}
-					language: turnstileLanguage(),
-{{/if}}
-					callback: (token) => onToken(token),
-					'expired-callback': () => onToken(null),
-					'error-callback': () => onToken(null),
-				});
-			})
-			.catch(() => onToken(null));
-
-		return () => {
-			cancelled = true;
-		};
-	});
-
-	onDestroy(() => {
-		if (widgetId && typeof window !== 'undefined' && window.turnstile) {
-			window.turnstile.remove(widgetId);
-		}
-	});
-
-	$: if (resetKey > 0 && widgetId && typeof window !== 'undefined' && window.turnstile) {
-		onToken(null);
-		window.turnstile.reset(widgetId);
-	}
-</script>
-
-<div bind:this={container}></div>
-`],
   ["api/orpc/context.ts.hbs", `import type { Context as ApiContext } from "@{{projectName}}/api/context";
 {{#if (ne database "none")}}
 import { {{#if (or (eq runtime "workers") (eq serverDeploy "cloudflare") (and (eq backend "self") (eq webDeploy "cloudflare")))}}getDb{{else}}db{{/if}} } from "@{{projectName}}/app-services";
@@ -9405,9 +8653,6 @@ report.[0-9]_.[0-9]_.[0-9]_.[0-9]_.json
   "devDependencies": {}
 }`],
   ["auth/better-auth/server/base/src/index.ts.hbs", `import { betterAuth } from "better-auth";
-{{#if (includes addons "turnstile")}}
-import { captcha } from "better-auth/plugins";
-{{/if}}
 {{#if (eq orm "prisma")}}
 import { prismaAdapter } from "better-auth/adapters/prisma";
 {{else if (eq orm "drizzle")}}
@@ -9433,9 +8678,6 @@ export type AuthConfig = {
 {{#if (eq payments "polar")}}
   POLAR_ACCESS_TOKEN: string;
   POLAR_SUCCESS_URL: string;
-{{/if}}
-{{#if (includes addons "turnstile")}}
-  TURNSTILE_SECRET_KEY: string;
 {{/if}}
 };
 
@@ -9475,13 +8717,6 @@ export function createAuth(env: AuthConfig{{#if (ne database "none")}}, database
     },
 {{/if}}
     plugins: [
-{{#if (includes addons "turnstile")}}
-      captcha({
-        provider: "cloudflare-turnstile",
-        secretKey: env.TURNSTILE_SECRET_KEY,
-        endpoints: ["/sign-in/email", "/sign-up/email"],
-      }),
-{{/if}}
 {{#if (eq payments "polar")}}
       polar({
         client: createPolarClient(env),
@@ -10179,9 +9414,6 @@ model Verification {
 `],
   ["auth/better-auth/web/astro/src/components/SignInForm.astro.hbs", `---
 import { authClient } from "../lib/auth-client";
-{{#if (includes addons "turnstile")}}
-import Turnstile from "./Turnstile.astro";
-{{/if}}
 ---
 
 <div class="mx-auto mt-10 w-full max-w-md p-6">
@@ -10213,9 +9445,6 @@ import Turnstile from "./Turnstile.astro";
       />
       <p id="password-error" class="text-sm text-red-500 hidden"></p>
     </div>
-    {{#if (includes addons "turnstile")}}
-    <Turnstile action="sign-in" />
-    {{/if}}
 
     <p id="form-error" class="text-sm text-red-500 hidden"></p>
 
@@ -10242,14 +9471,6 @@ import Turnstile from "./Turnstile.astro";
   const passwordInput = document.getElementById("password") as HTMLInputElement;
   const formError = document.getElementById("form-error") as HTMLParagraphElement;
   const submitButton = form.querySelector('button[type="submit"]') as HTMLButtonElement;
-{{#if (includes addons "turnstile")}}
-  const getTurnstileToken = () => window.turnstile?.getResponse?.() ?? null;
-  submitButton.disabled = !getTurnstileToken();
-  document.addEventListener("turnstile-token", (event) => {
-    const token = (event as CustomEvent<{ token: string | null }>).detail?.token ?? null;
-    submitButton.disabled = !token;
-  });
-{{/if}}
 
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -10259,16 +9480,10 @@ import Turnstile from "./Turnstile.astro";
     submitButton.textContent = "Signing in...";
 
     try {
-{{#if (includes addons "turnstile")}}
-      const token = getTurnstileToken();
-{{/if}}
       await authClient.signIn.email(
         {
           email: emailInput.value,
           password: passwordInput.value,
-{{#if (includes addons "turnstile")}}
-          fetchOptions: { headers: token ? { "x-captcha-response": token } : undefined },
-{{/if}}
         },
         {
           onSuccess: () => {
@@ -10277,9 +9492,6 @@ import Turnstile from "./Turnstile.astro";
           onError: (ctx) => {
             formError.textContent = ctx.error.message || "Sign in failed. Please try again.";
             formError.classList.remove("hidden");
-{{#if (includes addons "turnstile")}}
-            window.__resetTurnstile?.();
-{{/if}}
           },
         }
       );
@@ -10287,11 +9499,7 @@ import Turnstile from "./Turnstile.astro";
       formError.textContent = "An unexpected error occurred.";
       formError.classList.remove("hidden");
     } finally {
-{{#if (includes addons "turnstile")}}
-      submitButton.disabled = !getTurnstileToken();
-{{else}}
       submitButton.disabled = false;
-{{/if}}
       submitButton.textContent = "Sign In";
     }
   });
@@ -10299,9 +9507,6 @@ import Turnstile from "./Turnstile.astro";
 `],
   ["auth/better-auth/web/astro/src/components/SignUpForm.astro.hbs", `---
 import { authClient } from "../lib/auth-client";
-{{#if (includes addons "turnstile")}}
-import Turnstile from "./Turnstile.astro";
-{{/if}}
 ---
 
 <div class="mx-auto mt-10 w-full max-w-md p-6">
@@ -10345,9 +9550,6 @@ import Turnstile from "./Turnstile.astro";
       />
       <p class="text-xs text-neutral-500">Must be at least 8 characters</p>
     </div>
-    {{#if (includes addons "turnstile")}}
-    <Turnstile action="sign-up" />
-    {{/if}}
 
     <p id="form-error" class="text-sm text-red-500 hidden"></p>
 
@@ -10375,14 +9577,6 @@ import Turnstile from "./Turnstile.astro";
   const passwordInput = document.getElementById("password") as HTMLInputElement;
   const formError = document.getElementById("form-error") as HTMLParagraphElement;
   const submitButton = form.querySelector('button[type="submit"]') as HTMLButtonElement;
-{{#if (includes addons "turnstile")}}
-  const getTurnstileToken = () => window.turnstile?.getResponse?.() ?? null;
-  submitButton.disabled = !getTurnstileToken();
-  document.addEventListener("turnstile-token", (event) => {
-    const token = (event as CustomEvent<{ token: string | null }>).detail?.token ?? null;
-    submitButton.disabled = !token;
-  });
-{{/if}}
 
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -10392,17 +9586,11 @@ import Turnstile from "./Turnstile.astro";
     submitButton.textContent = "Creating account...";
 
     try {
-{{#if (includes addons "turnstile")}}
-      const token = getTurnstileToken();
-{{/if}}
       await authClient.signUp.email(
         {
           name: nameInput.value,
           email: emailInput.value,
           password: passwordInput.value,
-{{#if (includes addons "turnstile")}}
-          fetchOptions: { headers: token ? { "x-captcha-response": token } : undefined },
-{{/if}}
         },
         {
           onSuccess: () => {
@@ -10411,9 +9599,6 @@ import Turnstile from "./Turnstile.astro";
           onError: (ctx) => {
             formError.textContent = ctx.error.message || "Sign up failed. Please try again.";
             formError.classList.remove("hidden");
-{{#if (includes addons "turnstile")}}
-            window.__resetTurnstile?.();
-{{/if}}
           },
         }
       );
@@ -10421,11 +9606,7 @@ import Turnstile from "./Turnstile.astro";
       formError.textContent = "An unexpected error occurred.";
       formError.classList.remove("hidden");
     } finally {
-{{#if (includes addons "turnstile")}}
-      submitButton.disabled = !getTurnstileToken();
-{{else}}
       submitButton.disabled = false;
-{{/if}}
       submitButton.textContent = "Sign Up";
     }
   });
@@ -10632,11 +9813,6 @@ const emit = defineEmits(['switchToSignUp'])
 
 const toast = useToast()
 const loading = ref(false)
-{{#if (includes addons "turnstile")}}
-const turnstileToken = ref<string | null>(null)
-const turnstileResetKey = ref(0)
-const turnstileSiteKey = useRuntimeConfig().public.turnstileSiteKey
-{{/if}}
 
 const fields: AuthFormField[] = [
   {
@@ -10671,11 +9847,6 @@ async function onSubmit(event: FormSubmitEvent<Schema>) {
       {
         email: event.data.email,
         password: event.data.password,
-{{#if (includes addons "turnstile")}}
-        fetchOptions: turnstileToken.value
-          ? { headers: { "x-captcha-response": turnstileToken.value } }
-          : undefined,
-{{/if}}
       },
       {
         onSuccess: () => {
@@ -10684,10 +9855,6 @@ async function onSubmit(event: FormSubmitEvent<Schema>) {
         },
         onError: (error) => {
           toast.add({ title: 'Sign in failed', description: error.error.message })
-{{#if (includes addons "turnstile")}}
-          turnstileToken.value = null
-          turnstileResetKey.value += 1
-{{/if}}
         },
       },
     )
@@ -10707,7 +9874,7 @@ async function onSubmit(event: FormSubmitEvent<Schema>) {
         :fields="fields"
         title="Welcome Back"
         icon="i-lucide-log-in"
-        :submit="{ label: 'Sign In', loading{{#if (includes addons "turnstile")}}, disabled: !turnstileToken{{/if}} }"
+        :submit="{ label: 'Sign In', loading }"
         @submit="onSubmit"
       >
         <template #description>
@@ -10716,16 +9883,6 @@ async function onSubmit(event: FormSubmitEvent<Schema>) {
             Sign Up
           </ULink>
         </template>
-{{#if (includes addons "turnstile")}}
-        <template #footer>
-          <Turnstile
-            :site-key="turnstileSiteKey"
-            action="sign-in"
-            @update:token="(t) => (turnstileToken = t)"
-            :reset-key="turnstileResetKey"
-          />
-        </template>
-{{/if}}
       </UAuthForm>
     </UPageCard>
   </div>
@@ -10741,11 +9898,6 @@ const emit = defineEmits(['switchToSignIn'])
 
 const toast = useToast()
 const loading = ref(false)
-{{#if (includes addons "turnstile")}}
-const turnstileToken = ref<string | null>(null)
-const turnstileResetKey = ref(0)
-const turnstileSiteKey = useRuntimeConfig().public.turnstileSiteKey
-{{/if}}
 
 const fields: AuthFormField[] = [
   {
@@ -10790,11 +9942,6 @@ async function onSubmit(event: FormSubmitEvent<Schema>) {
         name: event.data.name,
         email: event.data.email,
         password: event.data.password,
-{{#if (includes addons "turnstile")}}
-        fetchOptions: turnstileToken.value
-          ? { headers: { "x-captcha-response": turnstileToken.value } }
-          : undefined,
-{{/if}}
       },
       {
         onSuccess: () => {
@@ -10803,10 +9950,6 @@ async function onSubmit(event: FormSubmitEvent<Schema>) {
         },
         onError: (error) => {
           toast.add({ title: 'Sign up failed', description: error.error.message })
-{{#if (includes addons "turnstile")}}
-          turnstileToken.value = null
-          turnstileResetKey.value += 1
-{{/if}}
         },
       },
     )
@@ -10826,7 +9969,7 @@ async function onSubmit(event: FormSubmitEvent<Schema>) {
         :fields="fields"
         title="Create Account"
         icon="i-lucide-user-plus"
-        :submit="{ label: 'Sign Up', loading{{#if (includes addons "turnstile")}}, disabled: !turnstileToken{{/if}} }"
+        :submit="{ label: 'Sign Up', loading }"
         @submit="onSubmit"
       >
         <template #description>
@@ -10835,16 +9978,6 @@ async function onSubmit(event: FormSubmitEvent<Schema>) {
             Sign In
           </ULink>
         </template>
-{{#if (includes addons "turnstile")}}
-        <template #footer>
-          <Turnstile
-            :site-key="turnstileSiteKey"
-            action="sign-up"
-            @update:token="(t) => (turnstileToken = t)"
-            :reset-key="turnstileResetKey"
-          />
-        </template>
-{{/if}}
       </UAuthForm>
     </UPageCard>
   </div>
@@ -11302,10 +10435,6 @@ import { Button } from "@{{projectName}}/ui/components/button";
 import { Input } from "@{{projectName}}/ui/components/input";
 import { Label } from "@{{projectName}}/ui/components/label";
 import { useRouter } from "next/navigation";
-{{#if (includes addons "turnstile")}}
-import { useState } from "react";
-import { TurnstileWidget } from "./turnstile-widget";
-{{/if}}
 
 export default function SignInForm({
   onSwitchToSignUp,
@@ -11314,10 +10443,6 @@ export default function SignInForm({
 }) {
   const router = useRouter()
   const { isPending } = authClient.useSession();
-{{#if (includes addons "turnstile")}}
-  const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
-  const [turnstileResetKey, setTurnstileResetKey] = useState(0);
-{{/if}}
 
   const form = useForm({
     defaultValues: {
@@ -11329,9 +10454,6 @@ export default function SignInForm({
         {
           email: value.email,
           password: value.password,
-{{#if (includes addons "turnstile")}}
-          fetchOptions: turnstileToken ? { headers: { "x-captcha-response": turnstileToken } } : undefined,
-{{/if}}
         },
         {
           onSuccess: () => {
@@ -11340,10 +10462,6 @@ export default function SignInForm({
           },
           onError: (error) => {
             toast.error(error.error.message || error.error.statusText);
-{{#if (includes addons "turnstile")}}
-            setTurnstileToken(null);
-            setTurnstileResetKey((key) => key + 1);
-{{/if}}
           },
         },
       );
@@ -11418,24 +10536,12 @@ export default function SignInForm({
           </form.Field>
         </div>
 
-{{#if (includes addons "turnstile")}}
-        <TurnstileWidget
-          siteKey={process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY!}
-          action="sign-in"
-          onToken={setTurnstileToken}
-          resetKey={turnstileResetKey}
-        />
-{{/if}}
         <form.Subscribe selector={(state) => ({ canSubmit: state.canSubmit, isSubmitting: state.isSubmitting })}>
           {({ canSubmit, isSubmitting }) => (
             <Button
               type="submit"
               className="w-full"
-{{#if (includes addons "turnstile")}}
-              disabled={!canSubmit || isSubmitting || !turnstileToken}
-{{else}}
               disabled={!canSubmit || isSubmitting}
-{{/if}}
             >
               {isSubmitting ? "Submitting..." : "Sign In"}
             </Button>
@@ -11465,10 +10571,6 @@ import { Button } from "@{{projectName}}/ui/components/button";
 import { Input } from "@{{projectName}}/ui/components/input";
 import { Label } from "@{{projectName}}/ui/components/label";
 import { useRouter } from "next/navigation";
-{{#if (includes addons "turnstile")}}
-import { useState } from "react";
-import { TurnstileWidget } from "./turnstile-widget";
-{{/if}}
 
 export default function SignUpForm({
   onSwitchToSignIn,
@@ -11477,10 +10579,6 @@ export default function SignUpForm({
 }) {
   const router = useRouter();
   const { isPending } = authClient.useSession();
-{{#if (includes addons "turnstile")}}
-  const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
-  const [turnstileResetKey, setTurnstileResetKey] = useState(0);
-{{/if}}
 
   const form = useForm({
     defaultValues: {
@@ -11494,9 +10592,6 @@ export default function SignUpForm({
           email: value.email,
           password: value.password,
           name: value.name,
-{{#if (includes addons "turnstile")}}
-          fetchOptions: turnstileToken ? { headers: { "x-captcha-response": turnstileToken } } : undefined,
-{{/if}}
         },
         {
           onSuccess: () => {
@@ -11505,10 +10600,6 @@ export default function SignUpForm({
           },
           onError: (error) => {
             toast.error(error.error.message || error.error.statusText);
-{{#if (includes addons "turnstile")}}
-            setTurnstileToken(null);
-            setTurnstileResetKey((key) => key + 1);
-{{/if}}
           },
         },
       );
@@ -11606,24 +10697,12 @@ export default function SignUpForm({
           </form.Field>
         </div>
 
-{{#if (includes addons "turnstile")}}
-        <TurnstileWidget
-          siteKey={process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY!}
-          action="sign-up"
-          onToken={setTurnstileToken}
-          resetKey={turnstileResetKey}
-        />
-{{/if}}
         <form.Subscribe selector={(state) => ({ canSubmit: state.canSubmit, isSubmitting: state.isSubmitting })}>
           {({ canSubmit, isSubmitting }) => (
             <Button
               type="submit"
               className="w-full"
-{{#if (includes addons "turnstile")}}
-              disabled={!canSubmit || isSubmitting || !turnstileToken}
-{{else}}
               disabled={!canSubmit || isSubmitting}
-{{/if}}
             >
               {isSubmitting ? "Submitting..." : "Sign Up"}
             </Button>
@@ -11716,10 +10795,6 @@ import Loader from "./loader";
 import { Button } from "@{{projectName}}/ui/components/button";
 import { Input } from "@{{projectName}}/ui/components/input";
 import { Label } from "@{{projectName}}/ui/components/label";
-{{#if (includes addons "turnstile")}}
-import { useState } from "react";
-import { TurnstileWidget } from "./turnstile-widget";
-{{/if}}
 
 export default function SignInForm({
   onSwitchToSignUp,
@@ -11728,10 +10803,6 @@ export default function SignInForm({
 }) {
   const navigate = useNavigate();
   const { isPending, refetch } = authClient.useSession();
-{{#if (includes addons "turnstile")}}
-  const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
-  const [turnstileResetKey, setTurnstileResetKey] = useState(0);
-{{/if}}
 
   const form = useForm({
     defaultValues: {
@@ -11743,9 +10814,6 @@ export default function SignInForm({
         {
           email: value.email,
           password: value.password,
-{{#if (includes addons "turnstile")}}
-          fetchOptions: turnstileToken ? { headers: { "x-captcha-response": turnstileToken } } : undefined,
-{{/if}}
         },
         {
           onSuccess: async () => {
@@ -11755,10 +10823,6 @@ export default function SignInForm({
           },
           onError: (error) => {
             toast.error(error.error.message || error.error.statusText);
-{{#if (includes addons "turnstile")}}
-            setTurnstileToken(null);
-            setTurnstileResetKey((key) => key + 1);
-{{/if}}
           },
         }
       );
@@ -11833,24 +10897,12 @@ export default function SignInForm({
           </form.Field>
         </div>
 
-{{#if (includes addons "turnstile")}}
-        <TurnstileWidget
-          siteKey={import.meta.env.VITE_TURNSTILE_SITE_KEY}
-          action="sign-in"
-          onToken={setTurnstileToken}
-          resetKey={turnstileResetKey}
-        />
-{{/if}}
         <form.Subscribe selector={(state) => ({ canSubmit: state.canSubmit, isSubmitting: state.isSubmitting })}>
           {({ canSubmit, isSubmitting }) => (
             <Button
               type="submit"
               className="w-full"
-{{#if (includes addons "turnstile")}}
-              disabled={!canSubmit || isSubmitting || !turnstileToken}
-{{else}}
               disabled={!canSubmit || isSubmitting}
-{{/if}}
             >
               {isSubmitting ? "Submitting..." : "Sign In"}
             </Button>
@@ -11880,10 +10932,6 @@ import Loader from "./loader";
 import { Button } from "@{{projectName}}/ui/components/button";
 import { Input } from "@{{projectName}}/ui/components/input";
 import { Label } from "@{{projectName}}/ui/components/label";
-{{#if (includes addons "turnstile")}}
-import { useState } from "react";
-import { TurnstileWidget } from "./turnstile-widget";
-{{/if}}
 
 export default function SignUpForm({
   onSwitchToSignIn,
@@ -11892,10 +10940,6 @@ export default function SignUpForm({
 }) {
   const navigate = useNavigate();
   const { isPending, refetch } = authClient.useSession();
-{{#if (includes addons "turnstile")}}
-  const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
-  const [turnstileResetKey, setTurnstileResetKey] = useState(0);
-{{/if}}
 
   const form = useForm({
     defaultValues: {
@@ -11909,9 +10953,6 @@ export default function SignUpForm({
           email: value.email,
           password: value.password,
           name: value.name,
-{{#if (includes addons "turnstile")}}
-          fetchOptions: turnstileToken ? { headers: { "x-captcha-response": turnstileToken } } : undefined,
-{{/if}}
         },
         {
           onSuccess: async () => {
@@ -11921,10 +10962,6 @@ export default function SignUpForm({
           },
           onError: (error) => {
             toast.error(error.error.message || error.error.statusText);
-{{#if (includes addons "turnstile")}}
-            setTurnstileToken(null);
-            setTurnstileResetKey((key) => key + 1);
-{{/if}}
           },
         }
       );
@@ -12022,24 +11059,12 @@ export default function SignUpForm({
           </form.Field>
         </div>
 
-{{#if (includes addons "turnstile")}}
-        <TurnstileWidget
-          siteKey={import.meta.env.VITE_TURNSTILE_SITE_KEY}
-          action="sign-up"
-          onToken={setTurnstileToken}
-          resetKey={turnstileResetKey}
-        />
-{{/if}}
         <form.Subscribe selector={(state) => ({ canSubmit: state.canSubmit, isSubmitting: state.isSubmitting })}>
           {({ canSubmit, isSubmitting }) => (
             <Button
               type="submit"
               className="w-full"
-{{#if (includes addons "turnstile")}}
-              disabled={!canSubmit || isSubmitting || !turnstileToken}
-{{else}}
               disabled={!canSubmit || isSubmitting}
-{{/if}}
             >
               {isSubmitting ? "Submitting..." : "Sign Up"}
             </Button>
@@ -12224,20 +11249,12 @@ import Loader from "./loader";
 import { Button } from "@{{projectName}}/ui/components/button";
 import { Input } from "@{{projectName}}/ui/components/input";
 import { Label } from "@{{projectName}}/ui/components/label";
-{{#if (includes addons "turnstile")}}
-import { useState } from "react";
-import { TurnstileWidget } from "./turnstile-widget";
-{{/if}}
 
 export default function SignInForm({ onSwitchToSignUp }: { onSwitchToSignUp: () => void }) {
   const navigate = useNavigate({
     from: "/",
   });
   const { isPending } = authClient.useSession();
-{{#if (includes addons "turnstile")}}
-  const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
-  const [turnstileResetKey, setTurnstileResetKey] = useState(0);
-{{/if}}
 
   const form = useForm({
     defaultValues: {
@@ -12249,9 +11266,6 @@ export default function SignInForm({ onSwitchToSignUp }: { onSwitchToSignUp: () 
         {
           email: value.email,
           password: value.password,
-{{#if (includes addons "turnstile")}}
-          fetchOptions: turnstileToken ? { headers: { "x-captcha-response": turnstileToken } } : undefined,
-{{/if}}
         },
         {
           onSuccess: () => {
@@ -12262,10 +11276,6 @@ export default function SignInForm({ onSwitchToSignUp }: { onSwitchToSignUp: () 
           },
           onError: (error) => {
             toast.error(error.error.message || error.error.statusText);
-{{#if (includes addons "turnstile")}}
-            setTurnstileToken(null);
-            setTurnstileResetKey((key) => key + 1);
-{{/if}}
           },
         },
       );
@@ -12340,24 +11350,12 @@ export default function SignInForm({ onSwitchToSignUp }: { onSwitchToSignUp: () 
           </form.Field>
         </div>
 
-{{#if (includes addons "turnstile")}}
-        <TurnstileWidget
-          siteKey={import.meta.env.VITE_TURNSTILE_SITE_KEY}
-          action="sign-in"
-          onToken={setTurnstileToken}
-          resetKey={turnstileResetKey}
-        />
-{{/if}}
         <form.Subscribe selector={(state) => ({ canSubmit: state.canSubmit, isSubmitting: state.isSubmitting })}>
           {({ canSubmit, isSubmitting }) => (
             <Button
               type="submit"
               className="w-full"
-{{#if (includes addons "turnstile")}}
-              disabled={!canSubmit || isSubmitting || !turnstileToken}
-{{else}}
               disabled={!canSubmit || isSubmitting}
-{{/if}}
             >
               {isSubmitting ? "Submitting..." : "Sign In"}
             </Button>
@@ -12387,20 +11385,12 @@ import Loader from "./loader";
 import { Button } from "@{{projectName}}/ui/components/button";
 import { Input } from "@{{projectName}}/ui/components/input";
 import { Label } from "@{{projectName}}/ui/components/label";
-{{#if (includes addons "turnstile")}}
-import { useState } from "react";
-import { TurnstileWidget } from "./turnstile-widget";
-{{/if}}
 
 export default function SignUpForm({ onSwitchToSignIn }: { onSwitchToSignIn: () => void }) {
   const navigate = useNavigate({
     from: "/",
   });
   const { isPending } = authClient.useSession();
-{{#if (includes addons "turnstile")}}
-  const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
-  const [turnstileResetKey, setTurnstileResetKey] = useState(0);
-{{/if}}
 
   const form = useForm({
     defaultValues: {
@@ -12414,9 +11404,6 @@ export default function SignUpForm({ onSwitchToSignIn }: { onSwitchToSignIn: () 
           email: value.email,
           password: value.password,
           name: value.name,
-{{#if (includes addons "turnstile")}}
-          fetchOptions: turnstileToken ? { headers: { "x-captcha-response": turnstileToken } } : undefined,
-{{/if}}
         },
         {
           onSuccess: () => {
@@ -12427,10 +11414,6 @@ export default function SignUpForm({ onSwitchToSignIn }: { onSwitchToSignIn: () 
           },
           onError: (error) => {
             toast.error(error.error.message || error.error.statusText);
-{{#if (includes addons "turnstile")}}
-            setTurnstileToken(null);
-            setTurnstileResetKey((key) => key + 1);
-{{/if}}
           },
         },
       );
@@ -12528,24 +11511,12 @@ export default function SignUpForm({ onSwitchToSignIn }: { onSwitchToSignIn: () 
           </form.Field>
         </div>
 
-{{#if (includes addons "turnstile")}}
-        <TurnstileWidget
-          siteKey={import.meta.env.VITE_TURNSTILE_SITE_KEY}
-          action="sign-up"
-          onToken={setTurnstileToken}
-          resetKey={turnstileResetKey}
-        />
-{{/if}}
         <form.Subscribe selector={(state) => ({ canSubmit: state.canSubmit, isSubmitting: state.isSubmitting })}>
           {({ canSubmit, isSubmitting }) => (
             <Button
               type="submit"
               className="w-full"
-{{#if (includes addons "turnstile")}}
-              disabled={!canSubmit || isSubmitting || !turnstileToken}
-{{else}}
               disabled={!canSubmit || isSubmitting}
-{{/if}}
             >
               {isSubmitting ? "Submitting..." : "Sign Up"}
             </Button>
@@ -12739,20 +11710,12 @@ import Loader from "./loader";
 import { Button } from "@{{projectName}}/ui/components/button";
 import { Input } from "@{{projectName}}/ui/components/input";
 import { Label } from "@{{projectName}}/ui/components/label";
-{{#if (includes addons "turnstile")}}
-import { useState } from "react";
-import { TurnstileWidget } from "./turnstile-widget";
-{{/if}}
 
 export default function SignInForm({ onSwitchToSignUp }: { onSwitchToSignUp: () => void }) {
   const navigate = useNavigate({
     from: "/",
   });
   const { isPending } = authClient.useSession();
-{{#if (includes addons "turnstile")}}
-  const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
-  const [turnstileResetKey, setTurnstileResetKey] = useState(0);
-{{/if}}
 
   const form = useForm({
     defaultValues: {
@@ -12764,9 +11727,6 @@ export default function SignInForm({ onSwitchToSignUp }: { onSwitchToSignUp: () 
         {
           email: value.email,
           password: value.password,
-{{#if (includes addons "turnstile")}}
-          fetchOptions: turnstileToken ? { headers: { "x-captcha-response": turnstileToken } } : undefined,
-{{/if}}
         },
         {
           onSuccess: () => {
@@ -12777,10 +11737,6 @@ export default function SignInForm({ onSwitchToSignUp }: { onSwitchToSignUp: () 
           },
           onError: (error) => {
             toast.error(error.error.message || error.error.statusText);
-{{#if (includes addons "turnstile")}}
-            setTurnstileToken(null);
-            setTurnstileResetKey((key) => key + 1);
-{{/if}}
           },
         },
       );
@@ -12855,24 +11811,12 @@ export default function SignInForm({ onSwitchToSignUp }: { onSwitchToSignUp: () 
           </form.Field>
         </div>
 
-{{#if (includes addons "turnstile")}}
-        <TurnstileWidget
-          siteKey={import.meta.env.VITE_TURNSTILE_SITE_KEY}
-          action="sign-in"
-          onToken={setTurnstileToken}
-          resetKey={turnstileResetKey}
-        />
-{{/if}}
         <form.Subscribe selector={(state) => ({ canSubmit: state.canSubmit, isSubmitting: state.isSubmitting })}>
           {({ canSubmit, isSubmitting }) => (
             <Button
               type="submit"
               className="w-full"
-{{#if (includes addons "turnstile")}}
-              disabled={!canSubmit || isSubmitting || !turnstileToken}
-{{else}}
               disabled={!canSubmit || isSubmitting}
-{{/if}}
             >
               {isSubmitting ? "Submitting..." : "Sign In"}
             </Button>
@@ -12902,20 +11846,12 @@ import Loader from "./loader";
 import { Button } from "@{{projectName}}/ui/components/button";
 import { Input } from "@{{projectName}}/ui/components/input";
 import { Label } from "@{{projectName}}/ui/components/label";
-{{#if (includes addons "turnstile")}}
-import { useState } from "react";
-import { TurnstileWidget } from "./turnstile-widget";
-{{/if}}
 
 export default function SignUpForm({ onSwitchToSignIn }: { onSwitchToSignIn: () => void }) {
   const navigate = useNavigate({
     from: "/",
   });
   const { isPending } = authClient.useSession();
-{{#if (includes addons "turnstile")}}
-  const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
-  const [turnstileResetKey, setTurnstileResetKey] = useState(0);
-{{/if}}
 
   const form = useForm({
     defaultValues: {
@@ -12929,9 +11865,6 @@ export default function SignUpForm({ onSwitchToSignIn }: { onSwitchToSignIn: () 
           email: value.email,
           password: value.password,
           name: value.name,
-{{#if (includes addons "turnstile")}}
-          fetchOptions: turnstileToken ? { headers: { "x-captcha-response": turnstileToken } } : undefined,
-{{/if}}
         },
         {
           onSuccess: () => {
@@ -12942,10 +11875,6 @@ export default function SignUpForm({ onSwitchToSignIn }: { onSwitchToSignIn: () 
           },
           onError: (error) => {
             toast.error(error.error.message || error.error.statusText);
-{{#if (includes addons "turnstile")}}
-            setTurnstileToken(null);
-            setTurnstileResetKey((key) => key + 1);
-{{/if}}
           },
         },
       );
@@ -13043,24 +11972,12 @@ export default function SignUpForm({ onSwitchToSignIn }: { onSwitchToSignIn: () 
           </form.Field>
         </div>
 
-{{#if (includes addons "turnstile")}}
-        <TurnstileWidget
-          siteKey={import.meta.env.VITE_TURNSTILE_SITE_KEY}
-          action="sign-up"
-          onToken={setTurnstileToken}
-          resetKey={turnstileResetKey}
-        />
-{{/if}}
         <form.Subscribe selector={(state) => ({ canSubmit: state.canSubmit, isSubmitting: state.isSubmitting })}>
           {({ canSubmit, isSubmitting }) => (
             <Button
               type="submit"
               className="w-full"
-{{#if (includes addons "turnstile")}}
-              disabled={!canSubmit || isSubmitting || !turnstileToken}
-{{else}}
               disabled={!canSubmit || isSubmitting}
-{{/if}}
             >
               {isSubmitting ? "Submitting..." : "Sign Up"}
             </Button>
@@ -13333,8 +12250,7 @@ function RouteComponent() {
 }
 `],
   ["auth/better-auth/web/solid/src/components/sign-in-form.tsx.hbs", `import { useNavigate } from "@solidjs/router";
-import { createSignal, onSettled, Show } from "solid-js";{{#if (includes addons "turnstile")}}
-import Turnstile from "./Turnstile";{{/if}}
+import { createSignal, onSettled, Show } from "solid-js";
 import { authClient } from "~/lib/auth-client";
 import z from "zod";
 
@@ -13350,10 +12266,7 @@ export default function SignInForm({ onSwitchToSignUp }: { onSwitchToSignUp: () 
   const [hydrated, setHydrated] = createSignal(false);
   onSettled(() => {
     setHydrated(true);
-  });{{#if (includes addons "turnstile")}}
-
-  const [turnstileToken, setTurnstileToken] = createSignal<string | null>(null);
-  const [turnstileResetKey, setTurnstileResetKey] = createSignal(0);{{/if}}
+  });
 
   const submit = async (event: SubmitEvent & { currentTarget: HTMLFormElement }) => {
     event.preventDefault();
@@ -13364,16 +12277,9 @@ export default function SignInForm({ onSwitchToSignUp }: { onSwitchToSignUp: () 
     }
 
     setIsSubmitting(true);
-    setError();{{#if (includes addons "turnstile")}}
-    const captchaToken = turnstileToken();{{/if}}
+    setError();
     try {
-      await authClient.signIn.email({{#if (includes addons "turnstile")}}
-        {
-          ...result.data,
-          fetchOptions: captchaToken
-            ? { headers: { "x-captcha-response": captchaToken } }
-            : undefined,
-        }, {{else}}result.data, {{/if}}{
+      await authClient.signIn.email(result.data, {
         onSuccess: async () => {
           await authClient.useSession.get().refetch();
           const session = authClient.useSession.get();
@@ -13384,9 +12290,7 @@ export default function SignInForm({ onSwitchToSignUp }: { onSwitchToSignUp: () 
           navigate("/dashboard");
         },
         onError: ({ error }) => {
-          setError(error.message);{{#if (includes addons "turnstile")}}
-          setTurnstileToken(null);
-          setTurnstileResetKey((key) => key + 1);{{/if}}
+          setError(error.message);
         },
       });
     } finally {
@@ -13413,17 +12317,11 @@ export default function SignInForm({ onSwitchToSignUp }: { onSwitchToSignUp: () 
             class="w-full rounded border p-2"
           />
         </div>
-        <Show when={error()}>{(message) => <p class="text-sm text-red-600">{message()}</p>}</Show>{{#if (includes addons "turnstile")}}
-        <Turnstile
-          siteKey={import.meta.env.VITE_TURNSTILE_SITE_KEY}
-          action="sign-in"
-          onToken={setTurnstileToken}
-          resetKey={turnstileResetKey()}
-        />{{/if}}
+        <Show when={error()}>{(message) => <p class="text-sm text-red-600">{message()}</p>}</Show>
         <button
           type="submit"
           class="w-full rounded bg-indigo-600 p-2 text-white hover:bg-indigo-700 disabled:opacity-50"
-          disabled={{#if (includes addons "turnstile")}}{!hydrated() || isSubmitting() || !turnstileToken()}{{else}}{!hydrated() || isSubmitting()}{{/if}}
+          disabled={!hydrated() || isSubmitting()}
         >
           {isSubmitting() ? "Submitting..." : "Sign In"}
         </button>
@@ -13442,8 +12340,7 @@ export default function SignInForm({ onSwitchToSignUp }: { onSwitchToSignUp: () 
 }
 `],
   ["auth/better-auth/web/solid/src/components/sign-up-form.tsx.hbs", `import { useNavigate } from "@solidjs/router";
-import { createSignal, onSettled, Show } from "solid-js";{{#if (includes addons "turnstile")}}
-import Turnstile from "./Turnstile";{{/if}}
+import { createSignal, onSettled, Show } from "solid-js";
 import { authClient } from "~/lib/auth-client";
 import z from "zod";
 
@@ -13460,10 +12357,7 @@ export default function SignUpForm({ onSwitchToSignIn }: { onSwitchToSignIn: () 
   const [hydrated, setHydrated] = createSignal(false);
   onSettled(() => {
     setHydrated(true);
-  });{{#if (includes addons "turnstile")}}
-
-  const [turnstileToken, setTurnstileToken] = createSignal<string | null>(null);
-  const [turnstileResetKey, setTurnstileResetKey] = createSignal(0);{{/if}}
+  });
 
   const submit = async (event: SubmitEvent & { currentTarget: HTMLFormElement }) => {
     event.preventDefault();
@@ -13474,16 +12368,9 @@ export default function SignUpForm({ onSwitchToSignIn }: { onSwitchToSignIn: () 
     }
 
     setIsSubmitting(true);
-    setError();{{#if (includes addons "turnstile")}}
-    const captchaToken = turnstileToken();{{/if}}
+    setError();
     try {
-      await authClient.signUp.email({{#if (includes addons "turnstile")}}
-        {
-          ...result.data,
-          fetchOptions: captchaToken
-            ? { headers: { "x-captcha-response": captchaToken } }
-            : undefined,
-        }, {{else}}result.data, {{/if}}{
+      await authClient.signUp.email(result.data, {
         onSuccess: async () => {
           await authClient.useSession.get().refetch();
           const session = authClient.useSession.get();
@@ -13494,9 +12381,7 @@ export default function SignUpForm({ onSwitchToSignIn }: { onSwitchToSignIn: () 
           navigate("/dashboard");
         },
         onError: ({ error }) => {
-          setError(error.message);{{#if (includes addons "turnstile")}}
-          setTurnstileToken(null);
-          setTurnstileResetKey((key) => key + 1);{{/if}}
+          setError(error.message);
         },
       });
     } finally {
@@ -13527,17 +12412,11 @@ export default function SignUpForm({ onSwitchToSignIn }: { onSwitchToSignIn: () 
             class="w-full rounded border p-2"
           />
         </div>
-        <Show when={error()}>{(message) => <p class="text-sm text-red-600">{message()}</p>}</Show>{{#if (includes addons "turnstile")}}
-        <Turnstile
-          siteKey={import.meta.env.VITE_TURNSTILE_SITE_KEY}
-          action="sign-up"
-          onToken={setTurnstileToken}
-          resetKey={turnstileResetKey()}
-        />{{/if}}
+        <Show when={error()}>{(message) => <p class="text-sm text-red-600">{message()}</p>}</Show>
         <button
           type="submit"
           class="w-full rounded bg-indigo-600 p-2 text-white hover:bg-indigo-700 disabled:opacity-50"
-          disabled={{#if (includes addons "turnstile")}}{!hydrated() || isSubmitting() || !turnstileToken()}{{else}}{!hydrated() || isSubmitting()}{{/if}}
+          disabled={!hydrated() || isSubmitting()}
         >
           {isSubmitting() ? "Submitting..." : "Sign Up"}
         </button>
@@ -13723,9 +12602,7 @@ export default function Login() {
 	import { onMount } from 'svelte';
 	import { z } from 'zod';
 	import { authClient } from '#lib/auth-client.ts';
-	import { goto } from '$app/navigation';{{#if (includes addons "turnstile")}}
-	import { PUBLIC_TURNSTILE_SITE_KEY } from '$env/static/public';
-	import Turnstile from './Turnstile.svelte';{{/if}}
+	import { goto } from '$app/navigation';
 
 	const session = authClient.useSession();
 	let mounted = $state(false);
@@ -13733,10 +12610,7 @@ export default function Login() {
 		mounted = true;
 	});
 
-	let { switchToSignUp }: { switchToSignUp: () => void } = $props();{{#if (includes addons "turnstile")}}
-
-	let turnstileToken = $state<string | null>(null);
-	let turnstileResetKey = $state(0);{{/if}}
+	let { switchToSignUp }: { switchToSignUp: () => void } = $props();
 
 	const validationSchema = z.object({
 		email: z.email('Invalid email address'),
@@ -13746,24 +12620,15 @@ export default function Login() {
 	const form = createForm(() => ({
 		defaultValues: { email: '', password: '' },
 		onSubmit: async ({ value }) => {
-				await authClient.signIn.email({{#if (includes addons "turnstile")}}
-					{
-						email: value.email,
-						password: value.password,
-						fetchOptions: turnstileToken
-							? { headers: { 'x-captcha-response': turnstileToken } }
-							: undefined,
-					},{{else}}
-					{ email: value.email, password: value.password },{{/if}}
+				await authClient.signIn.email(
+					{ email: value.email, password: value.password },
 					{
 						onSuccess: async () => {
 							await $session.refetch();
 							await goto('/dashboard');
 						},
 						onError: (error) => {
-							console.log(error.error.message || 'Sign in failed. Please try again.');{{#if (includes addons "turnstile")}}
-							turnstileToken = null;
-							turnstileResetKey += 1;{{/if}}
+							console.log(error.error.message || 'Sign in failed. Please try again.');
 						},
 					}
 				);
@@ -13832,18 +12697,11 @@ export default function Login() {
 						{/if}
 					</div>
 				{/snippet}
-			</form.Field>{{#if (includes addons "turnstile")}}
-
-			<Turnstile
-				siteKey={PUBLIC_TURNSTILE_SITE_KEY}
-				action="sign-in"
-				onToken={(t) => (turnstileToken = t)}
-				resetKey={turnstileResetKey}
-			/>{{/if}}
+			</form.Field>
 
 			<form.Subscribe selector={(state: typeof form.state): SubmitState => ({ canSubmit: state.canSubmit, isSubmitting: state.isSubmitting })}>
 				{#snippet children(state: SubmitState)}
-					<button type="submit" class="w-full" disabled={{#if (includes addons "turnstile")}}{!state.canSubmit || state.isSubmitting || !turnstileToken}{{else}}{!state.canSubmit || state.isSubmitting}{{/if}}>
+					<button type="submit" class="w-full" disabled={!state.canSubmit || state.isSubmitting}>
 						{state.isSubmitting ? 'Submitting...' : 'Sign In'}
 					</button>
 				{/snippet}
@@ -13863,9 +12721,7 @@ export default function Login() {
 	import { onMount } from 'svelte';
 	import { z } from 'zod';
 	import { authClient } from '#lib/auth-client.ts';
-	import { goto } from '$app/navigation';{{#if (includes addons "turnstile")}}
-	import { PUBLIC_TURNSTILE_SITE_KEY } from '$env/static/public';
-	import Turnstile from './Turnstile.svelte';{{/if}}
+	import { goto } from '$app/navigation';
 
 	const session = authClient.useSession();
 	let mounted = $state(false);
@@ -13873,10 +12729,7 @@ export default function Login() {
 		mounted = true;
 	});
 
-	let { switchToSignIn }: { switchToSignIn: () => void } = $props();{{#if (includes addons "turnstile")}}
-
-	let turnstileToken = $state<string | null>(null);
-	let turnstileResetKey = $state(0);{{/if}}
+	let { switchToSignIn }: { switchToSignIn: () => void } = $props();
 
 	const validationSchema = z.object({
 		name: z.string().min(2, 'Name must be at least 2 characters'),
@@ -13892,10 +12745,7 @@ export default function Login() {
 					{
 						email: value.email,
 						password: value.password,
-						name: value.name,{{#if (includes addons "turnstile")}}
-						fetchOptions: turnstileToken
-							? { headers: { 'x-captcha-response': turnstileToken } }
-							: undefined,{{/if}}
+						name: value.name,
 					},
 					{
 						onSuccess: async () => {
@@ -13903,9 +12753,7 @@ export default function Login() {
 							await goto('/dashboard');
 						},
 						onError: (error) => {
-							console.log(error.error.message || 'Sign up failed. Please try again.');{{#if (includes addons "turnstile")}}
-							turnstileToken = null;
-							turnstileResetKey += 1;{{/if}}
+							console.log(error.error.message || 'Sign up failed. Please try again.');
 						},
 					}
 				);
@@ -13996,18 +12844,11 @@ export default function Login() {
 						{/if}
 					</div>
 				{/snippet}
-			</form.Field>{{#if (includes addons "turnstile")}}
-
-			<Turnstile
-				siteKey={PUBLIC_TURNSTILE_SITE_KEY}
-				action="sign-up"
-				onToken={(t) => (turnstileToken = t)}
-				resetKey={turnstileResetKey}
-			/>{{/if}}
+			</form.Field>
 
 			<form.Subscribe selector={(state: typeof form.state): SubmitState => ({ canSubmit: state.canSubmit, isSubmitting: state.isSubmitting })}>
 				{#snippet children(state: SubmitState)}
-					<button type="submit" class="w-full" disabled={{#if (includes addons "turnstile")}}{!state.canSubmit || state.isSubmitting || !turnstileToken}{{else}}{!state.canSubmit || state.isSubmitting}{{/if}}>
+					<button type="submit" class="w-full" disabled={!state.canSubmit || state.isSubmitting}>
 						{state.isSubmitting ? 'Submitting...' : 'Sign Up'}
 					</button>
 				{/snippet}
@@ -16135,7 +14976,7 @@ const apiHandler = new OpenAPIHandler(appRouter, {
 			origin: {{#if (and (ne backend "self") (or (includes addons "electrobun") (includes addons "tauri")))}}[ENV.CORS_ORIGIN, ...desktopOrigins]{{else}}ENV.CORS_ORIGIN{{/if}},
 			methods: ["GET", "POST", "OPTIONS"],
 {{#if (or (eq auth "better-auth") (eq auth "clerk"))}}
-			allowedHeaders: ["Content-Type", "Authorization"{{#if (includes addons "turnstile")}}, "x-captcha-response"{{/if}}],
+			allowedHeaders: ["Content-Type", "Authorization"],
 {{/if}}
 {{#if (eq auth "better-auth")}}
 			credentials: true,
@@ -16289,7 +15130,7 @@ app.use(
 		origin: {{#if (and (ne backend "self") (or (includes addons "electrobun") (includes addons "tauri")))}}[ENV.CORS_ORIGIN, ...desktopOrigins]{{else}}ENV.CORS_ORIGIN{{/if}},
 		methods: ["GET", "POST", "OPTIONS"],
 {{#if (or (eq auth "better-auth") (eq auth "clerk"))}}
-		allowedHeaders: ["Content-Type", "Authorization"{{#if (includes addons "turnstile")}}, "x-captcha-response"{{/if}}],
+		allowedHeaders: ["Content-Type", "Authorization"],
 {{/if}}
 {{#if (eq auth "better-auth")}}
 		credentials: true,
@@ -16445,8 +15286,7 @@ const baseCorsConfig = {
 	allowedHeaders: [
 		"Content-Type",
 		"Authorization",
-		"X-Requested-With"{{#if (includes addons "turnstile")}},
-		"x-captcha-response"{{/if}}
+		"X-Requested-With"
 	],
 	credentials: true,
 	maxAge: 86400,
@@ -16671,7 +15511,7 @@ app.use(
 		origin: {{#if (and (ne backend "self") (or (includes addons "electrobun") (includes addons "tauri")))}}[ENV.CORS_ORIGIN, ...desktopOrigins]{{else}}ENV.CORS_ORIGIN{{/if}},
 		allowMethods: ["GET", "POST", "OPTIONS"],
 {{#if (or (eq auth "better-auth") (eq auth "clerk"))}}
-		allowHeaders: ["Content-Type", "Authorization"{{#if (includes addons "turnstile")}}, "x-captcha-response"{{/if}}],
+		allowHeaders: ["Content-Type", "Authorization"],
 {{/if}}
 {{#if (eq auth "better-auth")}}
 		credentials: true,
@@ -32361,16 +31201,6 @@ export default defineNuxtConfig({
     serverUrl: "",
     public: {
       serverUrl: process.env.NUXT_PUBLIC_SERVER_URL ?? "",
-      {{#if (includes addons "turnstile")}}
-      turnstileSiteKey: process.env.NUXT_PUBLIC_TURNSTILE_SITE_KEY ?? "",
-      {{/if}}
-    }
-  },
-  {{/if}}
-  {{#if (and (includes addons "turnstile") (eq backend "self"))}}
-  runtimeConfig: {
-    public: {
-      turnstileSiteKey: process.env.NUXT_PUBLIC_TURNSTILE_SITE_KEY ?? "",
     }
   },
   {{/if}}
@@ -32526,7 +31356,9 @@ export default config;
   ["frontend/react/next/src/app/layout.tsx.hbs", `import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "../index.css";
-{{#if (eq auth "clerk")}}import { ClerkProvider } from "@clerk/nextjs";
+{{#if (usesShadcnDirection shadcn i18n i18nOptions)}}import { LocaleDirectionProvider } from "@/components/locale-direction-provider";
+{{else if shadcn.rtl}}import { DirectionProvider } from "@{{projectName}}/ui/components/direction";
+{{/if}}{{#if (eq auth "clerk")}}import { ClerkProvider } from "@clerk/nextjs";
 {{/if}}{{#if (and (eq backend "convex") (eq auth "better-auth"))}}
 import { getToken } from "@/lib/auth-server";
 {{/if}}
@@ -32556,16 +31388,21 @@ export default async function RootLayout({
 }>) {
   const token = await getToken();
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="en" suppressHydrationWarning{{#unless (usesShadcnDirection shadcn i18n i18nOptions)}}{{#if shadcn.rtl}} dir="rtl"{{/if}}{{/unless}}>
       <body
         className={\`\${geistSans.variable} \${geistMono.variable} antialiased\`}
       >
-        <Providers initialToken={token}>
+        {{#if (usesShadcnDirection shadcn i18n i18nOptions)}}<LocaleDirectionProvider>
+        {{else if shadcn.rtl}}<DirectionProvider direction="rtl">
+        {{/if}}<Providers initialToken={token}>
           <div className="grid grid-rows-[auto_1fr] h-svh">
             <Header />
             {children}
           </div>
-        </Providers>
+        </Providers>{{#if (usesShadcnDirection shadcn i18n i18nOptions)}}
+        </LocaleDirectionProvider>
+        {{else if shadcn.rtl}}
+        </DirectionProvider>{{/if}}
       </body>
     </html>
   );
@@ -32577,11 +31414,13 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
 	return (
-		<html lang="en" suppressHydrationWarning>
+		<html lang="en" suppressHydrationWarning{{#unless (usesShadcnDirection shadcn i18n i18nOptions)}}{{#if shadcn.rtl}} dir="rtl"{{/if}}{{/unless}}>
 			<body
 				className={\`\${geistSans.variable} \${geistMono.variable} antialiased\`}
 			>
-				{{#if (eq auth "clerk")}}<ClerkProvider>
+				{{#if (usesShadcnDirection shadcn i18n i18nOptions)}}<LocaleDirectionProvider>
+				{{else if shadcn.rtl}}<DirectionProvider direction="rtl">
+				{{/if}}{{#if (eq auth "clerk")}}<ClerkProvider>
 					<Providers>
 						<div className="grid grid-rows-[auto_1fr] h-svh">
 							<Header />
@@ -32593,7 +31432,10 @@ export default function RootLayout({
 						<Header />
 						{children}
 					</div>
-				</Providers>{{/if}}
+				</Providers>{{/if}}{{#if (usesShadcnDirection shadcn i18n i18nOptions)}}
+				</LocaleDirectionProvider>
+				{{else if shadcn.rtl}}
+				</DirectionProvider>{{/if}}
 			</body>
 		</html>
 	);
@@ -33007,7 +31849,9 @@ import "./index.css";
 import Header from "./components/header";
 import { ThemeProvider } from "./components/theme-provider";
 import { Toaster } from "@{{projectName}}/ui/components/sonner";
-{{#if (eq auth "clerk")}}
+{{#if (usesShadcnDirection shadcn i18n i18nOptions)}}import { LocaleDirectionProvider } from "./components/locale-direction-provider";
+{{else if shadcn.rtl}}import { DirectionProvider } from "@{{projectName}}/ui/components/direction";
+{{/if}}{{#if (eq auth "clerk")}}
 import { ClerkProvider{{#if (or (eq backend "convex") (ne api "none"))}}, useAuth{{/if}} } from "@clerk/react-router";
 import { clerkMiddleware, rootAuthLoader } from "@clerk/react-router/server";
 {{/if}}
@@ -33075,7 +31919,7 @@ export const links: Route.LinksFunction = () => [
 
 export function Layout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="en"{{#unless (usesShadcnDirection shadcn i18n i18nOptions)}}{{#if shadcn.rtl}} dir="rtl"{{/if}}{{/unless}} suppressHydrationWarning>
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -33083,9 +31927,14 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <Links />
       </head>
       <body>
-        {children}
+        {{#if (usesShadcnDirection shadcn i18n i18nOptions)}}<LocaleDirectionProvider>
+        {{else if shadcn.rtl}}<DirectionProvider direction="rtl">
+        {{/if}}{children}
         <ScrollRestoration />
-        <Scripts />
+        <Scripts />{{#if (usesShadcnDirection shadcn i18n i18nOptions)}}
+        </LocaleDirectionProvider>
+        {{else if shadcn.rtl}}
+        </DirectionProvider>{{/if}}
       </body>
     </html>
   );
@@ -33475,7 +32324,7 @@ export default defineConfig({{#if (and (or (eq webDeploy "vercel") (eq webDeploy
 }{{#if (and (or (eq webDeploy "vercel") (eq webDeploy "prisma")) (not (or (includes addons "tauri") (includes addons "electrobun"))))}}){{/if}});
 `],
   ["frontend/react/tanstack-router/index.html.hbs", `<!DOCTYPE html>
-<html lang="en">
+<html lang="en"{{#unless (usesShadcnDirection shadcn i18n i18nOptions)}}{{#if shadcn.rtl}} dir="rtl"{{/if}}{{/unless}}>
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -33707,7 +32556,9 @@ if (!rootElement.innerHTML) {
   ["frontend/react/tanstack-router/src/routes/__root.tsx.hbs", `import Header from "@/components/header";
 import { ThemeProvider } from "@/components/theme-provider";
 import { Toaster } from "@{{projectName}}/ui/components/sonner";
-{{#if (eq api "orpc")}}
+{{#if (usesShadcnDirection shadcn i18n i18nOptions)}}import { LocaleDirectionProvider } from "@/components/locale-direction-provider";
+{{else if shadcn.rtl}}import { DirectionProvider } from "@{{projectName}}/ui/components/direction";
+{{/if}}{{#if (eq api "orpc")}}
 import { link, orpc } from "@/utils/orpc";
 import type { QueryClient } from "@tanstack/react-query";
 import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
@@ -33771,7 +32622,9 @@ function RootComponent() {
   {{/if}}
 
   return (
-    <>
+    {{#if (usesShadcnDirection shadcn i18n i18nOptions)}}<LocaleDirectionProvider>
+    {{else if shadcn.rtl}}<DirectionProvider direction="rtl">
+    {{/if}}<>
       <HeadContent />
       {{#if (eq api "orpc")}}
         <ThemeProvider
@@ -33804,7 +32657,10 @@ function RootComponent() {
       {{#if (or (eq api "orpc") (eq api "trpc"))}}
       <ReactQueryDevtools position="bottom" buttonPosition="bottom-right" />
       {{/if}}
-    </>
+    </>{{#if (usesShadcnDirection shadcn i18n i18nOptions)}}
+    </LocaleDirectionProvider>
+    {{else if shadcn.rtl}}
+    </DirectionProvider>{{/if}}
   );
 }
 `],
@@ -34172,7 +33028,9 @@ declare module "@tanstack/react-router" {
 }
 `],
   ["frontend/react/tanstack-start/src/routes/__root.tsx.hbs", `import { Toaster } from "@{{projectName}}/ui/components/sonner";
-{{#unless (eq backend "convex")}} {{#unless (eq api "none")}}
+{{#if (usesShadcnDirection shadcn i18n i18nOptions)}}import { LocaleDirectionProvider } from "@/components/locale-direction-provider";
+{{else if shadcn.rtl}}import { DirectionProvider } from "@{{projectName}}/ui/components/direction";
+{{/if}}{{#unless (eq backend "convex")}} {{#unless (eq api "none")}}
 import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
 {{/unless}} {{/unless}}
 import {
@@ -34318,18 +33176,23 @@ function RootDocument() {
   return (
     <ClerkProvider>
       <ConvexProviderWithClerk client={context.convexQueryClient.convexClient} useAuth={useAuth}>
-        <html lang="en" className="dark">
+        <html lang="en" className="dark"{{#unless (usesShadcnDirection shadcn i18n i18nOptions)}}{{#if shadcn.rtl}} dir="rtl"{{/if}}{{/unless}}>
           <head>
             <HeadContent />
           </head>
           <body>
-            <div className="grid h-svh grid-rows-[auto_1fr]">
+            {{#if (usesShadcnDirection shadcn i18n i18nOptions)}}<LocaleDirectionProvider>
+            {{else if shadcn.rtl}}<DirectionProvider direction="rtl">
+            {{/if}}<div className="grid h-svh grid-rows-[auto_1fr]">
               <Header />
               <Outlet />
             </div>
             <Toaster richColors />
             <TanStackRouterDevtools position="bottom-left" />
-            <Scripts />
+            <Scripts />{{#if (usesShadcnDirection shadcn i18n i18nOptions)}}
+            </LocaleDirectionProvider>
+            {{else if shadcn.rtl}}
+            </DirectionProvider>{{/if}}
           </body>
         </html>
       </ConvexProviderWithClerk>
@@ -34343,18 +33206,23 @@ function RootDocument() {
       authClient={authClient}
       initialToken={context.token}
     >
-      <html lang="en" className="dark">
+      <html lang="en" className="dark"{{#unless (usesShadcnDirection shadcn i18n i18nOptions)}}{{#if shadcn.rtl}} dir="rtl"{{/if}}{{/unless}}>
         <head>
           <HeadContent />
         </head>
         <body>
-          <div className="grid h-svh grid-rows-[auto_1fr]">
+          {{#if (usesShadcnDirection shadcn i18n i18nOptions)}}<LocaleDirectionProvider>
+          {{else if shadcn.rtl}}<DirectionProvider direction="rtl">
+          {{/if}}<div className="grid h-svh grid-rows-[auto_1fr]">
             <Header />
             <Outlet />
           </div>
           <Toaster richColors />
           <TanStackRouterDevtools position="bottom-left" />
-          <Scripts />
+          <Scripts />{{#if (usesShadcnDirection shadcn i18n i18nOptions)}}
+          </LocaleDirectionProvider>
+          {{else if shadcn.rtl}}
+          </DirectionProvider>{{/if}}
         </body>
       </html>
     </ConvexBetterAuthProvider>
@@ -34365,12 +33233,14 @@ function RootDocument() {
       {{#unless (eq api "none")}}
       <ClerkApiAuthBridge />
       {{/unless}}
-      <html lang="en" className="dark">
+      <html lang="en" className="dark"{{#unless (usesShadcnDirection shadcn i18n i18nOptions)}}{{#if shadcn.rtl}} dir="rtl"{{/if}}{{/unless}}>
         <head>
           <HeadContent />
         </head>
         <body>
-          <div className="grid h-svh grid-rows-[auto_1fr]">
+          {{#if (usesShadcnDirection shadcn i18n i18nOptions)}}<LocaleDirectionProvider>
+          {{else if shadcn.rtl}}<DirectionProvider direction="rtl">
+          {{/if}}<div className="grid h-svh grid-rows-[auto_1fr]">
             <Header />
             <Outlet />
           </div>
@@ -34379,7 +33249,10 @@ function RootDocument() {
           {{#unless (eq api "none")}}
           <ReactQueryDevtools position="bottom" buttonPosition="bottom-right" />
           {{/unless}}
-          <Scripts />
+          <Scripts />{{#if (usesShadcnDirection shadcn i18n i18nOptions)}}
+          </LocaleDirectionProvider>
+          {{else if shadcn.rtl}}
+          </DirectionProvider>{{/if}}
         </body>
       </html>
     </ClerkProvider>
@@ -34388,30 +33261,37 @@ function RootDocument() {
   const { convexQueryClient } = Route.useRouteContext();
   return (
     <ConvexProvider client={convexQueryClient.convexClient}>
-      <html lang="en" className="dark">
+      <html lang="en" className="dark"{{#unless (usesShadcnDirection shadcn i18n i18nOptions)}}{{#if shadcn.rtl}} dir="rtl"{{/if}}{{/unless}}>
         <head>
           <HeadContent />
         </head>
         <body>
-          <div className="grid h-svh grid-rows-[auto_1fr]">
+          {{#if (usesShadcnDirection shadcn i18n i18nOptions)}}<LocaleDirectionProvider>
+          {{else if shadcn.rtl}}<DirectionProvider direction="rtl">
+          {{/if}}<div className="grid h-svh grid-rows-[auto_1fr]">
             <Header />
             <Outlet />
           </div>
           <Toaster richColors />
           <TanStackRouterDevtools position="bottom-left" />
-          <Scripts />
+          <Scripts />{{#if (usesShadcnDirection shadcn i18n i18nOptions)}}
+          </LocaleDirectionProvider>
+          {{else if shadcn.rtl}}
+          </DirectionProvider>{{/if}}
         </body>
       </html>
     </ConvexProvider>
   );
   {{else}}
   return (
-    <html lang="en" className="dark">
+    <html lang="en" className="dark"{{#unless (usesShadcnDirection shadcn i18n i18nOptions)}}{{#if shadcn.rtl}} dir="rtl"{{/if}}{{/unless}}>
       <head>
         <HeadContent />
       </head>
       <body>
-        <div className="grid h-svh grid-rows-[auto_1fr]">
+        {{#if (usesShadcnDirection shadcn i18n i18nOptions)}}<LocaleDirectionProvider>
+        {{else if shadcn.rtl}}<DirectionProvider direction="rtl">
+        {{/if}}<div className="grid h-svh grid-rows-[auto_1fr]">
           <Header />
           <Outlet />
         </div>
@@ -34420,7 +33300,10 @@ function RootDocument() {
         {{#unless (eq api "none")}}
         <ReactQueryDevtools position="bottom" buttonPosition="bottom-right" />
         {{/unless}}
-        <Scripts />
+        <Scripts />{{#if (usesShadcnDirection shadcn i18n i18nOptions)}}
+        </LocaleDirectionProvider>
+        {{else if shadcn.rtl}}
+        </DirectionProvider>{{/if}}
       </body>
     </html>
   );
@@ -35720,76 +34603,154 @@ export function useUiLocale() {
   });
 }
 `],
-  ["i18n/integrations/turnstile/turnstile.ts.hbs", `/**
- * Turnstile language support.
- *
- * Cloudflare Turnstile ships its own widget translations. The widget's
- * \`language\` option is bound to the locale negotiated by \`@{{projectName}}/i18n/config\`;
- * a locale without a Turnstile translation falls back to \`"auto"\`, which lets
- * Turnstile use the visitor's browser language.
- *
- * Reference: https://developers.cloudflare.com/turnstile/reference/supported-languages/
- */
+  ["i18n/integrations/shadcn/direction.ts.hbs", `import { getTextDirection, sourceLocale, type Locale, type TextDirection } from "../config";
 
-/** Turnstile language codes: the documented 2-letter forms, \`zh-tw\` and \`tlh\`. */
-export const TURNSTILE_LANGUAGES: ReadonlySet<string> = new Set([
-  "ar",
-  "bg",
-  "cs",
-  "da",
-  "de",
-  "el",
-  "en",
-  "es",
-  "fa",
-  "fi",
-  "fr",
-  "he",
-  "hi",
-  "hr",
-  "hu",
-  "id",
-  "it",
-  "ja",
-  "ko",
-  "lt",
-  "ms",
-  "nb",
-  "nl",
-  "pl",
-  "pt",
-  "ro",
-  "ru",
-  "sk",
-  "sl",
-  "sr",
-  "sv",
-  "th",
-  "tl",
-  "tlh",
-  "tr",
-  "uk",
-  "vi",
-  "zh",
-  "zh-tw",
-]);
+{{#if shadcn.rtl}}
+const sourceLocaleDirection: TextDirection | undefined = "rtl";
+{{else if (eq shadcn.rtl false)}}
+const sourceLocaleDirection: TextDirection | undefined = "ltr";
+{{else}}
+const sourceLocaleDirection: TextDirection | undefined = undefined;
+{{/if}}
 
 /**
- * Turnstile \`language\` value for a BCP-47 locale. An exact match wins
- * (\`zh-tw\`, \`en\`), then a region-only truncation (\`en-us\` → \`en\`,
- * \`zh-cn\` → \`zh\`). Script variants are never truncated (\`zh-hant\` is not
- * Simplified Chinese), so unsupported locales fall back to \`"auto"\`.
+ * shadcn direction for a locale (design D3). The user's explicit \`shadcn.rtl\`
+ * wins for the source locale; every other locale derives its direction from the
+ * locale tag through \`getTextDirection\`.
  */
-export function getTurnstileLanguage(locale: string): string {
-  const normalized = locale.trim().toLowerCase();
-  if (TURNSTILE_LANGUAGES.has(normalized)) return normalized;
+export function getLocaleDirection(locale: Locale): TextDirection {
+  if (locale === sourceLocale && sourceLocaleDirection !== undefined) return sourceLocaleDirection;
+  return getTextDirection(locale);
+}
+`],
+  ["i18n/integrations/shadcn/i18next/locale-direction-provider.tsx.hbs", `"use client";
 
-  const [language, ...subtags] = normalized.split("-");
-  const regionOnly = subtags.length === 1 && /^([a-z]{2}|[0-9]{3})$/.test(subtags[0] ?? "");
-  if (regionOnly && language !== undefined && TURNSTILE_LANGUAGES.has(language)) {
-    return language;
-  }
-  return "auto";
+import { useEffect, type ReactNode } from "react";
+import { useTranslation } from "react-i18next";
+
+import { isLocale, sourceLocale, type Locale } from "@{{projectName}}/i18n/config";
+import { getLocaleDirection } from "@{{projectName}}/i18n/integrations/shadcn-direction";
+import { DirectionProvider } from "@{{projectName}}/ui/components/direction";
+
+// Registers the react-i18next adapter on the shared instance before the
+// provider reads the active language.
+import "@/i18n";
+
+/**
+ * shadcn direction derived from the active locale: \`getLocaleDirection\`
+ * applies \`getTextDirection\` per locale and keeps an explicit \`shadcn.rtl\`
+ * winning for the source locale. Also keeps \`<html dir>\` in sync.
+ */
+export function LocaleDirectionProvider({ children }: { children: ReactNode }) {
+  const { i18n } = useTranslation();
+  const resolved = i18n.resolvedLanguage ?? "";
+  const locale: Locale = isLocale(resolved) ? resolved : sourceLocale;
+  const direction = getLocaleDirection(locale);
+
+  useEffect(() => {
+    document.documentElement.dir = direction;
+  }, [direction]);
+
+  return <DirectionProvider direction={direction}>{children}</DirectionProvider>;
+}
+`],
+  ["i18n/integrations/shadcn/lingui/locale-direction-provider.tsx.hbs", `"use client";
+
+import { useLingui } from "@lingui/react/macro";
+import { useEffect, type ReactNode } from "react";
+
+import type { Locale } from "@{{projectName}}/i18n/config";
+import { getLocaleDirection } from "@{{projectName}}/i18n/integrations/shadcn-direction";
+import { DirectionProvider } from "@{{projectName}}/ui/components/direction";
+
+/**
+ * shadcn direction derived from the active locale: \`getLocaleDirection\`
+ * applies \`getTextDirection\` per locale and keeps an explicit \`shadcn.rtl\`
+ * winning for the source locale. Also keeps \`<html dir>\` in sync.
+ */
+export function LocaleDirectionProvider({ children }: { children: ReactNode }) {
+  const { i18n } = useLingui();
+  const locale = i18n.locale as Locale;
+  const direction = getLocaleDirection(locale);
+
+  useEffect(() => {
+    document.documentElement.dir = direction;
+  }, [direction]);
+
+  return <DirectionProvider direction={direction}>{children}</DirectionProvider>;
+}
+`],
+  ["i18n/integrations/shadcn/paraglide/locale-direction-provider.tsx.hbs", `"use client";
+
+import { useEffect, type ReactNode } from "react";
+
+import type { Locale } from "@{{projectName}}/i18n/config";
+import { getLocaleDirection } from "@{{projectName}}/i18n/integrations/shadcn-direction";
+import { DirectionProvider } from "@{{projectName}}/ui/components/direction";
+import { getLocale } from "../paraglide/runtime.js";
+
+/**
+ * shadcn direction derived from the active locale: \`getLocaleDirection\`
+ * applies \`getTextDirection\` per locale and keeps an explicit \`shadcn.rtl\`
+ * winning for the source locale. Paraglide reloads the document on locale
+ * changes, so the direction is re-derived on every load. Also keeps
+ * \`<html dir>\` in sync.
+ */
+export function LocaleDirectionProvider({ children }: { children: ReactNode }) {
+  const locale = getLocale() as Locale;
+  const direction = getLocaleDirection(locale);
+
+  useEffect(() => {
+    document.documentElement.dir = direction;
+  }, [direction]);
+
+  return <DirectionProvider direction={direction}>{children}</DirectionProvider>;
+}
+`],
+  ["i18n/integrations/shadcn/wuchale/locale-direction-provider.tsx.hbs", `"use client";
+
+import { useEffect, useState, type ReactNode } from "react";
+
+import {
+  LOCALE_COOKIE,
+  negotiateLocale,
+  sourceLocale,
+  type Locale,
+} from "@{{projectName}}/i18n/config";
+import { getLocaleDirection } from "@{{projectName}}/i18n/integrations/shadcn-direction";
+import { DirectionProvider } from "@{{projectName}}/ui/components/direction";
+
+function storedLocale(): Locale {
+  if (typeof window === "undefined") return sourceLocale;
+  const stored = window.localStorage.getItem(LOCALE_COOKIE) ?? undefined;
+  return negotiateLocale({ stored, system: window.navigator.language });
+}
+
+/**
+ * shadcn direction derived from the active locale: \`getLocaleDirection\`
+ * applies \`getTextDirection\` per locale and keeps an explicit \`shadcn.rtl\`
+ * winning for the source locale. wuchale keeps the committed locale in its
+ * runtime, so this reads the persisted locale and follows the \`storage\` event;
+ * other tabs also refresh through it. Also keeps \`<html dir>\` in sync.
+ */
+export function LocaleDirectionProvider({ children }: { children: ReactNode }) {
+  const [locale, setLocale] = useState<Locale>(storedLocale);
+
+  useEffect(() => {
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === LOCALE_COOKIE || event.key === null) setLocale(storedLocale());
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, []);
+
+  const direction = getLocaleDirection(locale);
+
+  useEffect(() => {
+    document.documentElement.dir = direction;
+  }, [direction]);
+
+  return <DirectionProvider direction={direction}>{children}</DirectionProvider>;
 }
 `],
   ["i18n/integrations/wxt/sync-wxt.ts.hbs", `/**
@@ -48726,4 +47687,4 @@ export default function Success() {
 `]
 ]);
 
-export const TEMPLATE_COUNT = 765;
+export const TEMPLATE_COUNT = 764;

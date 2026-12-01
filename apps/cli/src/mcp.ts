@@ -170,6 +170,13 @@ function getStackGuidance() {
       ],
       optionalFields: ["addonOptions", "dbSetupOptions", "shadcn", "directoryConflict"],
       optionalFields: ["addonOptions", "dbSetupOptions", "i18nOptions", "directoryConflict"],
+      optionalFields: [
+        "addonOptions",
+        "dbSetupOptions",
+        "i18nOptions",
+        "shadcn",
+        "directoryConflict",
+      ],
       rule: "Do not call bts_plan_project or bts_create_project with a partial payload. MCP project creation requires the full explicit stack config.",
     },
     fieldNotes: {
