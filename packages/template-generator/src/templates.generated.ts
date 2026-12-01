@@ -31356,9 +31356,7 @@ export default config;
   ["frontend/react/next/src/app/layout.tsx.hbs", `import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "../index.css";
-{{#if (usesShadcnDirection shadcn i18n i18nOptions)}}import { LocaleDirectionProvider } from "@/components/locale-direction-provider";
-{{else if shadcn.rtl}}import { DirectionProvider } from "@{{projectName}}/ui/components/direction";
-{{/if}}{{#if (eq auth "clerk")}}import { ClerkProvider } from "@clerk/nextjs";
+{{#if (eq auth "clerk")}}import { ClerkProvider } from "@clerk/nextjs";
 {{/if}}{{#if (and (eq backend "convex") (eq auth "better-auth"))}}
 import { getToken } from "@/lib/auth-server";
 {{/if}}
@@ -31388,21 +31386,16 @@ export default async function RootLayout({
 }>) {
   const token = await getToken();
   return (
-    <html lang="en" suppressHydrationWarning{{#unless (usesShadcnDirection shadcn i18n i18nOptions)}}{{#if shadcn.rtl}} dir="rtl"{{/if}}{{/unless}}>
+    <html lang="en" suppressHydrationWarning>
       <body
         className={\`\${geistSans.variable} \${geistMono.variable} antialiased\`}
       >
-        {{#if (usesShadcnDirection shadcn i18n i18nOptions)}}<LocaleDirectionProvider>
-        {{else if shadcn.rtl}}<DirectionProvider direction="rtl">
-        {{/if}}<Providers initialToken={token}>
+        <Providers initialToken={token}>
           <div className="grid grid-rows-[auto_1fr] h-svh">
             <Header />
             {children}
           </div>
-        </Providers>{{#if (usesShadcnDirection shadcn i18n i18nOptions)}}
-        </LocaleDirectionProvider>
-        {{else if shadcn.rtl}}
-        </DirectionProvider>{{/if}}
+        </Providers>
       </body>
     </html>
   );
@@ -31414,13 +31407,11 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
 	return (
-		<html lang="en" suppressHydrationWarning{{#unless (usesShadcnDirection shadcn i18n i18nOptions)}}{{#if shadcn.rtl}} dir="rtl"{{/if}}{{/unless}}>
+		<html lang="en" suppressHydrationWarning>
 			<body
 				className={\`\${geistSans.variable} \${geistMono.variable} antialiased\`}
 			>
-				{{#if (usesShadcnDirection shadcn i18n i18nOptions)}}<LocaleDirectionProvider>
-				{{else if shadcn.rtl}}<DirectionProvider direction="rtl">
-				{{/if}}{{#if (eq auth "clerk")}}<ClerkProvider>
+				{{#if (eq auth "clerk")}}<ClerkProvider>
 					<Providers>
 						<div className="grid grid-rows-[auto_1fr] h-svh">
 							<Header />
@@ -31432,10 +31423,7 @@ export default function RootLayout({
 						<Header />
 						{children}
 					</div>
-				</Providers>{{/if}}{{#if (usesShadcnDirection shadcn i18n i18nOptions)}}
-				</LocaleDirectionProvider>
-				{{else if shadcn.rtl}}
-				</DirectionProvider>{{/if}}
+				</Providers>{{/if}}
 			</body>
 		</html>
 	);
@@ -31849,9 +31837,7 @@ import "./index.css";
 import Header from "./components/header";
 import { ThemeProvider } from "./components/theme-provider";
 import { Toaster } from "@{{projectName}}/ui/components/sonner";
-{{#if (usesShadcnDirection shadcn i18n i18nOptions)}}import { LocaleDirectionProvider } from "./components/locale-direction-provider";
-{{else if shadcn.rtl}}import { DirectionProvider } from "@{{projectName}}/ui/components/direction";
-{{/if}}{{#if (eq auth "clerk")}}
+{{#if (eq auth "clerk")}}
 import { ClerkProvider{{#if (or (eq backend "convex") (ne api "none"))}}, useAuth{{/if}} } from "@clerk/react-router";
 import { clerkMiddleware, rootAuthLoader } from "@clerk/react-router/server";
 {{/if}}
@@ -31919,7 +31905,7 @@ export const links: Route.LinksFunction = () => [
 
 export function Layout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en"{{#unless (usesShadcnDirection shadcn i18n i18nOptions)}}{{#if shadcn.rtl}} dir="rtl"{{/if}}{{/unless}} suppressHydrationWarning>
+    <html lang="en" suppressHydrationWarning>
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -31927,14 +31913,9 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <Links />
       </head>
       <body>
-        {{#if (usesShadcnDirection shadcn i18n i18nOptions)}}<LocaleDirectionProvider>
-        {{else if shadcn.rtl}}<DirectionProvider direction="rtl">
-        {{/if}}{children}
+        {children}
         <ScrollRestoration />
-        <Scripts />{{#if (usesShadcnDirection shadcn i18n i18nOptions)}}
-        </LocaleDirectionProvider>
-        {{else if shadcn.rtl}}
-        </DirectionProvider>{{/if}}
+        <Scripts />
       </body>
     </html>
   );
@@ -32324,7 +32305,7 @@ export default defineConfig({{#if (and (or (eq webDeploy "vercel") (eq webDeploy
 }{{#if (and (or (eq webDeploy "vercel") (eq webDeploy "prisma")) (not (or (includes addons "tauri") (includes addons "electrobun"))))}}){{/if}});
 `],
   ["frontend/react/tanstack-router/index.html.hbs", `<!DOCTYPE html>
-<html lang="en"{{#unless (usesShadcnDirection shadcn i18n i18nOptions)}}{{#if shadcn.rtl}} dir="rtl"{{/if}}{{/unless}}>
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -32556,9 +32537,7 @@ if (!rootElement.innerHTML) {
   ["frontend/react/tanstack-router/src/routes/__root.tsx.hbs", `import Header from "@/components/header";
 import { ThemeProvider } from "@/components/theme-provider";
 import { Toaster } from "@{{projectName}}/ui/components/sonner";
-{{#if (usesShadcnDirection shadcn i18n i18nOptions)}}import { LocaleDirectionProvider } from "@/components/locale-direction-provider";
-{{else if shadcn.rtl}}import { DirectionProvider } from "@{{projectName}}/ui/components/direction";
-{{/if}}{{#if (eq api "orpc")}}
+{{#if (eq api "orpc")}}
 import { link, orpc } from "@/utils/orpc";
 import type { QueryClient } from "@tanstack/react-query";
 import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
@@ -32622,9 +32601,7 @@ function RootComponent() {
   {{/if}}
 
   return (
-    {{#if (usesShadcnDirection shadcn i18n i18nOptions)}}<LocaleDirectionProvider>
-    {{else if shadcn.rtl}}<DirectionProvider direction="rtl">
-    {{/if}}<>
+    <>
       <HeadContent />
       {{#if (eq api "orpc")}}
         <ThemeProvider
@@ -32657,10 +32634,7 @@ function RootComponent() {
       {{#if (or (eq api "orpc") (eq api "trpc"))}}
       <ReactQueryDevtools position="bottom" buttonPosition="bottom-right" />
       {{/if}}
-    </>{{#if (usesShadcnDirection shadcn i18n i18nOptions)}}
-    </LocaleDirectionProvider>
-    {{else if shadcn.rtl}}
-    </DirectionProvider>{{/if}}
+    </>
   );
 }
 `],
@@ -33028,9 +33002,7 @@ declare module "@tanstack/react-router" {
 }
 `],
   ["frontend/react/tanstack-start/src/routes/__root.tsx.hbs", `import { Toaster } from "@{{projectName}}/ui/components/sonner";
-{{#if (usesShadcnDirection shadcn i18n i18nOptions)}}import { LocaleDirectionProvider } from "@/components/locale-direction-provider";
-{{else if shadcn.rtl}}import { DirectionProvider } from "@{{projectName}}/ui/components/direction";
-{{/if}}{{#unless (eq backend "convex")}} {{#unless (eq api "none")}}
+{{#unless (eq backend "convex")}} {{#unless (eq api "none")}}
 import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
 {{/unless}} {{/unless}}
 import {
@@ -33176,23 +33148,18 @@ function RootDocument() {
   return (
     <ClerkProvider>
       <ConvexProviderWithClerk client={context.convexQueryClient.convexClient} useAuth={useAuth}>
-        <html lang="en" className="dark"{{#unless (usesShadcnDirection shadcn i18n i18nOptions)}}{{#if shadcn.rtl}} dir="rtl"{{/if}}{{/unless}}>
+        <html lang="en" className="dark">
           <head>
             <HeadContent />
           </head>
           <body>
-            {{#if (usesShadcnDirection shadcn i18n i18nOptions)}}<LocaleDirectionProvider>
-            {{else if shadcn.rtl}}<DirectionProvider direction="rtl">
-            {{/if}}<div className="grid h-svh grid-rows-[auto_1fr]">
+            <div className="grid h-svh grid-rows-[auto_1fr]">
               <Header />
               <Outlet />
             </div>
             <Toaster richColors />
             <TanStackRouterDevtools position="bottom-left" />
-            <Scripts />{{#if (usesShadcnDirection shadcn i18n i18nOptions)}}
-            </LocaleDirectionProvider>
-            {{else if shadcn.rtl}}
-            </DirectionProvider>{{/if}}
+            <Scripts />
           </body>
         </html>
       </ConvexProviderWithClerk>
@@ -33206,23 +33173,18 @@ function RootDocument() {
       authClient={authClient}
       initialToken={context.token}
     >
-      <html lang="en" className="dark"{{#unless (usesShadcnDirection shadcn i18n i18nOptions)}}{{#if shadcn.rtl}} dir="rtl"{{/if}}{{/unless}}>
+      <html lang="en" className="dark">
         <head>
           <HeadContent />
         </head>
         <body>
-          {{#if (usesShadcnDirection shadcn i18n i18nOptions)}}<LocaleDirectionProvider>
-          {{else if shadcn.rtl}}<DirectionProvider direction="rtl">
-          {{/if}}<div className="grid h-svh grid-rows-[auto_1fr]">
+          <div className="grid h-svh grid-rows-[auto_1fr]">
             <Header />
             <Outlet />
           </div>
           <Toaster richColors />
           <TanStackRouterDevtools position="bottom-left" />
-          <Scripts />{{#if (usesShadcnDirection shadcn i18n i18nOptions)}}
-          </LocaleDirectionProvider>
-          {{else if shadcn.rtl}}
-          </DirectionProvider>{{/if}}
+          <Scripts />
         </body>
       </html>
     </ConvexBetterAuthProvider>
@@ -33233,14 +33195,12 @@ function RootDocument() {
       {{#unless (eq api "none")}}
       <ClerkApiAuthBridge />
       {{/unless}}
-      <html lang="en" className="dark"{{#unless (usesShadcnDirection shadcn i18n i18nOptions)}}{{#if shadcn.rtl}} dir="rtl"{{/if}}{{/unless}}>
+      <html lang="en" className="dark">
         <head>
           <HeadContent />
         </head>
         <body>
-          {{#if (usesShadcnDirection shadcn i18n i18nOptions)}}<LocaleDirectionProvider>
-          {{else if shadcn.rtl}}<DirectionProvider direction="rtl">
-          {{/if}}<div className="grid h-svh grid-rows-[auto_1fr]">
+          <div className="grid h-svh grid-rows-[auto_1fr]">
             <Header />
             <Outlet />
           </div>
@@ -33249,10 +33209,7 @@ function RootDocument() {
           {{#unless (eq api "none")}}
           <ReactQueryDevtools position="bottom" buttonPosition="bottom-right" />
           {{/unless}}
-          <Scripts />{{#if (usesShadcnDirection shadcn i18n i18nOptions)}}
-          </LocaleDirectionProvider>
-          {{else if shadcn.rtl}}
-          </DirectionProvider>{{/if}}
+          <Scripts />
         </body>
       </html>
     </ClerkProvider>
@@ -33261,37 +33218,30 @@ function RootDocument() {
   const { convexQueryClient } = Route.useRouteContext();
   return (
     <ConvexProvider client={convexQueryClient.convexClient}>
-      <html lang="en" className="dark"{{#unless (usesShadcnDirection shadcn i18n i18nOptions)}}{{#if shadcn.rtl}} dir="rtl"{{/if}}{{/unless}}>
+      <html lang="en" className="dark">
         <head>
           <HeadContent />
         </head>
         <body>
-          {{#if (usesShadcnDirection shadcn i18n i18nOptions)}}<LocaleDirectionProvider>
-          {{else if shadcn.rtl}}<DirectionProvider direction="rtl">
-          {{/if}}<div className="grid h-svh grid-rows-[auto_1fr]">
+          <div className="grid h-svh grid-rows-[auto_1fr]">
             <Header />
             <Outlet />
           </div>
           <Toaster richColors />
           <TanStackRouterDevtools position="bottom-left" />
-          <Scripts />{{#if (usesShadcnDirection shadcn i18n i18nOptions)}}
-          </LocaleDirectionProvider>
-          {{else if shadcn.rtl}}
-          </DirectionProvider>{{/if}}
+          <Scripts />
         </body>
       </html>
     </ConvexProvider>
   );
   {{else}}
   return (
-    <html lang="en" className="dark"{{#unless (usesShadcnDirection shadcn i18n i18nOptions)}}{{#if shadcn.rtl}} dir="rtl"{{/if}}{{/unless}}>
+    <html lang="en" className="dark">
       <head>
         <HeadContent />
       </head>
       <body>
-        {{#if (usesShadcnDirection shadcn i18n i18nOptions)}}<LocaleDirectionProvider>
-        {{else if shadcn.rtl}}<DirectionProvider direction="rtl">
-        {{/if}}<div className="grid h-svh grid-rows-[auto_1fr]">
+        <div className="grid h-svh grid-rows-[auto_1fr]">
           <Header />
           <Outlet />
         </div>
@@ -33300,10 +33250,7 @@ function RootDocument() {
         {{#unless (eq api "none")}}
         <ReactQueryDevtools position="bottom" buttonPosition="bottom-right" />
         {{/unless}}
-        <Scripts />{{#if (usesShadcnDirection shadcn i18n i18nOptions)}}
-        </LocaleDirectionProvider>
-        {{else if shadcn.rtl}}
-        </DirectionProvider>{{/if}}
+        <Scripts />
       </body>
     </html>
   );
@@ -34601,156 +34548,6 @@ export function useUiLocale() {
     const language = locale.value.split("-")[0] ?? "en";
     return nuxtUiLocales[language as keyof typeof nuxtUiLocales] ?? nuxtUiLocales.en;
   });
-}
-`],
-  ["i18n/integrations/shadcn/direction.ts.hbs", `import { getTextDirection, sourceLocale, type Locale, type TextDirection } from "../config";
-
-{{#if shadcn.rtl}}
-const sourceLocaleDirection: TextDirection | undefined = "rtl";
-{{else if (eq shadcn.rtl false)}}
-const sourceLocaleDirection: TextDirection | undefined = "ltr";
-{{else}}
-const sourceLocaleDirection: TextDirection | undefined = undefined;
-{{/if}}
-
-/**
- * shadcn direction for a locale (design D3). The user's explicit \`shadcn.rtl\`
- * wins for the source locale; every other locale derives its direction from the
- * locale tag through \`getTextDirection\`.
- */
-export function getLocaleDirection(locale: Locale): TextDirection {
-  if (locale === sourceLocale && sourceLocaleDirection !== undefined) return sourceLocaleDirection;
-  return getTextDirection(locale);
-}
-`],
-  ["i18n/integrations/shadcn/i18next/locale-direction-provider.tsx.hbs", `"use client";
-
-import { useEffect, type ReactNode } from "react";
-import { useTranslation } from "react-i18next";
-
-import { isLocale, sourceLocale, type Locale } from "@{{projectName}}/i18n/config";
-import { getLocaleDirection } from "@{{projectName}}/i18n/integrations/shadcn-direction";
-import { DirectionProvider } from "@{{projectName}}/ui/components/direction";
-
-// Registers the react-i18next adapter on the shared instance before the
-// provider reads the active language.
-import "@/i18n";
-
-/**
- * shadcn direction derived from the active locale: \`getLocaleDirection\`
- * applies \`getTextDirection\` per locale and keeps an explicit \`shadcn.rtl\`
- * winning for the source locale. Also keeps \`<html dir>\` in sync.
- */
-export function LocaleDirectionProvider({ children }: { children: ReactNode }) {
-  const { i18n } = useTranslation();
-  const resolved = i18n.resolvedLanguage ?? "";
-  const locale: Locale = isLocale(resolved) ? resolved : sourceLocale;
-  const direction = getLocaleDirection(locale);
-
-  useEffect(() => {
-    document.documentElement.dir = direction;
-  }, [direction]);
-
-  return <DirectionProvider direction={direction}>{children}</DirectionProvider>;
-}
-`],
-  ["i18n/integrations/shadcn/lingui/locale-direction-provider.tsx.hbs", `"use client";
-
-import { useLingui } from "@lingui/react/macro";
-import { useEffect, type ReactNode } from "react";
-
-import type { Locale } from "@{{projectName}}/i18n/config";
-import { getLocaleDirection } from "@{{projectName}}/i18n/integrations/shadcn-direction";
-import { DirectionProvider } from "@{{projectName}}/ui/components/direction";
-
-/**
- * shadcn direction derived from the active locale: \`getLocaleDirection\`
- * applies \`getTextDirection\` per locale and keeps an explicit \`shadcn.rtl\`
- * winning for the source locale. Also keeps \`<html dir>\` in sync.
- */
-export function LocaleDirectionProvider({ children }: { children: ReactNode }) {
-  const { i18n } = useLingui();
-  const locale = i18n.locale as Locale;
-  const direction = getLocaleDirection(locale);
-
-  useEffect(() => {
-    document.documentElement.dir = direction;
-  }, [direction]);
-
-  return <DirectionProvider direction={direction}>{children}</DirectionProvider>;
-}
-`],
-  ["i18n/integrations/shadcn/paraglide/locale-direction-provider.tsx.hbs", `"use client";
-
-import { useEffect, type ReactNode } from "react";
-
-import type { Locale } from "@{{projectName}}/i18n/config";
-import { getLocaleDirection } from "@{{projectName}}/i18n/integrations/shadcn-direction";
-import { DirectionProvider } from "@{{projectName}}/ui/components/direction";
-import { getLocale } from "../paraglide/runtime.js";
-
-/**
- * shadcn direction derived from the active locale: \`getLocaleDirection\`
- * applies \`getTextDirection\` per locale and keeps an explicit \`shadcn.rtl\`
- * winning for the source locale. Paraglide reloads the document on locale
- * changes, so the direction is re-derived on every load. Also keeps
- * \`<html dir>\` in sync.
- */
-export function LocaleDirectionProvider({ children }: { children: ReactNode }) {
-  const locale = getLocale() as Locale;
-  const direction = getLocaleDirection(locale);
-
-  useEffect(() => {
-    document.documentElement.dir = direction;
-  }, [direction]);
-
-  return <DirectionProvider direction={direction}>{children}</DirectionProvider>;
-}
-`],
-  ["i18n/integrations/shadcn/wuchale/locale-direction-provider.tsx.hbs", `"use client";
-
-import { useEffect, useState, type ReactNode } from "react";
-
-import {
-  LOCALE_COOKIE,
-  negotiateLocale,
-  sourceLocale,
-  type Locale,
-} from "@{{projectName}}/i18n/config";
-import { getLocaleDirection } from "@{{projectName}}/i18n/integrations/shadcn-direction";
-import { DirectionProvider } from "@{{projectName}}/ui/components/direction";
-
-function storedLocale(): Locale {
-  if (typeof window === "undefined") return sourceLocale;
-  const stored = window.localStorage.getItem(LOCALE_COOKIE) ?? undefined;
-  return negotiateLocale({ stored, system: window.navigator.language });
-}
-
-/**
- * shadcn direction derived from the active locale: \`getLocaleDirection\`
- * applies \`getTextDirection\` per locale and keeps an explicit \`shadcn.rtl\`
- * winning for the source locale. wuchale keeps the committed locale in its
- * runtime, so this reads the persisted locale and follows the \`storage\` event;
- * other tabs also refresh through it. Also keeps \`<html dir>\` in sync.
- */
-export function LocaleDirectionProvider({ children }: { children: ReactNode }) {
-  const [locale, setLocale] = useState<Locale>(storedLocale);
-
-  useEffect(() => {
-    const onStorage = (event: StorageEvent) => {
-      if (event.key === LOCALE_COOKIE || event.key === null) setLocale(storedLocale());
-    };
-    window.addEventListener("storage", onStorage);
-    return () => window.removeEventListener("storage", onStorage);
-  }, []);
-
-  const direction = getLocaleDirection(locale);
-
-  useEffect(() => {
-    document.documentElement.dir = direction;
-  }, [direction]);
-
-  return <DirectionProvider direction={direction}>{children}</DirectionProvider>;
 }
 `],
   ["i18n/integrations/wxt/sync-wxt.ts.hbs", `/**
@@ -47687,4 +47484,4 @@ export default function Success() {
 `]
 ]);
 
-export const TEMPLATE_COUNT = 764;
+export const TEMPLATE_COUNT = 759;

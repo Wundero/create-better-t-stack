@@ -996,6 +996,9 @@ async function addHandlerInternal(
     if (input.package && input.envValidation) {
       log.info(
         `Env types wired into root scripts · run "${config.packageManager} run env:generate"`,
+      );
+    }
+
     if (i18nResult !== undefined && i18nResult.summary.manual > 0) {
       log.message(
         pc.yellow(`${i18nResult.summary.manual} manual step(s) required — see I18N_SETUP.md`),

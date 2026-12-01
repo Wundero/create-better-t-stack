@@ -4,6 +4,7 @@ export * from "./core/template-processor";
 export * from "./generator";
 export { processPnpmWorkspaceConfig } from "./template-handlers/extras";
 export { processAddonTemplates } from "./template-handlers/addons";
+export { processI18nTemplates } from "./template-handlers/i18n";
 export {
   ALL_WORKSPACE_PACKAGE_JSON_PATHS,
   CATALOG_PACKAGE_PATHS,
@@ -20,7 +21,6 @@ export { planWorkspaceApp } from "./generators/workspace-app";
   PlanWorkspaceAppResult,
   WorkspaceAppKind,
 } from "./generators/workspace-app";
-export { processI18nTemplates } from "./template-handlers/i18n";
 export { processAddonsDeps } from "./processors/addons-deps";
 export { processI18nDeps } from "./processors/i18n-deps";
 export { processPwaPlugins } from "./processors/pwa-plugins";
