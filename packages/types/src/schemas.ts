@@ -191,6 +191,9 @@ export const I18nOptionsSchema = z
     translateSkill: z.boolean().default(true).describe("Generate the i18n-translate agent skill"),
   })
   .describe("Internationalization options");
+export const EmailRendererSchema = z.enum(["react-email", "none"]).describe("Email renderer");
+
+export const EmailDeploySchema = z.enum(["cloudflare", "ses", "none"]).describe("Email deploy");
 
 export const WebDeploySchema = z
   .enum(["cloudflare", "prisma", "aws", "docker", "vercel", "hetzner", "none"])

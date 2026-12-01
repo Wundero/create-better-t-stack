@@ -84,17 +84,20 @@ export function getPaymentsJsonSchema() {
   return z.toJSONSchema(PaymentsSchema);
 }
 
+export function getI18nJsonSchema() {
+  return z.toJSONSchema(I18nSchema);
+}
+
+export function getI18nOptionsJsonSchema() {
+  return z.toJSONSchema(I18nOptionsSchema);
+
 export function getEmailRendererJsonSchema() {
   return z.toJSONSchema(EmailRendererSchema);
 }
 
 export function getEmailDeployJsonSchema() {
   return z.toJSONSchema(EmailDeploySchema);
-export function getI18nJsonSchema() {
-  return z.toJSONSchema(I18nSchema);
 
-export function getI18nOptionsJsonSchema() {
-  return z.toJSONSchema(I18nOptionsSchema);
 }
 
 export function getWebDeployJsonSchema() {

@@ -61,6 +61,7 @@ const McpCreateProjectInputSchema = CreateInputSchema.safeExtend({
   ),
   i18nOptions: I18nOptionsSchema.optional().describe(
     "i18n options: sourceLocale, locales, routing, and translateSkill.",
+  ),
   addons: z.array(AddonsSchema).describe("Explicit addon list. Use [] when no addons are needed."),
   examples: z
     .array(ExamplesSchema)
