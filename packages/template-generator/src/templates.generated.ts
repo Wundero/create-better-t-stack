@@ -3042,11 +3042,41 @@ export const trpc = createTRPCOptionsProxy<AppRouter>({
 {{#if (eq payments "polar")}}
 import { polarClient } from "@polar-sh/better-auth/client";
 {{/if}}
+{{#if (eq payments "stripe")}}
+import { stripeClient } from "@better-auth/stripe/client";
+{{/if}}
+{{#if (eq payments "dodo")}}
+import { dodopaymentsClient } from "@dodopayments/better-auth/client";
+{{/if}}
+{{#if (eq payments "creem")}}
+import { creemClient } from "@creem_io/better-auth/client";
+{{/if}}
+{{#if (eq payments "chargebee")}}
+import { chargebeeClient } from "@chargebee/better-auth/client";
+{{/if}}
+{{#if (eq payments "commet")}}
+import { commetClient } from "@commet/better-auth/client";
+{{/if}}
 
 type ClientOptions = {
   baseURL?: string;
 {{#if (eq payments "polar")}}
   plugins: ReturnType<typeof polarClient>[];
+{{/if}}
+{{#if (eq payments "stripe")}}
+  plugins: ReturnType<typeof stripeClient>[];
+{{/if}}
+{{#if (eq payments "dodo")}}
+  plugins: ReturnType<typeof dodopaymentsClient>[];
+{{/if}}
+{{#if (eq payments "creem")}}
+  plugins: ReturnType<typeof creemClient>[];
+{{/if}}
+{{#if (eq payments "chargebee")}}
+  plugins: ReturnType<typeof chargebeeClient>[];
+{{/if}}
+{{#if (eq payments "commet")}}
+  plugins: ReturnType<typeof commetClient>[];
 {{/if}}
 };
 
@@ -3055,6 +3085,21 @@ export function createClient(baseURL?: string): ReturnType<typeof createAuthClie
     baseURL,
 {{#if (eq payments "polar")}}
     plugins: [polarClient()],
+{{/if}}
+{{#if (eq payments "stripe")}}
+    plugins: [stripeClient({ subscription: true })],
+{{/if}}
+{{#if (eq payments "dodo")}}
+    plugins: [dodopaymentsClient()],
+{{/if}}
+{{#if (eq payments "creem")}}
+    plugins: [creemClient()],
+{{/if}}
+{{#if (eq payments "chargebee")}}
+    plugins: [chargebeeClient({ subscription: true })],
+{{/if}}
+{{#if (eq payments "commet")}}
+    plugins: [commetClient()],
 {{/if}}
   });
 }
@@ -8668,6 +8713,28 @@ import type { Database } from "@{{projectName}}/db";
 import { polar, checkout, portal } from "@polar-sh/better-auth";
 import { createPolarClient } from "./lib/payments";
 {{/if}}
+{{#if (eq payments "stripe")}}
+import { stripe } from "@better-auth/stripe";
+import Stripe from "stripe";
+{{/if}}
+{{#if (eq payments "autumn")}}
+import { autumn } from "autumn-js/better-auth";
+{{/if}}
+{{#if (eq payments "dodo")}}
+import { dodopayments, checkout, portal, webhooks } from "@dodopayments/better-auth";
+import DodoPayments from "dodopayments";
+{{/if}}
+{{#if (eq payments "creem")}}
+import { creem } from "@creem_io/better-auth";
+{{/if}}
+{{#if (eq payments "chargebee")}}
+import { chargebee } from "@chargebee/better-auth";
+import Chargebee from "chargebee";
+{{/if}}
+{{#if (eq payments "commet")}}
+import { commet, portal, subscriptions, features, usage, seats } from "@commet/better-auth";
+import { Commet } from "@commet/node";
+{{/if}}
 
 export type AuthConfig = {
   BETTER_AUTH_URL: string;
@@ -8679,9 +8746,54 @@ export type AuthConfig = {
   POLAR_ACCESS_TOKEN: string;
   POLAR_SUCCESS_URL: string;
 {{/if}}
+{{#if (eq payments "stripe")}}
+  STRIPE_SECRET_KEY: string;
+  STRIPE_WEBHOOK_SECRET: string;
+{{/if}}
+{{#if (eq payments "autumn")}}
+  AUTUMN_SECRET_KEY: string;
+{{/if}}
+{{#if (eq payments "dodo")}}
+  DODO_PAYMENTS_API_KEY: string;
+  DODO_PAYMENTS_WEBHOOK_SECRET: string;
+{{/if}}
+{{#if (eq payments "creem")}}
+  CREEM_API_KEY: string;
+  CREEM_WEBHOOK_SECRET: string;
+{{/if}}
+{{#if (eq payments "chargebee")}}
+  CHARGEBEE_API_KEY: string;
+  CHARGEBEE_SITE: string;
+  CHARGEBEE_WEBHOOK_USERNAME: string;
+  CHARGEBEE_WEBHOOK_PASSWORD: string;
+{{/if}}
+{{#if (eq payments "commet")}}
+  COMMET_API_KEY: string;
+  COMMET_WEBHOOK_SECRET: string;
+{{/if}}
 };
 
 export function createAuth(env: AuthConfig{{#if (ne database "none")}}, database: Database{{/if}}{{#if (ne backend "self")}}, desktopOrigins: readonly string[] = []{{/if}}) {
+{{#if (eq payments "stripe")}}
+  const stripeClient = new Stripe(env.STRIPE_SECRET_KEY, {
+    apiVersion: "2026-08-26.dahlia",
+  });
+{{/if}}
+{{#if (eq payments "dodo")}}
+  const dodoPayments = new DodoPayments({
+    bearerToken: env.DODO_PAYMENTS_API_KEY,
+    environment: "test_mode",
+  });
+{{/if}}
+{{#if (eq payments "chargebee")}}
+  const chargebeeClient = new Chargebee({
+    apiKey: env.CHARGEBEE_API_KEY,
+    site: env.CHARGEBEE_SITE,
+  });
+{{/if}}
+{{#if (eq payments "commet")}}
+  const commetClient = new Commet({ apiKey: env.COMMET_API_KEY });
+{{/if}}
   return betterAuth({
 {{#if (eq orm "prisma")}}
     database: prismaAdapter(database, {
@@ -8728,6 +8840,78 @@ export function createAuth(env: AuthConfig{{#if (ne database "none")}}, database
             authenticatedUsersOnly: true,
           }),
           portal(),
+        ],
+      }),
+{{/if}}
+{{#if (eq payments "stripe")}}
+      stripe({
+        stripeClient,
+        stripeWebhookSecret: env.STRIPE_WEBHOOK_SECRET,
+        createCustomerOnSignUp: true,
+        subscription: {
+          enabled: true,
+          plans: [
+            {
+              name: "pro",
+              priceId: "price_...",
+              annualDiscountPriceId: "price_...",
+            },
+          ],
+        },
+      }),
+{{/if}}
+{{#if (eq payments "autumn")}}
+      autumn(),
+{{/if}}
+{{#if (eq payments "dodo")}}
+      dodopayments({
+        client: dodoPayments,
+        createCustomerOnSignUp: true,
+        use: [
+          checkout({
+            products: [{ productId: "pdt_...", slug: "pro" }],
+            successUrl: "/success",
+            authenticatedUsersOnly: true,
+          }),
+          portal(),
+          webhooks({
+            webhookKey: env.DODO_PAYMENTS_WEBHOOK_SECRET,
+          }),
+        ],
+      }),
+{{/if}}
+{{#if (eq payments "creem")}}
+      creem({
+        apiKey: env.CREEM_API_KEY,
+        webhookSecret: env.CREEM_WEBHOOK_SECRET,
+        testMode: true,
+        defaultSuccessUrl: "/success",
+        persistSubscriptions: true,
+      }),
+{{/if}}
+{{#if (eq payments "chargebee")}}
+      chargebee({
+        chargebeeClient,
+        webhookUsername: env.CHARGEBEE_WEBHOOK_USERNAME,
+        webhookPassword: env.CHARGEBEE_WEBHOOK_PASSWORD,
+        subscription: {
+          enabled: true,
+          plans: [{ name: "pro", itemPriceId: "pro-USD-Monthly", type: "plan" }],
+        },
+      }),
+{{/if}}
+{{#if (eq payments "commet")}}
+      commet({
+        client: commetClient,
+        createCustomerOnSignUp: true,
+        use: [
+          portal({ returnUrl: "/dashboard" }),
+          subscriptions({
+            plans: [{ planId: "pln_...", slug: "pro" }],
+          }),
+          features(),
+          usage(),
+          seats(),
         ],
       }),
 {{/if}}
@@ -9619,6 +9803,21 @@ import { localeFetch } from "@{{projectName}}/i18n/client";
 {{#if (eq payments "polar")}}
 import { polarClient } from "@polar-sh/better-auth/client";
 {{/if}}
+{{#if (eq payments "stripe")}}
+import { stripeClient } from "@better-auth/stripe/client";
+{{/if}}
+{{#if (eq payments "dodo")}}
+import { dodopaymentsClient } from "@dodopayments/better-auth/client";
+{{/if}}
+{{#if (eq payments "creem")}}
+import { creemClient } from "@creem_io/better-auth/client";
+{{/if}}
+{{#if (eq payments "chargebee")}}
+import { chargebeeClient } from "@chargebee/better-auth/client";
+{{/if}}
+{{#if (eq payments "commet")}}
+import { commetClient } from "@commet/better-auth/client";
+{{/if}}
 {{#if (ne backend "self")}}
 import { ENV } from "../env{{#if (eq webDeploy "cloudflare")}}.public{{/if}}";
 {{/if}}
@@ -9643,10 +9842,28 @@ export const authClient = createAuthClient({
 {{#if (eq payments "polar")}}
   plugins: [polarClient()],
 {{/if}}
+{{#if (eq payments "stripe")}}
+  plugins: [stripeClient({ subscription: true })],
+{{/if}}
+{{#if (eq payments "dodo")}}
+  plugins: [dodopaymentsClient()],
+{{/if}}
+{{#if (eq payments "creem")}}
+  plugins: [creemClient()],
+{{/if}}
+{{#if (eq payments "chargebee")}}
+  plugins: [chargebeeClient({ subscription: true })],
+{{/if}}
+{{#if (eq payments "commet")}}
+  plugins: [commetClient()],
+{{/if}}
 });
 `],
   ["auth/better-auth/web/astro/src/pages/dashboard.astro.hbs", `---
 import Layout from "../layouts/Layout.astro";
+{{#if (and (ne payments "none") (ne payments "polar"))}}
+import PaymentActions from "../components/PaymentActions.astro";
+{{/if}}
 ---
 
 <Layout title="Dashboard - {{projectName}}">
@@ -9680,6 +9897,11 @@ import Layout from "../layouts/Layout.astro";
               <p class="text-white">Loading...</p>
             </div>
           </div>
+          {{else if (and (ne payments "none") (ne payments "polar"))}}
+          <div class="rounded-lg bg-neutral-800/50 p-4">
+            <p class="text-sm text-neutral-400 mb-2">Subscription</p>
+            <PaymentActions />
+          </div>
           {{/if}}
         </div>
       </div>
@@ -9699,6 +9921,9 @@ import Layout from "../layouts/Layout.astro";
   import { authClient } from "../lib/auth-client";
   {{#if (eq api "orpc")}}
   import { orpc } from "../lib/orpc";
+  {{/if}}
+  {{#if (and (ne payments "none") (ne payments "polar"))}}
+  import { checkout, getPaymentState, portal } from "../lib/payments";
   {{/if}}
 
   const dashboardContent = document.getElementById("dashboard-content")!;
@@ -9766,6 +9991,30 @@ import Layout from "../layouts/Layout.astro";
         }
       } catch (e) {
         console.error("Failed to load subscription info", e);
+      }
+      {{else if (and (ne payments "none") (ne payments "polar"))}}
+      try {
+        const paymentState = await getPaymentState();
+        const planLabel = document.getElementById("payment-plan-label");
+        const checkoutButton = document.getElementById("payment-checkout");
+        const portalButton = document.getElementById("payment-portal");
+        if (planLabel) {
+          planLabel.textContent = \`Plan: \${paymentState.planLabel}\`;
+        }
+        if (checkoutButton) {
+          checkoutButton.hidden = paymentState.isActive;
+          checkoutButton.addEventListener("click", () => {
+            void checkout();
+          });
+        }
+        if (portalButton) {
+          portalButton.hidden = !paymentState.isActive;
+          portalButton.addEventListener("click", () => {
+            void portal();
+          });
+        }
+      } catch (e) {
+        console.error("Failed to load payment info", e);
       }
       {{/if}}
 
@@ -10041,6 +10290,9 @@ const handleSignOut = async () => {
   ["auth/better-auth/web/nuxt/app/pages/dashboard.vue.hbs", `<script setup lang="ts">
 {{#if (eq payments "polar")}}
 import type { models } from "@polar-sh/sdk/2026-10";
+{{else if (and (ne payments "none") (ne payments "polar"))}}
+import PaymentActions from "~/components/PaymentActions.vue";
+import { usePayment } from "~/lib/payments";
 {{/if}}
 
 {{#if (eq api "orpc")}}
@@ -10057,6 +10309,8 @@ const { data: session } = await useAuthSession()
 
 {{#if (eq payments "polar")}}
 const customerState = ref<models.CustomerState | null>(null)
+{{else if (and (ne payments "none") (ne payments "polar"))}}
+const { state, isLoading, checkout, portal } = usePayment()
 {{/if}}
 
 {{#if (eq api "orpc")}}
@@ -10141,6 +10395,20 @@ const hasProSubscription = computed(() =>
           </UButton>
         </div>
       </UCard>
+      {{else if (and (ne payments "none") (ne payments "polar"))}}
+      <UCard>
+        <template #header>
+          <div class="font-medium">Subscription</div>
+        </template>
+
+        <PaymentActions
+          :is-active="state.isActive"
+          :plan-label="state.planLabel"
+          :pending="isLoading"
+          @checkout="checkout"
+          @portal="portal"
+        />
+      </UCard>
       {{/if}}
     </div>
   </UContainer>
@@ -10178,6 +10446,21 @@ import { localeFetch, localeHeader } from "@{{projectName}}/i18n/client";
 {{#if (eq payments "polar")}}
 import { polarClient } from "@polar-sh/better-auth/client";
 {{/if}}
+{{#if (eq payments "stripe")}}
+import { stripeClient } from "@better-auth/stripe/client";
+{{/if}}
+{{#if (eq payments "dodo")}}
+import { dodopaymentsClient } from "@dodopayments/better-auth/client";
+{{/if}}
+{{#if (eq payments "creem")}}
+import { creemClient } from "@creem_io/better-auth/client";
+{{/if}}
+{{#if (eq payments "chargebee")}}
+import { chargebeeClient } from "@chargebee/better-auth/client";
+{{/if}}
+{{#if (eq payments "commet")}}
+import { commetClient } from "@commet/better-auth/client";
+{{/if}}
 
 {{> getServerUrlSpaces}}
 
@@ -10212,6 +10495,21 @@ export default defineNuxtPlugin(() => {
     {{#if (eq payments "polar")}}
     plugins: [polarClient()],
     {{/if}}
+    {{#if (eq payments "stripe")}}
+    plugins: [stripeClient({ subscription: true })],
+    {{/if}}
+    {{#if (eq payments "dodo")}}
+    plugins: [dodopaymentsClient()],
+    {{/if}}
+    {{#if (eq payments "creem")}}
+    plugins: [creemClient()],
+    {{/if}}
+    {{#if (eq payments "chargebee")}}
+    plugins: [chargebeeClient({ subscription: true })],
+    {{/if}}
+    {{#if (eq payments "commet")}}
+    plugins: [commetClient()],
+    {{/if}}
   });
 
   return {
@@ -10227,6 +10525,21 @@ import { localeFetch } from "@{{projectName}}/i18n/client";
 {{/if}}
 {{#if (eq payments "polar")}}
 import { polarClient } from "@polar-sh/better-auth/client";
+{{/if}}
+{{#if (eq payments "stripe")}}
+import { stripeClient } from "@better-auth/stripe/client";
+{{/if}}
+{{#if (eq payments "dodo")}}
+import { dodopaymentsClient } from "@dodopayments/better-auth/client";
+{{/if}}
+{{#if (eq payments "creem")}}
+import { creemClient } from "@creem_io/better-auth/client";
+{{/if}}
+{{#if (eq payments "chargebee")}}
+import { chargebeeClient } from "@chargebee/better-auth/client";
+{{/if}}
+{{#if (eq payments "commet")}}
+import { commetClient } from "@commet/better-auth/client";
 {{/if}}
 {{#unless (eq backend "self")}}
 {{#unless (includes frontend "next")}}
@@ -10250,6 +10563,21 @@ export const authClient = createAuthClient({
 {{#if (eq payments "polar")}}
 	plugins: [polarClient()]
 {{/if}}
+{{#if (eq payments "stripe")}}
+	plugins: [stripeClient({ subscription: true })]
+{{/if}}
+{{#if (eq payments "dodo")}}
+	plugins: [dodopaymentsClient()]
+{{/if}}
+{{#if (eq payments "creem")}}
+	plugins: [creemClient()]
+{{/if}}
+{{#if (eq payments "chargebee")}}
+	plugins: [chargebeeClient({ subscription: true })]
+{{/if}}
+{{#if (eq payments "commet")}}
+	plugins: [commetClient()]
+{{/if}}
 });
 `],
   ["auth/better-auth/web/react/next/src/app/dashboard/dashboard.tsx.hbs", `"use client";
@@ -10259,6 +10587,9 @@ import type { models } from "@polar-sh/sdk/2026-10";
 
 {{#if (eq payments "polar")}}
 import { Button } from "@{{projectName}}/ui/components/button";
+{{else if (and (ne payments "none") (ne payments "polar"))}}
+import { PaymentActions } from "@/components/payment-actions";
+import { usePayment } from "@/lib/payments";
 {{/if}}
 import { authClient } from "@/lib/auth-client";
 {{#if (eq api "orpc")}}
@@ -10291,6 +10622,8 @@ export default function Dashboard({
 
 	{{#if (eq payments "polar")}}
 	const hasProSubscription = (customerState?.active_subscriptions?.length ?? 0) > 0;
+	{{else if (and (ne payments "none") (ne payments "polar"))}}
+	const { state, isLoading, checkout, portal } = usePayment();
 	{{/if}}
 
 	return (
@@ -10312,6 +10645,14 @@ export default function Dashboard({
 					Upgrade to Pro
 				</Button>
 			)}
+			{{else if (and (ne payments "none") (ne payments "polar"))}}
+			<PaymentActions
+				isActive={state.isActive}
+				planLabel={state.planLabel}
+				pending={isLoading}
+				onCheckout={checkout}
+				onPortal={portal}
+			/>
 			{{/if}}
 		</>
 	);
@@ -10338,6 +10679,8 @@ export default function DashboardPage() {
 		queryFn: async () => (await authClient.customer.state()).data,
 		enabled: Boolean(session?.user),
 	});
+{{else if (and (ne payments "none") (ne payments "polar"))}}
+	// Payment state is resolved inside the client dashboard component.
 {{/if}}
 
 	useEffect(() => {
@@ -10397,6 +10740,8 @@ export default async function DashboardPage() {
 			headers: await headers(),
 		},
 	});
+	{{else if (and (ne payments "none") (ne payments "polar"))}}
+	// Payment state is resolved inside the client dashboard component.
 	{{/if}}
 
 	return (
@@ -11149,6 +11494,9 @@ export default function UserMenu() {
 `],
   ["auth/better-auth/web/react/react-router/src/routes/dashboard.tsx.hbs", `{{#if (eq payments "polar")}}
 import { Button } from "@{{projectName}}/ui/components/button";
+{{else if (and (ne payments "none") (ne payments "polar"))}}
+import { PaymentActions } from "@/components/payment-actions";
+import { usePayment } from "@/lib/payments";
 {{/if}}
 import { authClient } from "@/lib/auth-client";
 {{#if (eq api "orpc")}}
@@ -11192,6 +11540,11 @@ export function HydrateFallback() {
 {{/unless}}
 export default function Dashboard({ loaderData }: Route.ComponentProps) {
   const { user{{#if (eq payments "polar")}}, customerState{{/if}} } = loaderData;
+{{#if (eq payments "polar")}}
+  const hasProSubscription = (customerState?.activeSubscriptions?.length ?? 0) > 0;
+{{else if (and (ne payments "none") (ne payments "polar"))}}
+  const { state, isLoading, checkout, portal } = usePayment();
+{{/if}}
 {{#if (eq api "orpc")}}
   const privateData = useQuery(orpc.privateData.queryOptions());
 {{/if}}
@@ -11221,6 +11574,14 @@ export default function Dashboard({ loaderData }: Route.ComponentProps) {
           Upgrade to Pro
         </Button>
       )}
+      {{else if (and (ne payments "none") (ne payments "polar"))}}
+      <PaymentActions
+        isActive={state.isActive}
+        planLabel={state.planLabel}
+        pending={isLoading}
+        onCheckout={checkout}
+        onPortal={portal}
+      />
       {{/if}}
     </div>
   );
@@ -11604,6 +11965,9 @@ export default function UserMenu() {
   ["auth/better-auth/web/react/tanstack-router/src/routes/_auth/dashboard.tsx.hbs", `{{#if (eq payments "polar")}}
 import { Button } from "@{{projectName}}/ui/components/button";
 import { authClient } from "@/lib/auth-client";
+{{else if (and (ne payments "none") (ne payments "polar"))}}
+import { PaymentActions } from "@/components/payment-actions";
+import { usePayment } from "@/lib/payments";
 {{/if}}
 {{#if (eq api "orpc")}}
 import { orpc } from "@/utils/orpc";
@@ -11632,6 +11996,8 @@ function RouteComponent() {
 
 	{{#if (eq payments "polar")}}
 	const hasProSubscription = (customerState?.active_subscriptions?.length ?? 0) > 0;
+	{{else if (and (ne payments "none") (ne payments "polar"))}}
+	const { state, isLoading, checkout, portal } = usePayment();
 	{{/if}}
 
 	return (
@@ -11652,6 +12018,14 @@ function RouteComponent() {
 					Upgrade to Pro
 				</Button>
 			)}
+			{{else if (and (ne payments "none") (ne payments "polar"))}}
+			<PaymentActions
+				isActive={state.isActive}
+				planLabel={state.planLabel}
+				pending={isLoading}
+				onCheckout={checkout}
+				onPortal={portal}
+			/>
 			{{/if}}
 		</div>
 	);
@@ -11672,6 +12046,8 @@ export const Route = createFileRoute("/_auth")({
 		{{#if (eq payments "polar")}}
 		const { data: customerState } = await authClient.customer.state();
 		return { session, customerState };
+		{{else if (and (ne payments "none") (ne payments "polar"))}}
+		return { session };
 		{{else}}
 		return { session };
 		{{/if}}
@@ -12107,6 +12483,9 @@ export const authMiddleware = createMiddleware().server(
   ["auth/better-auth/web/react/tanstack-start/src/routes/_auth/dashboard.tsx.hbs", `{{#if (eq payments "polar") }}
 import { Button } from "@{{projectName}}/ui/components/button";
 import { authClient } from "@/lib/auth-client";
+{{else if (and (ne payments "none") (ne payments "polar"))}}
+import { PaymentActions } from "@/components/payment-actions";
+import { usePayment } from "@/lib/payments";
 {{/if}}
 {{#if (eq api "trpc") }}
 import { useTRPC } from "@/utils/trpc";
@@ -12131,6 +12510,12 @@ function RouteComponent() {
   {{/if}}
   {{#if (eq api "orpc") }}
   const privateData = useQuery(orpc.privateData.queryOptions());
+  {{/if}}
+
+  {{#if (eq payments "polar") }}
+  const hasProSubscription = (customerState?.active_subscriptions?.length ?? 0) > 0;
+  {{else if (and (ne payments "none") (ne payments "polar"))}}
+  const { state, isLoading, checkout, portal } = usePayment();
   {{/if}}
 
   return (
@@ -12165,6 +12550,14 @@ function RouteComponent() {
           Upgrade to Pro
         </Button>
       )}
+      {{else if (and (ne payments "none") (ne payments "polar"))}}
+      <PaymentActions
+        isActive={state.isActive}
+        planLabel={state.planLabel}
+        pending={isLoading}
+        onCheckout={checkout}
+        onPortal={portal}
+      />
       {{/if}}
     </div>
   );
@@ -12194,8 +12587,10 @@ export const Route = createFileRoute("/_auth")({
       });
     }
     {{#if (eq payments "polar") }}
-    const hasProSubscription = await getPayment();
-    return { session, hasProSubscription };
+    const customerState = await getPayment();
+    return { session, customerState };
+    {{else if (and (ne payments "none") (ne payments "polar"))}}
+    return { session };
     {{else}}
     return { session };
     {{/if}}
@@ -12208,8 +12603,9 @@ export const Route = createFileRoute("/_auth")({
     }
     {{#if (eq payments "polar") }}
     const { data: customerState } = await authClient.customer.state();
-    const hasProSubscription = (customerState?.active_subscriptions.length ?? 0) > 0;
-    return { session, hasProSubscription };
+    return { session, customerState };
+    {{else if (and (ne payments "none") (ne payments "polar"))}}
+    return { session };
     {{else}}
     return { session };
     {{/if}}
@@ -12519,6 +12915,10 @@ import {
 	Show,
 } from "solid-js";
 import { {{#if (eq payments "polar")}}authClient, {{/if}}useSession } from "~/lib/auth-client";
+{{#if (and (ne payments "none") (ne payments "polar"))}}
+import { PaymentActions } from "~/components/payment-actions";
+import { usePayment } from "~/lib/payments";
+{{/if}}
 
 export default function Dashboard() {
 	const navigate = useNavigate();
@@ -12528,6 +12928,8 @@ export default function Dashboard() {
 		if (!session().data?.user.id) return;
 		return (await authClient.customer.state()).data;
 	});
+	{{else if (and (ne payments "none") (ne payments "polar"))}}
+	const { state, isLoading, checkout, portal } = usePayment();
 	{{/if}}
 
 	createEffect(
@@ -12565,6 +12967,14 @@ export default function Dashboard() {
 					Upgrade to Pro
 				</button>
 			)}
+			{{else if (and (ne payments "none") (ne payments "polar"))}}
+			<PaymentActions
+				isActive={state().isActive}
+				planLabel={state().planLabel}
+				pending={isLoading()}
+				onCheckout={checkout}
+				onPortal={portal}
+			/>
 			{{/if}}
 			</div>
 		</Show>
@@ -12926,6 +13336,21 @@ import { localeFetch } from "@{{projectName}}/i18n/client";
 {{#if (eq payments "polar")}}
 import { polarClient } from "@polar-sh/better-auth/client";
 {{/if}}
+{{#if (eq payments "stripe")}}
+import { stripeClient } from "@better-auth/stripe/client";
+{{/if}}
+{{#if (eq payments "dodo")}}
+import { dodopaymentsClient } from "@dodopayments/better-auth/client";
+{{/if}}
+{{#if (eq payments "creem")}}
+import { creemClient } from "@creem_io/better-auth/client";
+{{/if}}
+{{#if (eq payments "chargebee")}}
+import { chargebeeClient } from "@chargebee/better-auth/client";
+{{/if}}
+{{#if (eq payments "commet")}}
+import { commetClient } from "@commet/better-auth/client";
+{{/if}}
 
 {{#unless (eq backend "self")}}
 {{> getServerUrl}}
@@ -12945,18 +13370,40 @@ export const authClient = createAuthClient({
 {{#if (eq payments "polar")}}
 	plugins: [polarClient()]
 {{/if}}
+{{#if (eq payments "stripe")}}
+	plugins: [stripeClient({ subscription: true })]
+{{/if}}
+{{#if (eq payments "dodo")}}
+	plugins: [dodopaymentsClient()]
+{{/if}}
+{{#if (eq payments "creem")}}
+	plugins: [creemClient()]
+{{/if}}
+{{#if (eq payments "chargebee")}}
+	plugins: [chargebeeClient({ subscription: true })]
+{{/if}}
+{{#if (eq payments "commet")}}
+	plugins: [commetClient()]
+{{/if}}
 });
 `],
   ["auth/better-auth/web/svelte/src/routes/dashboard/+page.svelte.hbs", `<script lang="ts">
 	import type { PageProps } from './$types';
-	{{#if (eq payments "polar")}}
+{{#if (eq payments "polar")}}
 	import { authClient } from '#lib/auth-client.ts';
-	{{/if}}
+{{else if (and (ne payments "none") (ne payments "polar"))}}
+	import PaymentActions from '#lib/components/PaymentActions.svelte';
+	import { usePayment } from '#lib/payments.ts';
+{{/if}}
 	{{#if (eq api "orpc")}}
 	import { orpc } from '#lib/orpc.ts';
 	import { createQuery } from '@tanstack/svelte-query';
 	{{/if}}
 	let { data }: PageProps = $props();
+
+{{#if (and (ne payments "none") (ne payments "polar"))}}
+	const { state: paymentState, isLoading: paymentLoading, checkout, portal } = usePayment();
+{{/if}}
 
 	{{#if (eq api "orpc")}}
 	const privateDataQuery = createQuery(() => orpc.privateData.queryOptions());
@@ -12980,6 +13427,14 @@ export const authClient = createAuthClient({
 				Upgrade to Pro
 			</button>
 		{/if}
+		{{else if (and (ne payments "none") (ne payments "polar"))}}
+		<PaymentActions
+			isActive={$paymentState.isActive}
+			planLabel={$paymentState.planLabel}
+			pending={$paymentLoading}
+			onCheckout={checkout}
+			onPortal={portal}
+		/>
 		{{/if}}
 	</div>
 `],
@@ -14947,6 +15402,9 @@ import { createContext } from "@{{projectName}}/api/context";
 {{#if (eq auth "better-auth")}}
 import { auth } from "@{{projectName}}/auth";
 {{/if}}
+{{#if (eq payments "commet")}}
+import { createCommetCheckoutUrl } from "@{{projectName}}/auth/lib/payments";
+{{/if}}
 
 {{#if (eq api "orpc")}}
 const rpcHandler = new RPCHandler(appRouter, {
@@ -15016,6 +15474,27 @@ const apiHandler = new OpenAPIHandler(appRouter, {
 			return auth.handler(request);
 		}
 		return status(405)
+	})
+{{/if}}
+{{#if (eq payments "commet")}}
+	.post("/api/payments/commet/checkout", async (context) => {
+		const session = await auth.api.getSession({ headers: context.request.headers });
+		if (!session?.user) {
+			return context.status(401, { error: "Unauthorized" });
+		}
+
+		const body = (await context.request.json().catch(() => ({}))) as { planCode?: string };
+		const planCode = body.planCode ?? "pro";
+		const successUrl = \`\${ENV.CORS_ORIGIN}/success\`;
+		const url = await createCommetCheckoutUrl({
+			userId: session.user.id,
+			planCode,
+			successUrl,
+		});
+		if (!url) {
+			return context.status(204);
+		}
+		return { url };
 	})
 {{/if}}
 {{#if (eq api "orpc")}}
@@ -15117,7 +15596,10 @@ import { devToolsMiddleware } from "@ai-sdk/devtools";
 {{/if}}
 {{#if (eq auth "better-auth")}}
 import { auth } from "@{{projectName}}/auth";
-import { toNodeHandler } from "better-auth/node";
+import { toNodeHandler{{#if (eq payments "commet")}}, fromNodeHeaders{{/if}} } from "better-auth/node";
+{{/if}}
+{{#if (eq payments "commet")}}
+import { createCommetCheckoutUrl } from "@{{projectName}}/auth/lib/payments";
 {{/if}}
 {{#if (eq auth "clerk")}}
 import { clerkMiddleware } from "@clerk/express";
@@ -15221,6 +15703,30 @@ app.use(async (req, res, next) => {
 
 app.use(express.json());
 
+{{#if (eq payments "commet")}}
+app.post("/api/payments/commet/checkout", async (req, res) => {
+	const session = await auth.api.getSession({ headers: fromNodeHeaders(req.headers) });
+	if (!session?.user) {
+		res.status(401).json({ error: "Unauthorized" });
+		return;
+	}
+
+	const body = (req.body ?? {}) as { planCode?: string };
+	const planCode = body.planCode ?? "pro";
+	const successUrl = \`\${ENV.CORS_ORIGIN}/success\`;
+	const url = await createCommetCheckoutUrl({
+		userId: session.user.id,
+		planCode,
+		successUrl,
+	});
+	if (!url) {
+		res.status(204).send();
+		return;
+	}
+	res.json({ url });
+});
+{{/if}}
+
 {{#if (includes examples "ai")}}
 app.post("{{apiPrefix webDeploy serverDeploy}}/ai", async (req, res) => {
 	const { messages = [] } = (req.body || {}) as { messages: UIMessage[] };
@@ -15275,6 +15781,9 @@ import { devToolsMiddleware } from "@ai-sdk/devtools";
 
 {{#if (eq auth "better-auth")}}
 import { auth } from "@{{projectName}}/auth";
+{{/if}}
+{{#if (eq payments "commet")}}
+import { createCommetCheckoutUrl } from "@{{projectName}}/auth/lib/payments";
 {{/if}}
 {{#if (eq auth "clerk")}}
 import { clerkPlugin } from "@clerk/fastify";
@@ -15418,6 +15927,34 @@ fastify.route({
 });
 {{/if}}
 
+{{#if (eq payments "commet")}}
+fastify.post("/api/payments/commet/checkout", async (request, reply) => {
+	const headers = new Headers();
+	Object.entries(request.headers).forEach(([key, value]) => {
+		if (value) headers.append(key, value.toString());
+	});
+	const session = await auth.api.getSession({ headers });
+	if (!session?.user) {
+		reply.status(401).send({ error: "Unauthorized" });
+		return;
+	}
+
+	const body = (request.body ?? {}) as { planCode?: string };
+	const planCode = body.planCode ?? "pro";
+	const successUrl = \`\${ENV.CORS_ORIGIN}/success\`;
+	const url = await createCommetCheckoutUrl({
+		userId: session.user.id,
+		planCode,
+		successUrl,
+	});
+	if (!url) {
+		reply.status(204).send();
+		return;
+	}
+	reply.send({ url });
+});
+{{/if}}
+
 {{#if (eq api "trpc")}}
 fastify.register(fastifyTRPCPlugin, {
 	prefix: "{{apiPrefix webDeploy serverDeploy}}/trpc",
@@ -15488,6 +16025,9 @@ import { createAuth } from "@{{projectName}}/auth";
 import { auth } from "@{{projectName}}/auth";
 {{/if}}
 {{/if}}
+{{#if (eq payments "commet")}}
+import { createCommetCheckoutUrl } from "@{{projectName}}/auth/lib/payments";
+{{/if}}
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { logger } from "hono/logger";
@@ -15530,6 +16070,33 @@ app.on(
 		auth.handler(c.req.raw)
 {{/if}}
 );
+{{/if}}
+
+{{#if (eq payments "commet")}}
+app.post("/api/payments/commet/checkout", async (c) => {
+{{#if (or (eq runtime "workers") (eq serverDeploy "cloudflare") (and (eq backend "self") (eq webDeploy "cloudflare")))}}
+	const authInstance = await createAuth();
+{{else}}
+	const authInstance = auth;
+{{/if}}
+	const session = await authInstance.api.getSession({ headers: c.req.raw.headers });
+	if (!session?.user) {
+		return c.json({ error: "Unauthorized" }, 401);
+	}
+
+	const body = (await c.req.json().catch(() => ({}))) as { planCode?: string };
+	const planCode = body.planCode ?? "pro";
+	const successUrl = \`\${ENV.CORS_ORIGIN}/success\`;
+	const url = await createCommetCheckoutUrl({
+		userId: session.user.id,
+		planCode,
+		successUrl,
+	});
+	if (!url) {
+		return c.body(null, 204);
+	}
+	return c.json({ url });
+});
 {{/if}}
 
 {{#if (and (eq auth "better-auth") (eq payments "polar") (or (includes frontend "native-bare") (includes frontend "native-uniwind") (includes frontend "native-unistyles")))}}
@@ -31588,6 +32155,9 @@ import { getQueryClient, makeTRPCClient, TRPCProvider } from "@/utils/trpc";
 {{/if}}
 import { ThemeProvider } from "./theme-provider";
 import { Toaster } from "@{{projectName}}/ui/components/sonner";
+{{#if (eq payments "autumn")}}
+import { AutumnProvider } from "autumn-js/react";
+{{/if}}
 
 {{#if (eq backend "convex")}}
 const convex = new ConvexReactClient(ENV.NEXT_PUBLIC_CONVEX_URL);
@@ -31628,6 +32198,9 @@ export default function Providers({
 
 {{/if}}
   return (
+{{#if (eq payments "autumn")}}
+    <AutumnProvider useBetterAuth={true}>
+{{/if}}
     <ThemeProvider
       attribute="class"
       defaultTheme="system"
@@ -31672,6 +32245,9 @@ export default function Providers({
       {{/if}}
       <Toaster richColors />
     </ThemeProvider>
+{{#if (eq payments "autumn")}}
+    </AutumnProvider>
+{{/if}}
   );
 }
 `],
@@ -31837,6 +32413,9 @@ import "./index.css";
 import Header from "./components/header";
 import { ThemeProvider } from "./components/theme-provider";
 import { Toaster } from "@{{projectName}}/ui/components/sonner";
+{{#if (eq payments "autumn")}}
+import { AutumnProvider } from "autumn-js/react";
+{{/if}}
 {{#if (eq auth "clerk")}}
 import { ClerkProvider{{#if (or (eq backend "convex") (ne api "none"))}}, useAuth{{/if}} } from "@clerk/react-router";
 import { clerkMiddleware, rootAuthLoader } from "@clerk/react-router/server";
@@ -31913,9 +32492,15 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <Links />
       </head>
       <body>
+{{#if (eq payments "autumn")}}
+        <AutumnProvider useBetterAuth={true}>
+{{/if}}
         {children}
         <ScrollRestoration />
         <Scripts />
+{{#if (eq payments "autumn")}}
+        </AutumnProvider>
+{{/if}}
       </body>
     </html>
   );
@@ -32537,6 +33122,9 @@ if (!rootElement.innerHTML) {
   ["frontend/react/tanstack-router/src/routes/__root.tsx.hbs", `import Header from "@/components/header";
 import { ThemeProvider } from "@/components/theme-provider";
 import { Toaster } from "@{{projectName}}/ui/components/sonner";
+{{#if (eq payments "autumn")}}
+import { AutumnProvider } from "autumn-js/react";
+{{/if}}
 {{#if (eq api "orpc")}}
 import { link, orpc } from "@/utils/orpc";
 import type { QueryClient } from "@tanstack/react-query";
@@ -32603,6 +33191,9 @@ function RootComponent() {
   return (
     <>
       <HeadContent />
+{{#if (eq payments "autumn")}}
+      <AutumnProvider useBetterAuth={true}>
+{{/if}}
       {{#if (eq api "orpc")}}
         <ThemeProvider
           attribute="class"
@@ -32630,6 +33221,9 @@ function RootComponent() {
         <Toaster richColors />
       </ThemeProvider>
       {{/if}}
+{{#if (eq payments "autumn")}}
+      </AutumnProvider>
+{{/if}}
       <TanStackRouterDevtools position="bottom-left" />
       {{#if (or (eq api "orpc") (eq api "trpc"))}}
       <ReactQueryDevtools position="bottom" buttonPosition="bottom-right" />
@@ -33017,6 +33611,9 @@ import {
 import { TanStackRouterDevtools } from "@tanstack/react-router-devtools";
 import Header from "../components/header";
 import appCss from "../index.css?url";
+{{#if (eq payments "autumn")}}
+import { AutumnProvider } from "autumn-js/react";
+{{/if}}
 {{#if (eq backend "convex")}}
 import type { QueryClient } from "@tanstack/react-query";
 import type { ConvexQueryClient } from "@convex-dev/react-query";
@@ -33241,6 +33838,9 @@ function RootDocument() {
         <HeadContent />
       </head>
       <body>
+{{#if (eq payments "autumn")}}
+        <AutumnProvider useBetterAuth={true}>
+{{/if}}
         <div className="grid h-svh grid-rows-[auto_1fr]">
           <Header />
           <Outlet />
@@ -33251,6 +33851,9 @@ function RootDocument() {
         <ReactQueryDevtools position="bottom" buttonPosition="bottom-right" />
         {{/unless}}
         <Scripts />
+{{#if (eq payments "autumn")}}
+        </AutumnProvider>
+{{/if}}
       </body>
     </html>
   );
@@ -34494,127 +35097,6 @@ export function ClerkLocalizationProvider({ children, ...props }: ClerkProviderP
       {children}
     </ClerkProvider>
   );
-}
-`],
-  ["i18n/integrations/email/auth-email.tsx.hbs", `/**
- * Locale-aware Better Auth email callbacks (i18n \`react-email-locale\`).
- *
- * The recipient's locale resolves as \`user.locale\` → request locale (routing
- * source, \`x-app-locale\`, cookie, \`Accept-Language\`) → source locale, reusing
- * the shared negotiation contract from \`@{{projectName}}/i18n/config\`. The
- * templates render in that locale and the localized subject comes from the
- * selected library's template module.
- */
-import { renderEmail } from "@{{projectName}}/email";
-import {
-  ResetPasswordEmail,
-  resetPasswordSubject,
-} from "@{{projectName}}/email/templates/reset-password";
-import {
-  VerifyEmail,
-  verifyEmailSubject,
-} from "@{{projectName}}/email/templates/verify-email";
-import {
-  isLocale,
-  LOCALE_COOKIE,
-  LOCALE_HEADER,
-  negotiateLocale,
-  sourceLocale,
-} from "@{{projectName}}/i18n/config";
-import type { Locale } from "@{{projectName}}/i18n/config";
-
-interface RecipientUser {
-  readonly email: string;
-  readonly name?: string | null;
-  readonly locale?: string | null;
-}
-
-interface ResetPasswordData {
-  readonly user: RecipientUser;
-  readonly url: string;
-}
-
-interface VerificationData {
-  readonly user: RecipientUser;
-  readonly url: string;
-}
-
-function readCookie(header: string | null): string | undefined {
-  if (!header) return undefined;
-  for (const entry of header.split(";")) {
-    const [name, ...rest] = entry.trim().split("=");
-    if (name === LOCALE_COOKIE) return decodeURIComponent(rest.join("="));
-  }
-  return undefined;
-}
-
-function localeFromRequest(request: Request | undefined): Locale | undefined {
-  if (!request) return undefined;
-  const url = new URL(request.url);
-  return negotiateLocale({
-    pathname: url.pathname,
-    host: url.host,
-    header: request.headers.get(LOCALE_HEADER) ?? undefined,
-    cookie: readCookie(request.headers.get("cookie")),
-    acceptLanguage: request.headers.get("accept-language") ?? undefined,
-  });
-}
-
-/** \`user.locale\` wins; the request contributes next; the source locale is last. */
-export function resolveRecipientLocale(user: RecipientUser, request?: Request): Locale {
-  const stored = user.locale ?? undefined;
-  if (stored && isLocale(stored)) return stored;
-  return localeFromRequest(request) ?? sourceLocale;
-}
-
-interface LocalizedEmail {
-  readonly to: string;
-  readonly subject: string;
-  readonly html: string;
-  readonly text: string;
-}
-
-/**
- * Transport seam. \`@{{projectName}}/email\` renders and the deploy target sends
- * (\`createSesEmailSender\` / \`createCloudflareEmailSender\` from
- * \`@{{projectName}}/email/send\`); wire that here once \`--email-deploy\` is set.
- * Without a deploy target the localized preview is logged so an email is never
- * dropped silently.
- */
-async function sendEmail(message: LocalizedEmail): Promise<void> {
-  console.info(\`[email] \${message.subject} → \${message.to}\\n\${message.html}\`);
-}
-
-export async function sendResetPassword(
-  { user, url }: ResetPasswordData,
-  request?: Request,
-): Promise<void> {
-  const locale = resolveRecipientLocale(user, request);
-  const { html, text } = await renderEmail(
-    <ResetPasswordEmail name={user.name ?? user.email} url={url} locale={locale} />,
-  );
-  await sendEmail({
-    to: user.email,
-    subject: await resetPasswordSubject(locale),
-    html,
-    text,
-  });
-}
-
-export async function sendVerificationEmail(
-  { user, url }: VerificationData,
-  request?: Request,
-): Promise<void> {
-  const locale = resolveRecipientLocale(user, request);
-  const { html, text } = await renderEmail(
-    <VerifyEmail name={user.name ?? user.email} url={url} locale={locale} />,
-  );
-  await sendEmail({
-    to: user.email,
-    subject: await verifyEmailSubject(locale),
-    html,
-    text,
-  });
 }
 `],
   ["i18n/integrations/expo/device-locale.ts.hbs", `import { getLocales } from "expo-localization";
@@ -37209,19 +37691,7 @@ export function onLocaleChange(listener: (locale: Locale) => void): () => void {
     }
   ],
   "i18n_demo_currency_label": "Estimated monthly cost",
-  "i18n_demo_date_label": "Generated on",
-  "email_verify_subject": "Verify your email address",
-  "email_verify_heading": "Verify your email",
-  "email_verify_description": "Hi {name}, confirm your email address to continue.",
-  "email_verify_expires": "This link expires in {expiresIn}.",
-  "email_verify_button": "Verify email",
-  "email_verify_footer": "If you did not request this, you can safely ignore this email.",
-  "email_reset_subject": "Reset your password",
-  "email_reset_heading": "Reset your password",
-  "email_reset_description": "Hi {name}, we received a request to reset your password.",
-  "email_reset_expires": "This link expires in {expiresIn}. If you did not request a reset, no action is needed.",
-  "email_reset_button": "Reset password",
-  "email_reset_footer": "For your security, never share this link with anyone."
+  "i18n_demo_date_label": "Generated on"
 }
 `],
   ["i18n/lib/paraglide/messages/es.json.hbs", `{
@@ -37239,19 +37709,7 @@ export function onLocaleChange(listener: (locale: Locale) => void): () => void {
     }
   ],
   "i18n_demo_currency_label": "Coste mensual estimado",
-  "i18n_demo_date_label": "Generado el",
-  "email_verify_subject": "Verifica tu dirección de correo electrónico",
-  "email_verify_heading": "Verifica tu correo electrónico",
-  "email_verify_description": "Hola {name}, confirma tu dirección de correo electrónico para continuar.",
-  "email_verify_expires": "Este enlace caduca en {expiresIn}.",
-  "email_verify_button": "Verificar correo",
-  "email_verify_footer": "Si no lo solicitaste, puedes ignorar este correo.",
-  "email_reset_subject": "Restablece tu contraseña",
-  "email_reset_heading": "Restablece tu contraseña",
-  "email_reset_description": "Hola {name}, recibimos una solicitud para restablecer tu contraseña.",
-  "email_reset_expires": "Este enlace caduca en {expiresIn}. Si no solicitaste el restablecimiento, no necesitas hacer nada.",
-  "email_reset_button": "Restablecer contraseña",
-  "email_reset_footer": "Por tu seguridad, nunca compartas este enlace con nadie."
+  "i18n_demo_date_label": "Generado el"
 }
 `],
   ["i18n/lib/paraglide/messages/fr.json.hbs", `{
@@ -37269,19 +37727,7 @@ export function onLocaleChange(listener: (locale: Locale) => void): () => void {
     }
   ],
   "i18n_demo_currency_label": "Coût mensuel estimé",
-  "i18n_demo_date_label": "Généré le",
-  "email_verify_subject": "Vérifiez votre adresse e-mail",
-  "email_verify_heading": "Vérifiez votre adresse e-mail",
-  "email_verify_description": "Bonjour {name}, confirmez votre adresse e-mail pour continuer.",
-  "email_verify_expires": "Ce lien expire dans {expiresIn}.",
-  "email_verify_button": "Vérifier l'e-mail",
-  "email_verify_footer": "Si vous n'êtes pas à l'origine de cette demande, vous pouvez ignorer cet e-mail.",
-  "email_reset_subject": "Réinitialisez votre mot de passe",
-  "email_reset_heading": "Réinitialisez votre mot de passe",
-  "email_reset_description": "Bonjour {name}, nous avons reçu une demande de réinitialisation de votre mot de passe.",
-  "email_reset_expires": "Ce lien expire dans {expiresIn}. Si vous n'avez pas demandé de réinitialisation, aucune action n'est nécessaire.",
-  "email_reset_button": "Réinitialiser le mot de passe",
-  "email_reset_footer": "Pour votre sécurité, ne partagez jamais ce lien avec qui que ce soit."
+  "i18n_demo_date_label": "Généré le"
 }
 `],
   ["i18n/lib/paraglide/project.inlang/paraglide.config.mjs.hbs", `/**
@@ -42074,187 +42520,6 @@ export function hostI18n(locale: Locale = negotiateLocale({ system: process.env.
   };
 }
 `],
-  ["i18n/surface/i18next/email/src/i18n.ts.hbs", `/**
- * Email i18n glue for the i18next surface.
- *
- * The recipient's locale comes from the Better Auth callback
- * (\`packages/auth/src/email.tsx\`), which resolves it as \`user.locale\` →
- * request locale → source locale. Templates receive it as a \`locale\` prop and
- * translate through a fresh instance, so parallel renders never share state.
- */
-import { isLocale, sourceLocale } from "@{{projectName}}/i18n/config";
-import type { Locale } from "@{{projectName}}/i18n/config";
-import { createI18next } from "@{{projectName}}/i18n/runtime";
-
-/** Normalizes a recipient locale; unknown tags fall back to the source locale. */
-export function resolveEmailLocale(locale?: string | null): Locale {
-  return locale !== undefined && locale !== null && isLocale(locale) ? locale : sourceLocale;
-}
-
-/** A synchronous translator for one email render. */
-export function createEmailI18n(locale?: string | null) {
-  const active = resolveEmailLocale(locale);
-  const instance = createI18next(active);
-  return { locale: active, instance, t: instance.getFixedT(active) };
-}
-`],
-  ["i18n/surface/i18next/email/src/templates/reset-password.tsx.hbs", `import { Body, Container, Head, Hr, Html, Preview, Text } from "react-email";
-
-import { Button } from "../components/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "../components/card";
-import { createEmailI18n } from "../i18n";
-
-export type ResetPasswordEmailProps = {
-  name: string;
-  url: string;
-  expiresIn?: string;
-  /** Recipient locale from the Better Auth callback (user → request → source). */
-  locale?: string;
-};
-
-/** Localized subject line, rendered from the same catalog as the body. */
-export function resetPasswordSubject(locale?: string): string {
-  return createEmailI18n(locale).t("Reset your password");
-}
-
-export function ResetPasswordEmail({
-  name,
-  url,
-  expiresIn = "1 hour",
-  locale,
-}: ResetPasswordEmailProps) {
-  const { locale: active, t } = createEmailI18n(locale);
-
-  return (
-    <Html lang={active}>
-      <Head />
-      <Preview>{t("Reset your password")}</Preview>
-      <Body
-        style=\\{{ backgroundColor: "#f4f4f5", margin: 0, padding: "24px 0", fontFamily: "Arial, Helvetica, sans-serif" }}
-      >
-        <Container style=\\{{ maxWidth: "560px", margin: "0 auto" }}>
-          <Card>
-            <CardHeader>
-              <CardTitle>{t("Reset your password")}</CardTitle>
-              <CardDescription>
-                {t("Hi \\{{name}}, we received a request to reset your password.", { name })}
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <Text style=\\{{ margin: 0, fontSize: "14px", lineHeight: "22px", color: "#3f3f46" }}>
-                {t(
-                  "This link expires in \\{{expiresIn}}. If you did not request a reset, no action is needed.",
-                  { expiresIn },
-                )}
-              </Text>
-            </CardContent>
-            <CardFooter>
-              <Button href={url}>{t("Reset password")}</Button>
-            </CardFooter>
-          </Card>
-          <Hr style=\\{{ borderColor: "#e4e4e7", margin: "24px 0" }} />
-          <Text style=\\{{ margin: 0, fontSize: "12px", color: "#71717a", textAlign: "center" }}>
-            {t("For your security, never share this link with anyone.")}
-          </Text>
-        </Container>
-      </Body>
-    </Html>
-  );
-}
-
-export default ResetPasswordEmail;
-`],
-  ["i18n/surface/i18next/email/src/templates/verify-email.tsx.hbs", `import { Body, Container, Head, Heading, Hr, Html, Preview, Section, Text } from "react-email";
-
-import { Button } from "../components/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "../components/card";
-import { createEmailI18n } from "../i18n";
-
-export type VerifyEmailProps = {
-  name: string;
-  url: string;
-  otp?: string;
-  expiresIn?: string;
-  /** Recipient locale from the Better Auth callback (user → request → source). */
-  locale?: string;
-};
-
-/** Localized subject line, rendered from the same catalog as the body. */
-export function verifyEmailSubject(locale?: string): string {
-  return createEmailI18n(locale).t("Verify your email address");
-}
-
-export function VerifyEmail({
-  name,
-  url,
-  otp,
-  expiresIn = "10 minutes",
-  locale,
-}: VerifyEmailProps) {
-  const { locale: active, t } = createEmailI18n(locale);
-
-  return (
-    <Html lang={active}>
-      <Head />
-      <Preview>{t("Verify your email address")}</Preview>
-      <Body
-        style=\\{{ backgroundColor: "#f4f4f5", margin: 0, padding: "24px 0", fontFamily: "Arial, Helvetica, sans-serif" }}
-      >
-        <Container style=\\{{ maxWidth: "560px", margin: "0 auto" }}>
-          <Card>
-            <CardHeader>
-              <CardTitle>{t("Verify your email")}</CardTitle>
-              <CardDescription>
-                {t("Hi \\{{name}}, confirm your email address to continue.", { name })}
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <Text style=\\{{ margin: 0, fontSize: "14px", lineHeight: "22px", color: "#3f3f46" }}>
-                {t("This link expires in \\{{expiresIn}}.", { expiresIn })}
-              </Text>
-              {otp ? (
-                <Section
-                  style=\\{{ marginTop: "16px", backgroundColor: "#f4f4f5", borderRadius: "6px", paddingTop: "16px", paddingBottom: "16px", textAlign: "center" }}
-                >
-                  <Heading
-                    as="h2"
-                    style=\\{{ margin: 0, fontSize: "24px", letterSpacing: "6px", color: "#18181b" }}
-                  >
-                    {otp}
-                  </Heading>
-                </Section>
-              ) : null}
-            </CardContent>
-            <CardFooter>
-              <Button href={url}>{t("Verify email")}</Button>
-            </CardFooter>
-          </Card>
-          <Hr style=\\{{ borderColor: "#e4e4e7", margin: "24px 0" }} />
-          <Text style=\\{{ margin: 0, fontSize: "12px", color: "#71717a", textAlign: "center" }}>
-            {t("If you did not request this, you can safely ignore this email.")}
-          </Text>
-        </Container>
-      </Body>
-    </Html>
-  );
-}
-
-export default VerifyEmail;
-`],
   ["i18n/surface/i18next/native/app/i18n-demo.tsx.hbs", `import { isLocale, locales, sourceLocale } from "@{{projectName}}/i18n";
 import { useTranslation } from "react-i18next";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
@@ -43282,237 +43547,6 @@ export async function printI18nDemo(locale?: string): Promise<void> {
   console.log(format.currency(42.5, "EUR"));
   console.log(format.date(new Date()));
 }
-`],
-  ["i18n/surface/lingui/email/src/i18n.ts.hbs", `/**
- * Email i18n glue for the lingui surface.
- *
- * The recipient's locale comes from the Better Auth callback
- * (\`packages/auth/src/email.tsx\`), which resolves it as \`user.locale\` →
- * request locale → source locale. Templates receive it as a \`locale\` prop and
- * load the matching compiled catalog on a fresh instance, so parallel renders
- * never share catalog state.
- */
-import { isLocale, sourceLocale } from "@{{projectName}}/i18n/config";
-import type { Locale } from "@{{projectName}}/i18n/config";
-import { setupI18n } from "@{{projectName}}/i18n/runtime";
-import type { I18n } from "@{{projectName}}/i18n/runtime";
-
-/** Normalizes a recipient locale; unknown tags fall back to the source locale. */
-export function resolveEmailLocale(locale?: string | null): Locale {
-  return locale !== undefined && locale !== null && isLocale(locale) ? locale : sourceLocale;
-}
-
-/** A fresh request-scoped instance for one email render. */
-export async function createEmailI18n(locale?: string | null): Promise<I18n> {
-  return setupI18n(resolveEmailLocale(locale));
-}
-`],
-  ["i18n/surface/lingui/email/src/templates/reset-password.tsx.hbs", `import { Body, Container, Head, Hr, Html, Preview, Text } from "react-email";
-
-import { Button } from "../components/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "../components/card";
-import { createEmailI18n, resolveEmailLocale } from "../i18n";
-
-export type ResetPasswordEmailProps = {
-  name: string;
-  url: string;
-  expiresIn?: string;
-  /** Recipient locale from the Better Auth callback (user → request → source). */
-  locale?: string;
-};
-
-/** Localized subject line, rendered from the same catalog as the body. */
-export async function resetPasswordSubject(locale?: string): Promise<string> {
-  const i18n = await createEmailI18n(locale);
-  return i18n._(/** i18n */ { id: "email.reset.subject", message: "Reset your password" });
-}
-
-export async function ResetPasswordEmail({
-  name,
-  url,
-  expiresIn = "1 hour",
-  locale,
-}: ResetPasswordEmailProps) {
-  const i18n = await createEmailI18n(locale);
-
-  return (
-    <Html lang={resolveEmailLocale(locale)}>
-      <Head />
-      <Preview>
-        {i18n._(/** i18n */ { id: "email.reset.subject", message: "Reset your password" })}
-      </Preview>
-      <Body
-        style=\\{{ backgroundColor: "#f4f4f5", margin: 0, padding: "24px 0", fontFamily: "Arial, Helvetica, sans-serif" }}
-      >
-        <Container style=\\{{ maxWidth: "560px", margin: "0 auto" }}>
-          <Card>
-            <CardHeader>
-              <CardTitle>
-                {i18n._(/** i18n */ { id: "email.reset.heading", message: "Reset your password" })}
-              </CardTitle>
-              <CardDescription>
-                {i18n._(
-                  /** i18n */ {
-                    id: "email.reset.description",
-                    message: "Hi {name}, we received a request to reset your password.",
-                    values: { name },
-                  },
-                )}
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <Text style=\\{{ margin: 0, fontSize: "14px", lineHeight: "22px", color: "#3f3f46" }}>
-                {i18n._(
-                  /** i18n */ {
-                    id: "email.reset.expires",
-                    message:
-                      "This link expires in {expiresIn}. If you did not request a reset, no action is needed.",
-                    values: { expiresIn },
-                  },
-                )}
-              </Text>
-            </CardContent>
-            <CardFooter>
-              <Button href={url}>
-                {i18n._(/** i18n */ { id: "email.reset.button", message: "Reset password" })}
-              </Button>
-            </CardFooter>
-          </Card>
-          <Hr style=\\{{ borderColor: "#e4e4e7", margin: "24px 0" }} />
-          <Text style=\\{{ margin: 0, fontSize: "12px", color: "#71717a", textAlign: "center" }}>
-            {i18n._(
-              /** i18n */ {
-                id: "email.reset.footer",
-                message: "For your security, never share this link with anyone.",
-              },
-            )}
-          </Text>
-        </Container>
-      </Body>
-    </Html>
-  );
-}
-
-export default ResetPasswordEmail;
-`],
-  ["i18n/surface/lingui/email/src/templates/verify-email.tsx.hbs", `import { Body, Container, Head, Heading, Hr, Html, Preview, Section, Text } from "react-email";
-
-import { Button } from "../components/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "../components/card";
-import { createEmailI18n, resolveEmailLocale } from "../i18n";
-
-export type VerifyEmailProps = {
-  name: string;
-  url: string;
-  otp?: string;
-  expiresIn?: string;
-  /** Recipient locale from the Better Auth callback (user → request → source). */
-  locale?: string;
-};
-
-/** Localized subject line, rendered from the same catalog as the body. */
-export async function verifyEmailSubject(locale?: string): Promise<string> {
-  const i18n = await createEmailI18n(locale);
-  return i18n._(
-    /** i18n */ { id: "email.verify.subject", message: "Verify your email address" },
-  );
-}
-
-export async function VerifyEmail({
-  name,
-  url,
-  otp,
-  expiresIn = "10 minutes",
-  locale,
-}: VerifyEmailProps) {
-  const i18n = await createEmailI18n(locale);
-
-  return (
-    <Html lang={resolveEmailLocale(locale)}>
-      <Head />
-      <Preview>
-        {i18n._(
-          /** i18n */ { id: "email.verify.subject", message: "Verify your email address" },
-        )}
-      </Preview>
-      <Body
-        style=\\{{ backgroundColor: "#f4f4f5", margin: 0, padding: "24px 0", fontFamily: "Arial, Helvetica, sans-serif" }}
-      >
-        <Container style=\\{{ maxWidth: "560px", margin: "0 auto" }}>
-          <Card>
-            <CardHeader>
-              <CardTitle>
-                {i18n._(/** i18n */ { id: "email.verify.heading", message: "Verify your email" })}
-              </CardTitle>
-              <CardDescription>
-                {i18n._(
-                  /** i18n */ {
-                    id: "email.verify.description",
-                    message: "Hi {name}, confirm your email address to continue.",
-                    values: { name },
-                  },
-                )}
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <Text style=\\{{ margin: 0, fontSize: "14px", lineHeight: "22px", color: "#3f3f46" }}>
-                {i18n._(
-                  /** i18n */ {
-                    id: "email.verify.expires",
-                    message: "This link expires in {expiresIn}.",
-                    values: { expiresIn },
-                  },
-                )}
-              </Text>
-              {otp ? (
-                <Section
-                  style=\\{{ marginTop: "16px", backgroundColor: "#f4f4f5", borderRadius: "6px", paddingTop: "16px", paddingBottom: "16px", textAlign: "center" }}
-                >
-                  <Heading
-                    as="h2"
-                    style=\\{{ margin: 0, fontSize: "24px", letterSpacing: "6px", color: "#18181b" }}
-                  >
-                    {otp}
-                  </Heading>
-                </Section>
-              ) : null}
-            </CardContent>
-            <CardFooter>
-              <Button href={url}>
-                {i18n._(/** i18n */ { id: "email.verify.button", message: "Verify email" })}
-              </Button>
-            </CardFooter>
-          </Card>
-          <Hr style=\\{{ borderColor: "#e4e4e7", margin: "24px 0" }} />
-          <Text style=\\{{ margin: 0, fontSize: "12px", color: "#71717a", textAlign: "center" }}>
-            {i18n._(
-              /** i18n */ {
-                id: "email.verify.footer",
-                message: "If you did not request this, you can safely ignore this email.",
-              },
-            )}
-          </Text>
-        </Container>
-      </Body>
-    </Html>
-  );
-}
-
-export default VerifyEmail;
 `],
   ["i18n/surface/lingui/native/components/i18n-demo.tsx.hbs", `import { useMemo, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
@@ -44672,181 +44706,6 @@ export function renderI18nDemo(locale: Locale = hostLocale()): I18nDemoPayload {
   };
 }
 `],
-  ["i18n/surface/paraglide/email/src/i18n.ts.hbs", `/**
- * Email i18n glue for the paraglide surface.
- *
- * The recipient's locale comes from the Better Auth callback
- * (\`packages/auth/src/email.tsx\`), which resolves it as \`user.locale\` →
- * request locale → source locale. Message functions from the compiled catalog
- * take it per call (\`m.email_verify_heading({}, { locale })\`), so parallel
- * renders never touch a global locale.
- */
-import { isLocale, sourceLocale } from "@{{projectName}}/i18n/config";
-import type { Locale } from "@{{projectName}}/i18n/config";
-
-/** Normalizes a recipient locale; unknown tags fall back to the source locale. */
-export function resolveEmailLocale(locale?: string | null): Locale {
-  return locale !== undefined && locale !== null && isLocale(locale) ? locale : sourceLocale;
-}
-`],
-  ["i18n/surface/paraglide/email/src/templates/reset-password.tsx.hbs", `import { Body, Container, Head, Hr, Html, Preview, Text } from "react-email";
-
-import { Button } from "../components/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "../components/card";
-import { resolveEmailLocale } from "../i18n";
-
-import { m } from "@{{projectName}}/i18n/runtime";
-
-export type ResetPasswordEmailProps = {
-  name: string;
-  url: string;
-  expiresIn?: string;
-  /** Recipient locale from the Better Auth callback (user → request → source). */
-  locale?: string;
-};
-
-/** Localized subject line, rendered from the same catalog as the body. */
-export function resetPasswordSubject(locale?: string): string {
-  return m.email_reset_subject({}, { locale: resolveEmailLocale(locale) });
-}
-
-export function ResetPasswordEmail({
-  name,
-  url,
-  expiresIn = "1 hour",
-  locale,
-}: ResetPasswordEmailProps) {
-  const active = resolveEmailLocale(locale);
-
-  return (
-    <Html lang={active}>
-      <Head />
-      <Preview>{m.email_reset_subject({}, { locale: active })}</Preview>
-      <Body
-        style=\\{{ backgroundColor: "#f4f4f5", margin: 0, padding: "24px 0", fontFamily: "Arial, Helvetica, sans-serif" }}
-      >
-        <Container style=\\{{ maxWidth: "560px", margin: "0 auto" }}>
-          <Card>
-            <CardHeader>
-              <CardTitle>{m.email_reset_heading({}, { locale: active })}</CardTitle>
-              <CardDescription>
-                {m.email_reset_description({ name }, { locale: active })}
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <Text style=\\{{ margin: 0, fontSize: "14px", lineHeight: "22px", color: "#3f3f46" }}>
-                {m.email_reset_expires({ expiresIn }, { locale: active })}
-              </Text>
-            </CardContent>
-            <CardFooter>
-              <Button href={url}>{m.email_reset_button({}, { locale: active })}</Button>
-            </CardFooter>
-          </Card>
-          <Hr style=\\{{ borderColor: "#e4e4e7", margin: "24px 0" }} />
-          <Text style=\\{{ margin: 0, fontSize: "12px", color: "#71717a", textAlign: "center" }}>
-            {m.email_reset_footer({}, { locale: active })}
-          </Text>
-        </Container>
-      </Body>
-    </Html>
-  );
-}
-
-export default ResetPasswordEmail;
-`],
-  ["i18n/surface/paraglide/email/src/templates/verify-email.tsx.hbs", `import { Body, Container, Head, Heading, Hr, Html, Preview, Section, Text } from "react-email";
-
-import { Button } from "../components/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "../components/card";
-import { resolveEmailLocale } from "../i18n";
-
-import { m } from "@{{projectName}}/i18n/runtime";
-
-export type VerifyEmailProps = {
-  name: string;
-  url: string;
-  otp?: string;
-  expiresIn?: string;
-  /** Recipient locale from the Better Auth callback (user → request → source). */
-  locale?: string;
-};
-
-/** Localized subject line, rendered from the same catalog as the body. */
-export function verifyEmailSubject(locale?: string): string {
-  return m.email_verify_subject({}, { locale: resolveEmailLocale(locale) });
-}
-
-export function VerifyEmail({
-  name,
-  url,
-  otp,
-  expiresIn = "10 minutes",
-  locale,
-}: VerifyEmailProps) {
-  const active = resolveEmailLocale(locale);
-
-  return (
-    <Html lang={active}>
-      <Head />
-      <Preview>{m.email_verify_subject({}, { locale: active })}</Preview>
-      <Body
-        style=\\{{ backgroundColor: "#f4f4f5", margin: 0, padding: "24px 0", fontFamily: "Arial, Helvetica, sans-serif" }}
-      >
-        <Container style=\\{{ maxWidth: "560px", margin: "0 auto" }}>
-          <Card>
-            <CardHeader>
-              <CardTitle>{m.email_verify_heading({}, { locale: active })}</CardTitle>
-              <CardDescription>
-                {m.email_verify_description({ name }, { locale: active })}
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <Text style=\\{{ margin: 0, fontSize: "14px", lineHeight: "22px", color: "#3f3f46" }}>
-                {m.email_verify_expires({ expiresIn }, { locale: active })}
-              </Text>
-              {otp ? (
-                <Section
-                  style=\\{{ marginTop: "16px", backgroundColor: "#f4f4f5", borderRadius: "6px", paddingTop: "16px", paddingBottom: "16px", textAlign: "center" }}
-                >
-                  <Heading
-                    as="h2"
-                    style=\\{{ margin: 0, fontSize: "24px", letterSpacing: "6px", color: "#18181b" }}
-                  >
-                    {otp}
-                  </Heading>
-                </Section>
-              ) : null}
-            </CardContent>
-            <CardFooter>
-              <Button href={url}>{m.email_verify_button({}, { locale: active })}</Button>
-            </CardFooter>
-          </Card>
-          <Hr style=\\{{ borderColor: "#e4e4e7", margin: "24px 0" }} />
-          <Text style=\\{{ margin: 0, fontSize: "12px", color: "#71717a", textAlign: "center" }}>
-            {m.email_verify_footer({}, { locale: active })}
-          </Text>
-        </Container>
-      </Body>
-    </Html>
-  );
-}
-
-export default VerifyEmail;
-`],
   ["i18n/surface/paraglide/native/components/i18n-demo.tsx.hbs", `import { getLocale, locales, m, setLocale } from "@{{projectName}}/i18n/runtime";
 import { useFormat } from "@/hooks/use-format";
 import { Pressable, StyleSheet, Text, View } from "react-native";
@@ -45532,199 +45391,24 @@ export function createDesktopDemo() {
   ["i18n/surface/wuchale/electrobun-host/src/locales/_gitignore", `*
 `],
   ["i18n/surface/wuchale/email/src/i18n.ts.hbs", `/**
- * Email i18n glue for the wuchale surface (partial: the React Email render
- * path is unverified by the compatibility matrix).
- *
- * The recipient's locale comes from the Better Auth callback
- * (\`packages/auth/src/email.tsx\`), which resolves it as \`user.locale\` →
- * request locale → source locale. Templates take the \`locale\` prop and use the
- * shared \`Intl\` formatters; the wuchale CLI still extracts their strings
- * through the \`email\` adapter, while the runtime transform only runs on
- * surfaces with a bundler pipeline.
+ * Email i18n glue (partial: wuchale's React Email render path is unverified by
+ * the compatibility matrix). Templates take the recipient's locale, use the
+ * shared \`Intl\` formatters and rely on the \`email\` adapter for extracted
+ * strings.
  */
-import { isLocale, sourceLocale } from "@{{projectName}}/i18n/config";
-import type { Locale } from "@{{projectName}}/i18n/config";
-import { createFormatters } from "@{{projectName}}/i18n";
 
-/** Normalizes a recipient locale; unknown tags fall back to the source locale. */
-export function resolveEmailLocale(locale?: string | null): Locale {
-  return locale !== undefined && locale !== null && isLocale(locale) ? locale : sourceLocale;
-}
+import { createFormatters, type Locale } from "@{{projectName}}/i18n";
 
 export interface EmailI18n {
   readonly locale: Locale;
   readonly formatters: ReturnType<typeof createFormatters>;
 }
 
-export function createEmailI18n(locale?: string | null): EmailI18n {
-  const active = resolveEmailLocale(locale);
-  return { locale: active, formatters: createFormatters(active) };
+export function createEmailI18n(locale: Locale): EmailI18n {
+  return { locale, formatters: createFormatters(locale) };
 }
 `],
   ["i18n/surface/wuchale/email/src/locales/_gitignore", `*
-`],
-  ["i18n/surface/wuchale/email/src/templates/reset-password.tsx.hbs", `import { Body, Container, Head, Hr, Html, Preview, Text } from "react-email";
-
-import { Button } from "../components/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "../components/card";
-import { createEmailI18n } from "../i18n";
-
-export type ResetPasswordEmailProps = {
-  name: string;
-  url: string;
-  expiresIn?: string;
-  /** Recipient locale from the Better Auth callback (user → request → source). */
-  locale?: string;
-};
-
-/**
- * Subject for the resolved locale. The wuchale runtime transform only runs on
- * surfaces with a bundler pipeline, so the React Email path ships the source
- * text until wuchale's server render is verified (matrix: \`partial\`).
- */
-export function resetPasswordSubject(_locale?: string): string {
-  return "Reset your password";
-}
-
-export function ResetPasswordEmail({
-  name,
-  url,
-  expiresIn = "1 hour",
-  locale,
-}: ResetPasswordEmailProps) {
-  const { locale: active } = createEmailI18n(locale);
-
-  return (
-    <Html lang={active}>
-      <Head />
-      <Preview>Reset your password</Preview>
-      <Body
-        style=\\{{ backgroundColor: "#f4f4f5", margin: 0, padding: "24px 0", fontFamily: "Arial, Helvetica, sans-serif" }}
-      >
-        <Container style=\\{{ maxWidth: "560px", margin: "0 auto" }}>
-          <Card>
-            <CardHeader>
-              <CardTitle>Reset your password</CardTitle>
-              <CardDescription>
-                Hi {name}, we received a request to reset your password.
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <Text style=\\{{ margin: 0, fontSize: "14px", lineHeight: "22px", color: "#3f3f46" }}>
-                This link expires in {expiresIn}. If you did not request a reset, no action is
-                needed.
-              </Text>
-            </CardContent>
-            <CardFooter>
-              <Button href={url}>Reset password</Button>
-            </CardFooter>
-          </Card>
-          <Hr style=\\{{ borderColor: "#e4e4e7", margin: "24px 0" }} />
-          <Text style=\\{{ margin: 0, fontSize: "12px", color: "#71717a", textAlign: "center" }}>
-            For your security, never share this link with anyone.
-          </Text>
-        </Container>
-      </Body>
-    </Html>
-  );
-}
-
-export default ResetPasswordEmail;
-`],
-  ["i18n/surface/wuchale/email/src/templates/verify-email.tsx.hbs", `import { Body, Container, Head, Heading, Hr, Html, Preview, Section, Text } from "react-email";
-
-import { Button } from "../components/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "../components/card";
-import { createEmailI18n } from "../i18n";
-
-export type VerifyEmailProps = {
-  name: string;
-  url: string;
-  otp?: string;
-  expiresIn?: string;
-  /** Recipient locale from the Better Auth callback (user → request → source). */
-  locale?: string;
-};
-
-/**
- * Subject for the resolved locale. The wuchale runtime transform only runs on
- * surfaces with a bundler pipeline, so the React Email path ships the source
- * text until wuchale's server render is verified (matrix: \`partial\`).
- */
-export function verifyEmailSubject(_locale?: string): string {
-  return "Verify your email address";
-}
-
-export function VerifyEmail({
-  name,
-  url,
-  otp,
-  expiresIn = "10 minutes",
-  locale,
-}: VerifyEmailProps) {
-  const { locale: active } = createEmailI18n(locale);
-
-  return (
-    <Html lang={active}>
-      <Head />
-      <Preview>Verify your email address</Preview>
-      <Body
-        style=\\{{ backgroundColor: "#f4f4f5", margin: 0, padding: "24px 0", fontFamily: "Arial, Helvetica, sans-serif" }}
-      >
-        <Container style=\\{{ maxWidth: "560px", margin: "0 auto" }}>
-          <Card>
-            <CardHeader>
-              <CardTitle>Verify your email</CardTitle>
-              <CardDescription>
-                Hi {name}, confirm your email address to continue.
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <Text style=\\{{ margin: 0, fontSize: "14px", lineHeight: "22px", color: "#3f3f46" }}>
-                This link expires in {expiresIn}.
-              </Text>
-              {otp ? (
-                <Section
-                  style=\\{{ marginTop: "16px", backgroundColor: "#f4f4f5", borderRadius: "6px", paddingTop: "16px", paddingBottom: "16px", textAlign: "center" }}
-                >
-                  <Heading
-                    as="h2"
-                    style=\\{{ margin: 0, fontSize: "24px", letterSpacing: "6px", color: "#18181b" }}
-                  >
-                    {otp}
-                  </Heading>
-                </Section>
-              ) : null}
-            </CardContent>
-            <CardFooter>
-              <Button href={url}>Verify email</Button>
-            </CardFooter>
-          </Card>
-          <Hr style=\\{{ borderColor: "#e4e4e7", margin: "24px 0" }} />
-          <Text style=\\{{ margin: 0, fontSize: "12px", color: "#71717a", textAlign: "center" }}>
-            If you did not request this, you can safely ignore this email.
-          </Text>
-        </Container>
-      </Body>
-    </Html>
-  );
-}
-
-export default VerifyEmail;
 `],
   ["i18n/surface/wuchale/next/src/app/i18n-demo/page.tsx.hbs", `"use client";
 
@@ -46406,606 +46090,6 @@ export function createExtensionDemoLines(locale: Locale = initialExtensionLocale
     ]
   }
 }`],
-  ["packages/email/base/src/index.ts.hbs", `{{#if (eq emailRenderer "react-email")}}
-export * from "./render";
-{{/if}}
-{{#if (ne emailDeploy "none")}}
-export * from "./send";
-{{/if}}
-`],
-  ["packages/email/deploy/cloudflare/src/send.ts.hbs", `export type EmailAddress = string | string[];
-
-export type EmailMessage = {
-  from: string;
-  to: EmailAddress;
-  subject: string;
-  html?: string;
-  text?: string;
-  cc?: EmailAddress;
-  bcc?: EmailAddress;
-  replyTo?: string;
-};
-
-export type CloudflareEmailBinding = {
-  send(message: EmailMessage): Promise<unknown>;
-};
-
-export type CloudflareEmailEnv = {
-  EMAIL: CloudflareEmailBinding;
-};
-
-export type CloudflareEmailSender = {
-  send(message: EmailMessage): Promise<void>;
-};
-
-export function createCloudflareEmailSender(env: CloudflareEmailEnv): CloudflareEmailSender {
-  return {
-    async send(message: EmailMessage): Promise<void> {
-      await env.EMAIL.send(message);
-    },
-  };
-}
-`],
-  ["packages/email/deploy/ses/src/send.ts.hbs", `import { SendEmailCommand, SESv2Client } from "@aws-sdk/client-sesv2";
-
-export type EmailAddress = string | string[];
-
-export type SesEmailMessage = {
-  from?: string;
-  to: EmailAddress;
-  subject: string;
-  html?: string;
-  text?: string;
-  cc?: EmailAddress;
-  bcc?: EmailAddress;
-  replyTo?: string;
-};
-
-export type SesEmailSenderConfig = {
-  region?: string;
-  from?: string;
-  client?: SESv2Client;
-};
-
-export type SesEmailSender = {
-  send(message: SesEmailMessage): Promise<void>;
-};
-
-function readEnv(key: string): string | undefined {
-  const runtime = globalThis as { process?: { env?: Record<string, string | undefined> } };
-  return runtime.process?.env?.[key];
-}
-
-function toAddressList(value: EmailAddress | undefined): string[] | undefined {
-  if (!value) return undefined;
-  return Array.isArray(value) ? value : [value];
-}
-
-export function createSesEmailSender(config: SesEmailSenderConfig = {}): SesEmailSender {
-  const region = config.region ?? readEnv("AWS_REGION");
-  const defaultFrom = config.from ?? readEnv("EMAIL_FROM");
-  const client = config.client ?? new SESv2Client({ region });
-
-  return {
-    async send(message: SesEmailMessage): Promise<void> {
-      const from = message.from ?? defaultFrom;
-      if (!from) {
-        throw new Error("EMAIL_FROM is required to send email through SES");
-      }
-
-      const to = toAddressList(message.to);
-      if (!to || to.length === 0) {
-        throw new Error("At least one recipient is required to send email through SES");
-      }
-
-      await client.send(
-        new SendEmailCommand({
-          FromEmailAddress: from,
-          Destination: {
-            ToAddresses: to,
-            CcAddresses: toAddressList(message.cc),
-            BccAddresses: toAddressList(message.bcc),
-          },
-          ReplyToAddresses: message.replyTo ? [message.replyTo] : undefined,
-          Content: {
-            Simple: {
-              Subject: { Data: message.subject },
-              Body: {
-                Html: message.html ? { Data: message.html } : undefined,
-                Text: message.text ? { Data: message.text } : undefined,
-              },
-            },
-          },
-        }),
-      );
-    },
-  };
-}
-`],
-  ["packages/email/package.json.hbs", `{
-  "name": "@{{projectName}}/email",
-  "version": "0.0.0",
-  "private": true,
-  "type": "module",
-  "exports": {
-    ".": "./src/index.ts"{{#if (eq emailRenderer "react-email")}},
-    "./render": "./src/render.ts",
-    "./templates/*": "./src/templates/*.tsx",
-    "./components/*": "./src/components/*.tsx"{{/if}}{{#if (ne emailDeploy "none")}},
-    "./send": "./src/send.ts"{{/if}}
-  },
-  "dependencies": {
-{{#if (eq emailRenderer "react-email")}}
-    "react-email": "^6.11.0",
-    "react": "^19.2.8",
-    "react-dom": "^19.2.8"{{#if (eq emailDeploy "ses")}},{{/if}}
-{{/if}}{{#if (eq emailDeploy "ses")}}
-    "@aws-sdk/client-sesv2": "^3.910.0"
-{{/if}}
-  },
-  "devDependencies": {
-{{#if (eq emailRenderer "react-email")}}
-    "@types/react": "^19.2.18",
-    "@types/react-dom": "^19.2.7",
-{{/if}}
-    "typescript": "^6.0.3"
-  },
-  "scripts": {
-    "check-types": "tsc --noEmit"
-  }
-}
-`],
-  ["packages/email/render/src/components/button.tsx.hbs", `import { Button as EmailButton } from "react-email";
-import type { CSSProperties, ReactNode } from "react";
-
-export type ButtonVariant = "default" | "secondary" | "outline" | "ghost" | "destructive" | "link";
-export type ButtonSize = "default" | "sm" | "lg";
-
-const baseStyle: CSSProperties = {
-  display: "inline-block",
-  borderRadius: "6px",
-  fontSize: "14px",
-  fontWeight: 600,
-  lineHeight: "1",
-  textDecoration: "none",
-  textAlign: "center",
-};
-
-const variantStyles = {
-  default: { backgroundColor: "#18181b", color: "#fafafa" },
-  secondary: { backgroundColor: "#f4f4f5", color: "#18181b" },
-  outline: { backgroundColor: "transparent", color: "#18181b", border: "1px solid #d4d4d8" },
-  ghost: { backgroundColor: "transparent", color: "#18181b" },
-  destructive: { backgroundColor: "#dc2626", color: "#fafafa" },
-  link: { backgroundColor: "transparent", color: "#2563eb", textDecoration: "underline" },
-} satisfies Record<ButtonVariant, CSSProperties>;
-
-const sizeStyles = {
-  default: { paddingTop: "10px", paddingBottom: "10px", paddingLeft: "20px", paddingRight: "20px" },
-  sm: {
-    paddingTop: "8px",
-    paddingBottom: "8px",
-    paddingLeft: "14px",
-    paddingRight: "14px",
-    fontSize: "13px",
-  },
-  lg: {
-    paddingTop: "12px",
-    paddingBottom: "12px",
-    paddingLeft: "24px",
-    paddingRight: "24px",
-    fontSize: "15px",
-  },
-} satisfies Record<ButtonSize, CSSProperties>;
-
-export type ButtonProps = {
-  children: ReactNode;
-  href?: string;
-  variant?: ButtonVariant;
-  size?: ButtonSize;
-  style?: CSSProperties;
-};
-
-export function Button({
-  children,
-  href,
-  variant = "default",
-  size = "default",
-  style,
-}: ButtonProps) {
-  const computedStyle = {
-    ...baseStyle,
-    ...variantStyles[variant],
-    ...sizeStyles[size],
-    ...style,
-  };
-
-  return (
-    <EmailButton href={href} style={computedStyle}>
-      {children}
-    </EmailButton>
-  );
-}
-`],
-  ["packages/email/render/src/components/card.tsx.hbs", `import { Heading, Section, Text } from "react-email";
-import type { CSSProperties, ReactNode } from "react";
-
-export type CardProps = {
-  children: ReactNode;
-  style?: CSSProperties;
-};
-
-export function Card({ children, style }: CardProps) {
-  const cardStyle = {
-    backgroundColor: "#ffffff",
-    border: "1px solid #e4e4e7",
-    borderRadius: "8px",
-    paddingTop: "24px",
-    paddingBottom: "24px",
-    paddingLeft: "24px",
-    paddingRight: "24px",
-    ...style,
-  };
-
-  return <Section style={cardStyle}>{children}</Section>;
-}
-
-export function CardHeader({ children, style }: CardProps) {
-  return (
-    <Section style=\\{{ marginBottom: "16px", ...style }}>{children}</Section>
-  );
-}
-
-export function CardTitle({ children, style }: CardProps) {
-  return (
-    <Heading
-      as="h2"
-      style=\\{{ margin: "0 0 4px", fontSize: "18px", fontWeight: 600, color: "#18181b", ...style }}
-    >
-      {children}
-    </Heading>
-  );
-}
-
-export function CardDescription({ children, style }: CardProps) {
-  return (
-    <Text style=\\{{ margin: 0, fontSize: "14px", lineHeight: "20px", color: "#71717a", ...style }}>
-      {children}
-    </Text>
-  );
-}
-
-export function CardContent({ children, style }: CardProps) {
-  return <Section style=\\{{ margin: "16px 0", ...style }}>{children}</Section>;
-}
-
-export function CardFooter({ children, style }: CardProps) {
-  return (
-    <Section style=\\{{ borderTop: "1px solid #e4e4e7", paddingTop: "16px", ...style }}>
-      {children}
-    </Section>
-  );
-}
-`],
-  ["packages/email/render/src/components/index.ts.hbs", `export * from "./button";
-export * from "./card";
-export * from "./input";
-export * from "./label";
-export * from "./textarea";
-`],
-  ["packages/email/render/src/components/input.tsx.hbs", `import { Section, Text } from "react-email";
-import type { CSSProperties } from "react";
-
-export type InputProps = {
-  value?: string;
-  placeholder?: string;
-  style?: CSSProperties;
-};
-
-export function Input({ value, placeholder, style }: InputProps) {
-  const inputStyle = {
-    border: "1px solid #d4d4d8",
-    borderRadius: "6px",
-    paddingTop: "10px",
-    paddingBottom: "10px",
-    paddingLeft: "12px",
-    paddingRight: "12px",
-    ...style,
-  };
-
-  return (
-    <Section style={inputStyle}>
-      <Text style=\\{{ margin: 0, fontSize: "14px", color: value ? "#18181b" : "#a1a1aa" }}>
-        {value || placeholder || ""}
-      </Text>
-    </Section>
-  );
-}
-`],
-  ["packages/email/render/src/components/label.tsx.hbs", `import { Text } from "react-email";
-import type { CSSProperties, ReactNode } from "react";
-
-export type LabelProps = {
-  children: ReactNode;
-  style?: CSSProperties;
-};
-
-export function Label({ children, style }: LabelProps) {
-  const labelStyle = {
-    margin: "0 0 6px",
-    fontSize: "12px",
-    fontWeight: 600,
-    color: "#3f3f46",
-    ...style,
-  };
-
-  return <Text style={labelStyle}>{children}</Text>;
-}
-`],
-  ["packages/email/render/src/components/textarea.tsx.hbs", `import { Section, Text } from "react-email";
-import type { CSSProperties } from "react";
-
-export type TextareaProps = {
-  value?: string;
-  placeholder?: string;
-  rows?: number;
-  style?: CSSProperties;
-};
-
-export function Textarea({ value, placeholder, rows = 4, style }: TextareaProps) {
-  const textareaStyle = {
-    border: "1px solid #d4d4d8",
-    borderRadius: "6px",
-    paddingTop: "10px",
-    paddingBottom: "10px",
-    paddingLeft: "12px",
-    paddingRight: "12px",
-    ...style,
-  };
-
-  return (
-    <Section style={textareaStyle}>
-      <Text
-        style=\\{{ margin: 0, fontSize: "14px", lineHeight: "20px", minHeight: \`\${rows * 20}px\`, color: value ? "#18181b" : "#a1a1aa" }}
-      >
-        {value || placeholder || ""}
-      </Text>
-    </Section>
-  );
-}
-`],
-  ["packages/email/render/src/render.ts.hbs", `import { render, toPlainText } from "react-email";
-import type { ReactElement } from "react";
-
-import { ResetPasswordEmail } from "./templates/reset-password";
-import { VerifyEmail } from "./templates/verify-email";
-import { WelcomeEmail } from "./templates/welcome";
-
-export { render, toPlainText };
-
-export type RenderedEmail = {
-  html: string;
-  text: string;
-};
-
-export async function renderEmail(element: ReactElement): Promise<RenderedEmail> {
-  const html = await render(element);
-  const text = await render(element, { plainText: true });
-  return { html, text };
-}
-
-export function renderHtml(element: ReactElement): Promise<string> {
-  return render(element);
-}
-
-export function renderText(element: ReactElement): Promise<string> {
-  return render(element, { plainText: true });
-}
-
-export const emailTemplates = [
-  { id: "welcome", name: "Welcome", component: WelcomeEmail },
-  { id: "verify-email", name: "Verify email", component: VerifyEmail },
-  { id: "reset-password", name: "Reset password", component: ResetPasswordEmail },
-] as const;
-
-export type EmailTemplate = (typeof emailTemplates)[number];
-export type EmailTemplateId = EmailTemplate["id"];
-`],
-  ["packages/email/render/src/templates/index.ts.hbs", `export * from "./reset-password";
-export * from "./verify-email";
-export * from "./welcome";
-`],
-  ["packages/email/render/src/templates/reset-password.tsx.hbs", `import { Body, Container, Head, Hr, Html, Preview, Text } from "react-email";
-
-import { Button } from "../components/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "../components/card";
-
-export type ResetPasswordEmailProps = {
-  name: string;
-  url: string;
-  expiresIn?: string;
-};
-
-export function ResetPasswordEmail({
-  name,
-  url,
-  expiresIn = "1 hour",
-}: ResetPasswordEmailProps) {
-  return (
-    <Html>
-      <Head />
-      <Preview>Reset your password</Preview>
-      <Body
-        style=\\{{ backgroundColor: "#f4f4f5", margin: 0, padding: "24px 0", fontFamily: "Arial, Helvetica, sans-serif" }}
-      >
-        <Container style=\\{{ maxWidth: "560px", margin: "0 auto" }}>
-          <Card>
-            <CardHeader>
-              <CardTitle>Reset your password</CardTitle>
-              <CardDescription>Hi {name}, we received a request to reset your password.</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <Text style=\\{{ margin: 0, fontSize: "14px", lineHeight: "22px", color: "#3f3f46" }}>
-                This link expires in {expiresIn}. If you did not request a reset, no action is
-                needed.
-              </Text>
-            </CardContent>
-            <CardFooter>
-              <Button href={url}>Reset password</Button>
-            </CardFooter>
-          </Card>
-          <Hr style=\\{{ borderColor: "#e4e4e7", margin: "24px 0" }} />
-          <Text style=\\{{ margin: 0, fontSize: "12px", color: "#71717a", textAlign: "center" }}>
-            For your security, never share this link with anyone.
-          </Text>
-        </Container>
-      </Body>
-    </Html>
-  );
-}
-
-export default ResetPasswordEmail;
-`],
-  ["packages/email/render/src/templates/verify-email.tsx.hbs", `import { Body, Container, Head, Heading, Hr, Html, Preview, Section, Text } from "react-email";
-
-import { Button } from "../components/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "../components/card";
-
-export type VerifyEmailProps = {
-  name: string;
-  url: string;
-  otp?: string;
-  expiresIn?: string;
-};
-
-export function VerifyEmail({ name, url, otp, expiresIn = "10 minutes" }: VerifyEmailProps) {
-  return (
-    <Html>
-      <Head />
-      <Preview>Verify your email address</Preview>
-      <Body
-        style=\\{{ backgroundColor: "#f4f4f5", margin: 0, padding: "24px 0", fontFamily: "Arial, Helvetica, sans-serif" }}
-      >
-        <Container style=\\{{ maxWidth: "560px", margin: "0 auto" }}>
-          <Card>
-            <CardHeader>
-              <CardTitle>Verify your email</CardTitle>
-              <CardDescription>Hi {name}, confirm your email address to continue.</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <Text style=\\{{ margin: 0, fontSize: "14px", lineHeight: "22px", color: "#3f3f46" }}>
-                This link expires in {expiresIn}.
-              </Text>
-              {otp ? (
-                <Section
-                  style=\\{{ marginTop: "16px", backgroundColor: "#f4f4f5", borderRadius: "6px", paddingTop: "16px", paddingBottom: "16px", textAlign: "center" }}
-                >
-                  <Heading
-                    as="h2"
-                    style=\\{{ margin: 0, fontSize: "24px", letterSpacing: "6px", color: "#18181b" }}
-                  >
-                    {otp}
-                  </Heading>
-                </Section>
-              ) : null}
-            </CardContent>
-            <CardFooter>
-              <Button href={url}>Verify email</Button>
-            </CardFooter>
-          </Card>
-          <Hr style=\\{{ borderColor: "#e4e4e7", margin: "24px 0" }} />
-          <Text style=\\{{ margin: 0, fontSize: "12px", color: "#71717a", textAlign: "center" }}>
-            If you did not request this, you can safely ignore this email.
-          </Text>
-        </Container>
-      </Body>
-    </Html>
-  );
-}
-
-export default VerifyEmail;
-`],
-  ["packages/email/render/src/templates/welcome.tsx.hbs", `import { Body, Container, Head, Hr, Html, Preview, Text } from "react-email";
-
-import { Button } from "../components/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "../components/card";
-
-export type WelcomeEmailProps = {
-  name: string;
-  url: string;
-  productName?: string;
-};
-
-export function WelcomeEmail({ name, url, productName = "Better T Stack" }: WelcomeEmailProps) {
-  return (
-    <Html>
-      <Head />
-      <Preview>Welcome to {productName}</Preview>
-      <Body
-        style=\\{{ backgroundColor: "#f4f4f5", margin: 0, padding: "24px 0", fontFamily: "Arial, Helvetica, sans-serif" }}
-      >
-        <Container style=\\{{ maxWidth: "560px", margin: "0 auto" }}>
-          <Card>
-            <CardHeader>
-              <CardTitle>Welcome, {name}</CardTitle>
-              <CardDescription>Your account is ready to go.</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <Text style=\\{{ margin: 0, fontSize: "14px", lineHeight: "22px", color: "#3f3f46" }}>
-                Thanks for signing up for {productName}. Use the button below to get started.
-              </Text>
-            </CardContent>
-            <CardFooter>
-              <Button href={url}>Get started</Button>
-            </CardFooter>
-          </Card>
-          <Hr style=\\{{ borderColor: "#e4e4e7", margin: "24px 0" }} />
-          <Text style=\\{{ margin: 0, fontSize: "12px", color: "#71717a", textAlign: "center" }}>
-            If you did not create an account, you can safely ignore this email.
-          </Text>
-        </Container>
-      </Body>
-    </Html>
-  );
-}
-
-export default WelcomeEmail;
-`],
-  ["packages/email/tsconfig.json.hbs", `{
-  "extends": "@{{projectName}}/config/tsconfig.base.json",
-  "compilerOptions": {
-    "jsx": "react-jsx",
-    "lib": ["ESNext", "DOM", "DOM.Iterable"],
-    "types": [],
-    "paths": {
-      "@{{projectName}}/email/*": ["./src/*"]
-    }
-  },
-  "include": ["src/**/*.ts", "src/**/*.tsx"],
-  "exclude": ["node_modules"]
-}
-`],
   ["packages/infra/package.json.hbs", `{
   "name": "@{{projectName}}/infra",
   "private": true,
@@ -48801,6 +47885,1628 @@ export { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider }
   "exclude": ["node_modules"]
 }
 `],
+  ["payments/autumn/web/react/base/src/lib/payments.ts.hbs", `import { useCustomer } from "autumn-js/react";
+
+export interface PaymentState {
+  isActive: boolean;
+  planLabel: string;
+}
+
+export function usePayment(): {
+  state: PaymentState;
+  isLoading: boolean;
+  checkout: () => Promise<void>;
+  portal: () => Promise<void>;
+} {
+  const { data, isLoading, attach, openCustomerPortal } = useCustomer();
+
+  const isActive =
+    data?.subscriptions?.some((subscription) => subscription.status === "active") ?? false;
+
+  const checkout = async (): Promise<void> => {
+    await attach({ planId: "pro", successUrl: "/success" });
+  };
+
+  const portal = async (): Promise<void> => {
+    await openCustomerPortal({ returnUrl: "/dashboard" });
+  };
+
+  return {
+    state: { isActive, planLabel: isActive ? "Pro" : "Free" },
+    isLoading,
+    checkout,
+    portal,
+  };
+}
+`],
+  ["payments/chargebee/server/base/src/lib/payments.ts.hbs", `import Chargebee from "chargebee";
+
+export function createChargebeeClient(config: { CHARGEBEE_API_KEY: string; CHARGEBEE_SITE: string }) {
+  return new Chargebee({
+    apiKey: config.CHARGEBEE_API_KEY,
+    site: config.CHARGEBEE_SITE,
+  });
+}
+`],
+  ["payments/chargebee/web/astro/src/lib/payments.ts.hbs", `import { authClient } from "./auth-client";
+
+const PRO_ITEM_PRICE_ID = "pro-USD-Monthly";
+const ACTIVE_STATUSES = ["active", "in_trial", "non_renewing"];
+
+export interface PaymentState {
+  isActive: boolean;
+  planLabel: string;
+}
+
+export async function getPaymentState(): Promise<PaymentState> {
+  const { data, error } = await authClient.subscription.list();
+  const isActive =
+    !error && (data ?? []).some((subscription) => ACTIVE_STATUSES.includes(subscription.status));
+  return { isActive, planLabel: isActive ? "Pro" : "Free" };
+}
+
+export async function checkout(): Promise<void> {
+  const { data, error } = await authClient.subscription.create({
+    itemPriceId: PRO_ITEM_PRICE_ID,
+    successUrl: "/success",
+    cancelUrl: "/dashboard",
+  });
+  if (error || !data?.url) return;
+  window.location.href = data.url;
+}
+
+export async function portal(): Promise<void> {
+  const { data, error } = await authClient.subscription.portal({ returnUrl: "/dashboard" });
+  if (error || !data?.url) return;
+  window.location.href = data.url;
+}
+`],
+  ["payments/chargebee/web/nuxt/app/lib/payments.ts.hbs", `import type { ComputedRef, Ref } from "vue";
+
+const PRO_ITEM_PRICE_ID = "pro-USD-Monthly";
+const ACTIVE_STATUSES = ["active", "in_trial", "non_renewing"];
+
+export interface PaymentState {
+  isActive: boolean;
+  planLabel: string;
+}
+
+export function usePayment(): {
+  state: ComputedRef<PaymentState>;
+  isLoading: Ref<boolean>;
+  checkout: () => Promise<void>;
+  portal: () => Promise<void>;
+} {
+  const { $authClient } = useNuxtApp();
+  const isActive = ref(false);
+  const isLoading = ref(true);
+
+  onMounted(async () => {
+    const { data, error } = await $authClient.subscription.list();
+    isActive.value =
+      !error &&
+      (data ?? []).some((subscription) => ACTIVE_STATUSES.includes(subscription.status));
+    isLoading.value = false;
+  });
+
+  const checkout = async () => {
+    const { data, error } = await $authClient.subscription.create({
+      itemPriceId: PRO_ITEM_PRICE_ID,
+      successUrl: "/success",
+      cancelUrl: "/dashboard",
+    });
+    if (error || !data?.url) return;
+    window.location.href = data.url;
+  };
+
+  const portal = async () => {
+    const { data, error } = await $authClient.subscription.portal({ returnUrl: "/dashboard" });
+    if (error || !data?.url) return;
+    window.location.href = data.url;
+  };
+
+  const state = computed<PaymentState>(() => ({
+    isActive: isActive.value,
+    planLabel: isActive.value ? "Pro" : "Free",
+  }));
+
+  return { state, isLoading, checkout, portal };
+}
+`],
+  ["payments/chargebee/web/react/base/src/lib/payments.ts.hbs", `import { useEffect, useState } from "react";
+import { authClient } from "@/lib/auth-client";
+
+const PRO_ITEM_PRICE_ID = "pro-USD-Monthly";
+const ACTIVE_STATUSES = ["active", "in_trial", "non_renewing"];
+
+export interface PaymentState {
+  isActive: boolean;
+  planLabel: string;
+}
+
+export function usePayment(): {
+  state: PaymentState;
+  isLoading: boolean;
+  checkout: () => Promise<void>;
+  portal: () => Promise<void>;
+} {
+  const [isActive, setIsActive] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function load() {
+      const { data, error } = await authClient.subscription.list();
+      if (cancelled) return;
+      setIsActive(
+        !error &&
+          (data ?? []).some((subscription) => ACTIVE_STATUSES.includes(subscription.status)),
+      );
+      setIsLoading(false);
+    }
+
+    void load();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const checkout = async () => {
+    const { data, error } = await authClient.subscription.create({
+      itemPriceId: PRO_ITEM_PRICE_ID,
+      successUrl: "/success",
+      cancelUrl: "/dashboard",
+    });
+    if (error || !data?.url) return;
+    window.location.href = data.url;
+  };
+
+  const portal = async () => {
+    const { data, error } = await authClient.subscription.portal({ returnUrl: "/dashboard" });
+    if (error || !data?.url) return;
+    window.location.href = data.url;
+  };
+
+  return {
+    state: { isActive, planLabel: isActive ? "Pro" : "Free" },
+    isLoading,
+    checkout,
+    portal,
+  };
+}
+`],
+  ["payments/chargebee/web/solid/src/lib/payments.ts.hbs", `import { createMemo, createSignal, onMount, type Accessor } from "solid-js";
+import { authClient } from "~/lib/auth-client";
+
+const PRO_ITEM_PRICE_ID = "pro-USD-Monthly";
+const ACTIVE_STATUSES = ["active", "in_trial", "non_renewing"];
+
+export interface PaymentState {
+  isActive: boolean;
+  planLabel: string;
+}
+
+export function usePayment(): {
+  state: Accessor<PaymentState>;
+  isLoading: Accessor<boolean>;
+  checkout: () => Promise<void>;
+  portal: () => Promise<void>;
+} {
+  const [isActive, setIsActive] = createSignal(false);
+  const [isLoading, setIsLoading] = createSignal(true);
+
+  onMount(async () => {
+    const { data, error } = await authClient.subscription.list();
+    setIsActive(
+      !error &&
+        (data ?? []).some((subscription) => ACTIVE_STATUSES.includes(subscription.status)),
+    );
+    setIsLoading(false);
+  });
+
+  const state = createMemo<PaymentState>(() => ({
+    isActive: isActive(),
+    planLabel: isActive() ? "Pro" : "Free",
+  }));
+
+  const checkout = async (): Promise<void> => {
+    const { data, error } = await authClient.subscription.create({
+      itemPriceId: PRO_ITEM_PRICE_ID,
+      successUrl: "/success",
+      cancelUrl: "/dashboard",
+    });
+    if (error || !data?.url) return;
+    window.location.href = data.url;
+  };
+
+  const portal = async (): Promise<void> => {
+    const { data, error } = await authClient.subscription.portal({ returnUrl: "/dashboard" });
+    if (error || !data?.url) return;
+    window.location.href = data.url;
+  };
+
+  return { state, isLoading, checkout, portal };
+}
+`],
+  ["payments/chargebee/web/svelte/src/lib/payments.ts.hbs", `import { derived, writable, type Readable } from "svelte/store";
+import { authClient } from "$lib/auth-client";
+
+const PRO_ITEM_PRICE_ID = "pro-USD-Monthly";
+const ACTIVE_STATUSES = ["active", "in_trial", "non_renewing"];
+
+export interface PaymentState {
+  isActive: boolean;
+  planLabel: string;
+}
+
+const isActive = writable(false);
+const isLoading = writable(true);
+
+const state = derived(isActive, ($isActive): PaymentState => ({
+  isActive: $isActive,
+  planLabel: $isActive ? "Pro" : "Free",
+}));
+
+let hasLoaded = false;
+
+function ensureLoaded(): void {
+  if (hasLoaded) return;
+  hasLoaded = true;
+
+  void authClient.subscription.list().then(({ data, error }) => {
+    isActive.set(
+      !error &&
+        (data ?? []).some((subscription) => ACTIVE_STATUSES.includes(subscription.status)),
+    );
+    isLoading.set(false);
+  });
+}
+
+async function checkout(): Promise<void> {
+  const { data, error } = await authClient.subscription.create({
+    itemPriceId: PRO_ITEM_PRICE_ID,
+    successUrl: "/success",
+    cancelUrl: "/dashboard",
+  });
+  if (error || !data?.url) return;
+  window.location.href = data.url;
+}
+
+async function portal(): Promise<void> {
+  const { data, error } = await authClient.subscription.portal({ returnUrl: "/dashboard" });
+  if (error || !data?.url) return;
+  window.location.href = data.url;
+}
+
+export function usePayment(): {
+  state: Readable<PaymentState>;
+  isLoading: Readable<boolean>;
+  checkout: () => Promise<void>;
+  portal: () => Promise<void>;
+} {
+  ensureLoaded();
+  return { state, isLoading, checkout, portal };
+}
+`],
+  ["payments/commet/fullstack/astro/src/pages/api/payments/commet/checkout.ts.hbs", `{{#if (or (eq runtime "workers") (eq serverDeploy "cloudflare") (and (eq backend "self") (eq webDeploy "cloudflare")))}}
+import { createAuth } from "@{{projectName}}/auth";
+{{else}}
+import { auth } from "@{{projectName}}/auth";
+{{/if}}
+import { createCommetCheckoutUrl } from "@{{projectName}}/auth/lib/payments";
+import type { APIRoute } from "astro";
+
+export const POST: APIRoute = async (ctx) => {
+{{#if (or (eq runtime "workers") (eq serverDeploy "cloudflare") (and (eq backend "self") (eq webDeploy "cloudflare")))}}
+  const authInstance = await createAuth();
+{{else}}
+  const authInstance = auth;
+{{/if}}
+  const session = await authInstance.api.getSession({ headers: ctx.request.headers });
+  if (!session?.user) {
+    return new Response(JSON.stringify({ error: "Unauthorized" }), {
+      status: 401,
+      headers: { "Content-Type": "application/json" },
+    });
+  }
+
+  let planCode = "pro";
+  try {
+    const body = (await ctx.request.json()) as { planCode?: string };
+    planCode = body.planCode ?? planCode;
+  } catch {
+    // No JSON body was provided; fall back to the default plan.
+  }
+
+  const successUrl = new URL("/success", ctx.request.url).toString();
+  const url = await createCommetCheckoutUrl({
+    userId: session.user.id,
+    planCode,
+    successUrl,
+  });
+  if (!url) {
+    return new Response(null, { status: 204 });
+  }
+  return new Response(JSON.stringify({ url }), {
+    status: 200,
+    headers: { "Content-Type": "application/json" },
+  });
+};
+`],
+  ["payments/commet/fullstack/next/src/app/api/payments/commet/checkout/route.ts.hbs", `{{#if (or (eq runtime "workers") (eq serverDeploy "cloudflare") (and (eq backend "self") (eq webDeploy "cloudflare")))}}
+import { createAuth } from "@{{projectName}}/auth";
+{{else}}
+import { auth } from "@{{projectName}}/auth";
+{{/if}}
+import { createCommetCheckoutUrl } from "@{{projectName}}/auth/lib/payments";
+
+export async function POST(request: Request) {
+{{#if (or (eq runtime "workers") (eq serverDeploy "cloudflare") (and (eq backend "self") (eq webDeploy "cloudflare")))}}
+	const auth = await createAuth();
+{{/if}}
+	const session = await auth.api.getSession({ headers: request.headers });
+	if (!session?.user) {
+		return Response.json({ error: "Unauthorized" }, { status: 401 });
+	}
+
+	let planCode = "pro";
+	try {
+		const body = (await request.json()) as { planCode?: string };
+		planCode = body.planCode ?? planCode;
+	} catch {
+		// No JSON body was provided; fall back to the default plan.
+	}
+
+	const successUrl = new URL("/success", request.url).toString();
+	const url = await createCommetCheckoutUrl({
+		userId: session.user.id,
+		planCode,
+		successUrl,
+	});
+	if (!url) {
+		return new Response(null, { status: 204 });
+	}
+	return Response.json({ url });
+}
+`],
+  ["payments/commet/fullstack/nuxt/server/api/payments/commet/checkout.post.ts.hbs", `{{#if (or (eq runtime "workers") (eq serverDeploy "cloudflare") (and (eq backend "self") (eq webDeploy "cloudflare")))}}
+import { createAuth } from "@{{projectName}}/auth";
+{{else}}
+import { auth } from "@{{projectName}}/auth";
+{{/if}}
+{{#if (eq webDeploy "cloudflare")}}
+import type { CloudflareEnv } from "../../../src/env.server";
+{{/if}}
+import { createCommetCheckoutUrl } from "@{{projectName}}/auth/lib/payments";
+
+export default defineEventHandler(async (event) => {
+{{#if (or (eq runtime "workers") (eq serverDeploy "cloudflare") (and (eq backend "self") (eq webDeploy "cloudflare")))}}
+  const auth = (await createAuth({{#if (eq webDeploy "cloudflare")}}(event.context.cloudflare as { env: CloudflareEnv }).env{{/if}}));
+{{/if}}
+  const session = await auth.api.getSession({ headers: toWebRequest(event).headers });
+  if (!session?.user) {
+    setResponseStatus(event, 401);
+    return { error: "Unauthorized" };
+  }
+
+  const body = await readBody<{ planCode?: string }>(event).catch(() => undefined);
+  const planCode = body?.planCode ?? "pro";
+  const successUrl = new URL("/success", toWebRequest(event).url).toString();
+  const url = await createCommetCheckoutUrl({
+    userId: session.user.id,
+    planCode,
+    successUrl,
+  });
+  if (!url) {
+    setResponseStatus(event, 204);
+    return null;
+  }
+  return { url };
+});
+`],
+  ["payments/commet/fullstack/solid/src/routes/api/payments/commet/checkout.ts.hbs", `{{#if (and (eq backend "self") (eq webDeploy "cloudflare"))}}
+import { createAuth } from "@{{projectName}}/auth";
+{{else}}
+import { auth } from "@{{projectName}}/auth";
+{{/if}}
+import { createCommetCheckoutUrl } from "@{{projectName}}/auth/lib/payments";
+import type { APIHandler } from "filesystem-routing/api";
+
+const handle: APIHandler = async ({ request }) => {
+{{#if (and (eq backend "self") (eq webDeploy "cloudflare"))}}
+	const authInstance = await createAuth();
+{{else}}
+	const authInstance = auth;
+{{/if}}
+	const session = await authInstance.api.getSession({ headers: request.headers });
+	if (!session?.user) {
+		return Response.json({ error: "Unauthorized" }, { status: 401 });
+	}
+
+	let planCode = "pro";
+	try {
+		const body = (await request.json()) as { planCode?: string };
+		planCode = body.planCode ?? planCode;
+	} catch {
+		// No JSON body was provided; fall back to the default plan.
+	}
+
+	const successUrl = new URL("/success", request.url).toString();
+	const url = await createCommetCheckoutUrl({
+		userId: session.user.id,
+		planCode,
+		successUrl,
+	});
+	if (!url) {
+		return new Response(null, { status: 204 });
+	}
+	return Response.json({ url });
+};
+
+export const POST = handle;
+`],
+  ["payments/commet/fullstack/svelte/src/routes/api/payments/commet/checkout/+server.ts.hbs", `{{#if (or (eq runtime "workers") (eq serverDeploy "cloudflare") (and (eq backend "self") (eq webDeploy "cloudflare")))}}
+import { createAuth } from "@{{projectName}}/auth";
+{{#if (and (eq backend "self") (eq webDeploy "cloudflare"))}}
+import { ENV } from "../../../../../env.server";
+{{/if}}
+{{else}}
+import { auth } from "@{{projectName}}/auth";
+{{/if}}
+import { createCommetCheckoutUrl } from "@{{projectName}}/auth/lib/payments";
+import { json } from "@sveltejs/kit";
+
+export async function POST({ request, platform }) {
+{{#if (or (eq runtime "workers") (eq serverDeploy "cloudflare") (and (eq backend "self") (eq webDeploy "cloudflare")))}}
+{{#if (and (eq backend "self") (eq webDeploy "cloudflare"))}}
+	const authInstance = await createAuth(platform?.env ?? ENV);
+{{else}}
+	const authInstance = await createAuth();
+{{/if}}
+{{else}}
+	const authInstance = auth;
+{{/if}}
+	const session = await authInstance.api.getSession({ headers: request.headers });
+	if (!session?.user) {
+		return json({ error: "Unauthorized" }, { status: 401 });
+	}
+
+	let planCode = "pro";
+	try {
+		const body = (await request.json()) as { planCode?: string };
+		planCode = body.planCode ?? planCode;
+	} catch {
+		// No JSON body was provided; fall back to the default plan.
+	}
+
+	const successUrl = new URL("/success", request.url).toString();
+	const url = await createCommetCheckoutUrl({
+		userId: session.user.id,
+		planCode,
+		successUrl,
+	});
+	if (!url) {
+		return new Response(null, { status: 204 });
+	}
+	return json({ url });
+}
+`],
+  ["payments/commet/fullstack/tanstack-start/src/routes/api/payments/commet/checkout.ts.hbs", `{{#if (or (eq runtime "workers") (eq serverDeploy "cloudflare") (and (eq backend "self") (eq webDeploy "cloudflare")))}}
+import { createAuth } from '@{{projectName}}/auth'
+{{else}}
+import { auth } from '@{{projectName}}/auth'
+{{/if}}
+import { createCommetCheckoutUrl } from '@{{projectName}}/auth/lib/payments'
+import { createFileRoute } from '@tanstack/react-router'
+
+export const Route = createFileRoute('/api/payments/commet/checkout')({
+  server: {
+    handlers: {
+      POST: async ({ request }) => {
+        {{#if (or (eq runtime "workers") (eq serverDeploy "cloudflare") (and (eq backend "self") (eq webDeploy "cloudflare")))}}
+        const auth = await createAuth()
+        {{/if}}
+        const session = await auth.api.getSession({ headers: request.headers })
+        if (!session?.user) {
+          return Response.json({ error: 'Unauthorized' }, { status: 401 })
+        }
+
+        let planCode = 'pro'
+        try {
+          const body = (await request.json()) as { planCode?: string }
+          planCode = body.planCode ?? planCode
+        } catch {
+          // No JSON body was provided; fall back to the default plan.
+        }
+
+        const successUrl = new URL('/success', request.url).toString()
+        const url = await createCommetCheckoutUrl({
+          userId: session.user.id,
+          planCode,
+          successUrl,
+        })
+        if (!url) {
+          return new Response(null, { status: 204 })
+        }
+        return Response.json({ url })
+      },
+    },
+  },
+})
+`],
+  ["payments/commet/server/base/src/lib/payments.ts.hbs", `import { Commet } from "@commet/node";
+
+export function createCommetClient(config: { COMMET_API_KEY: string }) {
+  return new Commet({ apiKey: config.COMMET_API_KEY });
+}
+
+let client: Commet | undefined;
+
+function getCommetClient(): Commet {
+  if (!client) {
+    const apiKey = process.env.COMMET_API_KEY;
+    if (!apiKey) {
+      throw new Error("COMMET_API_KEY is not set");
+    }
+    client = createCommetClient({ COMMET_API_KEY: apiKey });
+  }
+  return client;
+}
+
+export async function createCommetCheckoutUrl(params: {
+  userId: string;
+  planCode: string;
+  successUrl: string;
+}): Promise<string | null> {
+  const subscription = await getCommetClient().subscriptions.create({
+    customerId: params.userId,
+    planCode: params.planCode,
+    successUrl: params.successUrl,
+  });
+  return subscription.checkoutUrl ?? null;
+}
+`],
+  ["payments/commet/web/astro/src/lib/payments.ts.hbs", `{{#if (ne backend "self")}}
+import { ENV } from "../env{{#if (eq webDeploy "cloudflare")}}.public{{/if}}";
+{{/if}}
+import { authClient } from "./auth-client";
+
+const PRO_PLAN_CODE = "pro";
+const ACTIVE_STATUSES = ["active", "trialing"];
+
+{{#if (eq backend "self")}}
+const COMMET_CHECKOUT_URL = "/api/payments/commet/checkout";
+{{else}}
+const COMMET_CHECKOUT_URL = \`\${ENV.PUBLIC_SERVER_URL.replace(/\\/$/, "")}/api/payments/commet/checkout\`;
+{{/if}}
+
+export interface PaymentState {
+  isActive: boolean;
+  planLabel: string;
+}
+
+export async function getPaymentState(): Promise<PaymentState> {
+  const { data, error } = await authClient.subscription.get();
+  const isActive = !error && ACTIVE_STATUSES.includes(data?.status ?? "");
+  return { isActive, planLabel: isActive ? "Pro" : "Free" };
+}
+
+export async function checkout(): Promise<void> {
+  const response = await fetch(COMMET_CHECKOUT_URL, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ planCode: PRO_PLAN_CODE }),
+  });
+  if (response.status === 204 || !response.ok) return;
+  const data = (await response.json()) as { url?: string };
+  if (!data.url) return;
+  window.location.href = data.url;
+}
+
+export async function portal(): Promise<void> {
+  const { data, error } = await authClient.customer.portal();
+  if (error || !data?.url) return;
+  window.location.href = data.url;
+}
+`],
+  ["payments/commet/web/nuxt/app/lib/payments.ts.hbs", `import type { ComputedRef, Ref } from "vue";
+
+const PRO_PLAN_CODE = "pro";
+const ACTIVE_STATUSES = ["active", "trialing"];
+
+export interface PaymentState {
+  isActive: boolean;
+  planLabel: string;
+}
+
+export function usePayment(): {
+  state: ComputedRef<PaymentState>;
+  isLoading: Ref<boolean>;
+  checkout: () => Promise<void>;
+  portal: () => Promise<void>;
+} {
+  const { $authClient } = useNuxtApp();
+{{#if (eq backend "self")}}
+  const serverUrl = "";
+{{else}}
+  const serverUrl = useRuntimeConfig().public.serverUrl;
+{{/if}}
+  const isActive = ref(false);
+  const isLoading = ref(true);
+
+  onMounted(async () => {
+    const { data, error } = await $authClient.subscription.get();
+    isActive.value = !error && ACTIVE_STATUSES.includes(data?.status ?? "");
+    isLoading.value = false;
+  });
+
+  const checkout = async () => {
+    const response = await fetch(\`\${serverUrl.replace(/\\/$/, "")}/api/payments/commet/checkout\`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ planCode: PRO_PLAN_CODE }),
+    });
+    if (response.status === 204 || !response.ok) return;
+    const data = (await response.json()) as { url?: string };
+    if (!data.url) return;
+    window.location.href = data.url;
+  };
+
+  const portal = async () => {
+    const { data, error } = await $authClient.customer.portal();
+    if (error || !data?.url) return;
+    window.location.href = data.url;
+  };
+
+  const state = computed<PaymentState>(() => ({
+    isActive: isActive.value,
+    planLabel: isActive.value ? "Pro" : "Free",
+  }));
+
+  return { state, isLoading, checkout, portal };
+}
+`],
+  ["payments/commet/web/react/base/src/lib/payments.ts.hbs", `import { useEffect, useState } from "react";
+{{#if (ne backend "self")}}
+{{#unless (includes frontend "next")}}
+import { ENV } from "../env{{#if (eq webDeploy "cloudflare")}}.public{{/if}}";
+{{/unless}}
+{{/if}}
+import { authClient } from "@/lib/auth-client";
+
+const PRO_PLAN_CODE = "pro";
+const ACTIVE_STATUSES = ["active", "trialing"];
+
+{{#if (eq backend "self")}}
+const COMMET_CHECKOUT_URL = "/api/payments/commet/checkout";
+{{else if (includes frontend "next")}}
+const COMMET_CHECKOUT_URL = \`\${process.env.NEXT_PUBLIC_SERVER_URL!}/api/payments/commet/checkout\`;
+{{else}}
+const COMMET_CHECKOUT_URL = \`\${ENV.VITE_SERVER_URL.replace(/\\/$/, "")}/api/payments/commet/checkout\`;
+{{/if}}
+
+export interface PaymentState {
+  isActive: boolean;
+  planLabel: string;
+}
+
+export function usePayment(): {
+  state: PaymentState;
+  isLoading: boolean;
+  checkout: () => Promise<void>;
+  portal: () => Promise<void>;
+} {
+  const [isActive, setIsActive] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function load() {
+      const { data, error } = await authClient.subscription.get();
+      if (cancelled) return;
+      setIsActive(!error && ACTIVE_STATUSES.includes(data?.status ?? ""));
+      setIsLoading(false);
+    }
+
+    void load();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const checkout = async () => {
+    const response = await fetch(COMMET_CHECKOUT_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ planCode: PRO_PLAN_CODE }),
+    });
+    if (response.status === 204 || !response.ok) return;
+    const data = (await response.json()) as { url?: string };
+    if (!data.url) return;
+    window.location.href = data.url;
+  };
+
+  const portal = async () => {
+    const { data, error } = await authClient.customer.portal();
+    if (error || !data?.url) return;
+    window.location.href = data.url;
+  };
+
+  return {
+    state: { isActive, planLabel: isActive ? "Pro" : "Free" },
+    isLoading,
+    checkout,
+    portal,
+  };
+}
+`],
+  ["payments/commet/web/solid/src/lib/payments.ts.hbs", `{{#if (ne backend "self")}}
+import { ENV } from "../env{{#if (eq webDeploy "cloudflare")}}.public{{/if}}";
+{{/if}}
+import { createMemo, createSignal, onMount, type Accessor } from "solid-js";
+import { authClient } from "~/lib/auth-client";
+
+const PRO_PLAN_CODE = "pro";
+const ACTIVE_STATUSES = ["active", "trialing"];
+
+{{#if (eq backend "self")}}
+const COMMET_CHECKOUT_URL = "/api/payments/commet/checkout";
+{{else}}
+const COMMET_CHECKOUT_URL = \`\${ENV.VITE_SERVER_URL.replace(/\\/$/, "")}/api/payments/commet/checkout\`;
+{{/if}}
+
+export interface PaymentState {
+  isActive: boolean;
+  planLabel: string;
+}
+
+export function usePayment(): {
+  state: Accessor<PaymentState>;
+  isLoading: Accessor<boolean>;
+  checkout: () => Promise<void>;
+  portal: () => Promise<void>;
+} {
+  const [isActive, setIsActive] = createSignal(false);
+  const [isLoading, setIsLoading] = createSignal(true);
+
+  onMount(async () => {
+    const { data, error } = await authClient.subscription.get();
+    setIsActive(!error && ACTIVE_STATUSES.includes(data?.status ?? ""));
+    setIsLoading(false);
+  });
+
+  const state = createMemo<PaymentState>(() => ({
+    isActive: isActive(),
+    planLabel: isActive() ? "Pro" : "Free",
+  }));
+
+  const checkout = async (): Promise<void> => {
+    const response = await fetch(COMMET_CHECKOUT_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ planCode: PRO_PLAN_CODE }),
+    });
+    if (response.status === 204 || !response.ok) return;
+    const data = (await response.json()) as { url?: string };
+    if (!data.url) return;
+    window.location.href = data.url;
+  };
+
+  const portal = async (): Promise<void> => {
+    const { data, error } = await authClient.customer.portal();
+    if (error || !data?.url) return;
+    window.location.href = data.url;
+  };
+
+  return { state, isLoading, checkout, portal };
+}
+`],
+  ["payments/commet/web/svelte/src/lib/payments.ts.hbs", `{{#if (ne backend "self")}}
+import { ENV } from "../env{{#if (eq webDeploy "cloudflare")}}.public{{else}}.generated{{/if}}";
+{{/if}}
+import { derived, writable, type Readable } from "svelte/store";
+import { authClient } from "$lib/auth-client";
+
+const PRO_PLAN_CODE = "pro";
+const ACTIVE_STATUSES = ["active", "trialing"];
+
+{{#if (eq backend "self")}}
+const COMMET_CHECKOUT_URL = "/api/payments/commet/checkout";
+{{else}}
+const COMMET_CHECKOUT_URL = \`\${ENV.PUBLIC_SERVER_URL.replace(/\\/$/, "")}/api/payments/commet/checkout\`;
+{{/if}}
+
+export interface PaymentState {
+  isActive: boolean;
+  planLabel: string;
+}
+
+const isActive = writable(false);
+const isLoading = writable(true);
+
+const state = derived(isActive, ($isActive): PaymentState => ({
+  isActive: $isActive,
+  planLabel: $isActive ? "Pro" : "Free",
+}));
+
+let hasLoaded = false;
+
+function ensureLoaded(): void {
+  if (hasLoaded) return;
+  hasLoaded = true;
+
+  void authClient.subscription.get().then(({ data, error }) => {
+    isActive.set(!error && ACTIVE_STATUSES.includes(data?.status ?? ""));
+    isLoading.set(false);
+  });
+}
+
+async function checkout(): Promise<void> {
+  const response = await fetch(COMMET_CHECKOUT_URL, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ planCode: PRO_PLAN_CODE }),
+  });
+  if (response.status === 204 || !response.ok) return;
+  const data = (await response.json()) as { url?: string };
+  if (!data.url) return;
+  window.location.href = data.url;
+}
+
+async function portal(): Promise<void> {
+  const { data, error } = await authClient.customer.portal();
+  if (error || !data?.url) return;
+  window.location.href = data.url;
+}
+
+export function usePayment(): {
+  state: Readable<PaymentState>;
+  isLoading: Readable<boolean>;
+  checkout: () => Promise<void>;
+  portal: () => Promise<void>;
+} {
+  ensureLoaded();
+  return { state, isLoading, checkout, portal };
+}
+`],
+  ["payments/common/web/astro/src/pages/success.astro.hbs", `---
+const checkoutId = Astro.url.searchParams.get("checkout_id");
+---
+
+<div class="container mx-auto px-4 py-8">
+  <h1>Payment Successful!</h1>
+  {checkoutId ? <p>Checkout ID: {checkoutId}</p> : null}
+</div>
+`],
+  ["payments/common/web/nuxt/app/pages/success.vue.hbs", `<script setup lang="ts">
+const route = useRoute()
+const checkout_id = route.query.checkout_id as string
+</script>
+
+<template>
+  <div class="container mx-auto px-4 py-8">
+    <h1 class="text-2xl font-bold mb-4">Payment Successful!</h1>
+    <p v-if="checkout_id">Checkout ID: \\{{ checkout_id }}</p>
+  </div>
+</template>
+`],
+  ["payments/common/web/react/next/src/app/success/page.tsx.hbs", `export default async function SuccessPage({
+    searchParams,
+}: {
+    searchParams: Promise<{ checkout_id: string }>
+}) {
+    const params = await searchParams;
+    const checkout_id = params.checkout_id;
+
+    return (
+        <div className="px-4 py-8">
+            <h1>Payment Successful!</h1>
+            {checkout_id && <p>Checkout ID: {checkout_id}</p>}
+        </div>
+    );
+}
+`],
+  ["payments/common/web/react/react-router/src/routes/success.tsx.hbs", `import { useSearchParams } from "react-router";
+
+export default function SuccessPage() {
+    const [searchParams] = useSearchParams();
+    const checkout_id = searchParams.get("checkout_id");
+
+    return (
+        <div className="container mx-auto px-4 py-8">
+            <h1>Payment Successful!</h1>
+            {checkout_id && <p>Checkout ID: {checkout_id}</p>}
+        </div>
+    );
+}
+`],
+  ["payments/common/web/react/tanstack-router/src/routes/success.tsx.hbs", `import { createFileRoute, useSearch } from "@tanstack/react-router";
+
+export const Route = createFileRoute("/success")({
+	component: SuccessPage,
+	validateSearch: (search) => ({
+		checkout_id: search.checkout_id as string,
+	}),
+});
+
+function SuccessPage() {
+	const { checkout_id } = useSearch({ from: "/success" });
+
+	return (
+		<div className="container mx-auto px-4 py-8">
+			<h1>Payment Successful!</h1>
+			{checkout_id && <p>Checkout ID: {checkout_id}</p>}
+		</div>
+	);
+}
+`],
+  ["payments/common/web/react/tanstack-start/src/routes/success.tsx.hbs", `import { createFileRoute, useSearch } from "@tanstack/react-router";
+
+export const Route = createFileRoute("/success")({
+	component: SuccessPage,
+	validateSearch: (search) => ({
+		checkout_id: search.checkout_id as string,
+	}),
+});
+
+function SuccessPage() {
+	const { checkout_id } = useSearch({ from: "/success" });
+
+	return (
+		<div className="container mx-auto px-4 py-8">
+			<h1>Payment Successful!</h1>
+			{checkout_id && <p>Checkout ID: {checkout_id}</p>}
+		</div>
+	);
+}
+`],
+  ["payments/common/web/solid/src/routes/success.tsx.hbs", `import { useSearchParams } from "@solidjs/router";
+import { Show } from "solid-js";
+
+export default function Success() {
+	const [searchParams] = useSearchParams();
+	const checkoutId = () => searchParams.checkout_id;
+
+	return (
+		<div class="container mx-auto px-4 py-8">
+			<h1>Payment Successful!</h1>
+			<Show when={checkoutId()}>
+				<p>Checkout ID: {checkoutId()}</p>
+			</Show>
+		</div>
+	);
+}
+`],
+  ["payments/common/web/svelte/src/routes/success/+page.svelte.hbs", `<script lang="ts">
+	import { page } from '$app/state';
+	
+	const checkout_id = $derived(page.url.searchParams.get('checkout_id'));
+</script>
+
+<div class="container mx-auto px-4 py-8">
+	<h1>Payment Successful!</h1>
+	{#if checkout_id}
+		<p>Checkout ID: {checkout_id}</p>
+	{/if}
+</div>
+`],
+  ["payments/creem/web/astro/src/lib/payments.ts.hbs", `import { authClient } from "./auth-client";
+
+export interface PaymentState {
+  isActive: boolean;
+  planLabel: string;
+}
+
+export async function getPaymentState(): Promise<PaymentState> {
+  const { data, error } = await authClient.creem.hasAccessGranted();
+  const isActive = !error && (data?.hasAccessGranted ?? false);
+  return { isActive, planLabel: isActive ? "Pro" : "Free" };
+}
+
+export async function checkout(): Promise<void> {
+  // Replace "prod_..." with the Creem product ID for your Pro plan.
+  const { data, error } = await authClient.creem.createCheckout({
+    productId: "prod_...",
+    successUrl: "/success",
+  });
+  if (error || !data?.url) return;
+  window.location.href = data.url;
+}
+
+export async function portal(): Promise<void> {
+  const { data, error } = await authClient.creem.createPortal();
+  if (error || !data?.url) return;
+  window.location.href = data.url;
+}
+`],
+  ["payments/creem/web/nuxt/app/lib/payments.ts.hbs", `import type { ComputedRef, Ref } from "vue";
+
+export interface PaymentState {
+  isActive: boolean;
+  planLabel: string;
+}
+
+export function usePayment(): {
+  state: ComputedRef<PaymentState>;
+  isLoading: Ref<boolean>;
+  checkout: () => Promise<void>;
+  portal: () => Promise<void>;
+} {
+  const { $authClient } = useNuxtApp();
+  const isActive = ref(false);
+  const isLoading = ref(true);
+
+  onMounted(async () => {
+    const { data, error } = await $authClient.creem.hasAccessGranted();
+    isActive.value = !error && (data?.hasAccessGranted ?? false);
+    isLoading.value = false;
+  });
+
+  const checkout = async () => {
+    // Replace "prod_..." with the Creem product ID for your Pro plan.
+    const { data, error } = await $authClient.creem.createCheckout({
+      productId: "prod_...",
+      successUrl: "/success",
+    });
+    if (error || !data?.url) return;
+    window.location.href = data.url;
+  };
+
+  const portal = async () => {
+    const { data, error } = await $authClient.creem.createPortal();
+    if (error || !data?.url) return;
+    window.location.href = data.url;
+  };
+
+  const state = computed<PaymentState>(() => ({
+    isActive: isActive.value,
+    planLabel: isActive.value ? "Pro" : "Free",
+  }));
+
+  return { state, isLoading, checkout, portal };
+}
+`],
+  ["payments/creem/web/react/base/src/lib/payments.ts.hbs", `import { useEffect, useState } from "react";
+import { authClient } from "@/lib/auth-client";
+
+export interface PaymentState {
+  isActive: boolean;
+  planLabel: string;
+}
+
+export function usePayment(): {
+  state: PaymentState;
+  isLoading: boolean;
+  checkout: () => Promise<void>;
+  portal: () => Promise<void>;
+} {
+  const [isActive, setIsActive] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function load() {
+      const { data, error } = await authClient.creem.hasAccessGranted();
+      if (cancelled) return;
+      setIsActive(!error && (data?.hasAccessGranted ?? false));
+      setIsLoading(false);
+    }
+
+    void load();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const checkout = async () => {
+    // Replace "prod_..." with the Creem product ID for your Pro plan.
+    const { data, error } = await authClient.creem.createCheckout({
+      productId: "prod_...",
+      successUrl: "/success",
+    });
+    if (error || !data?.url) return;
+    window.location.href = data.url;
+  };
+
+  const portal = async () => {
+    const { data, error } = await authClient.creem.createPortal();
+    if (error || !data?.url) return;
+    window.location.href = data.url;
+  };
+
+  return {
+    state: { isActive, planLabel: isActive ? "Pro" : "Free" },
+    isLoading,
+    checkout,
+    portal,
+  };
+}
+`],
+  ["payments/creem/web/solid/src/lib/payments.ts.hbs", `import { createMemo, createSignal, onMount, type Accessor } from "solid-js";
+import { authClient } from "~/lib/auth-client";
+
+export interface PaymentState {
+  isActive: boolean;
+  planLabel: string;
+}
+
+export function usePayment(): {
+  state: Accessor<PaymentState>;
+  isLoading: Accessor<boolean>;
+  checkout: () => Promise<void>;
+  portal: () => Promise<void>;
+} {
+  const [isActive, setIsActive] = createSignal(false);
+  const [isLoading, setIsLoading] = createSignal(true);
+
+  onMount(async () => {
+    const { data, error } = await authClient.creem.hasAccessGranted();
+    setIsActive(!error && (data?.hasAccessGranted ?? false));
+    setIsLoading(false);
+  });
+
+  const state = createMemo<PaymentState>(() => ({
+    isActive: isActive(),
+    planLabel: isActive() ? "Pro" : "Free",
+  }));
+
+  const checkout = async (): Promise<void> => {
+    // Replace "prod_..." with the Creem product ID for your Pro plan.
+    const { data, error } = await authClient.creem.createCheckout({
+      productId: "prod_...",
+      successUrl: "/success",
+    });
+    if (error || !data?.url) return;
+    window.location.href = data.url;
+  };
+
+  const portal = async (): Promise<void> => {
+    const { data, error } = await authClient.creem.createPortal();
+    if (error || !data?.url) return;
+    window.location.href = data.url;
+  };
+
+  return { state, isLoading, checkout, portal };
+}
+`],
+  ["payments/creem/web/svelte/src/lib/payments.ts.hbs", `import { derived, writable, type Readable } from "svelte/store";
+import { authClient } from "$lib/auth-client";
+
+export interface PaymentState {
+  isActive: boolean;
+  planLabel: string;
+}
+
+const isActive = writable(false);
+const isLoading = writable(true);
+
+const state = derived(isActive, ($isActive): PaymentState => ({
+  isActive: $isActive,
+  planLabel: $isActive ? "Pro" : "Free",
+}));
+
+let hasLoaded = false;
+
+function ensureLoaded(): void {
+  if (hasLoaded) return;
+  hasLoaded = true;
+
+  void authClient.creem.hasAccessGranted().then(({ data, error }) => {
+    isActive.set(!error && (data?.hasAccessGranted ?? false));
+    isLoading.set(false);
+  });
+}
+
+async function checkout(): Promise<void> {
+  // Replace "prod_..." with the Creem product ID for your Pro plan.
+  const { data, error } = await authClient.creem.createCheckout({
+    productId: "prod_...",
+    successUrl: "/success",
+  });
+  if (error || !data?.url) return;
+  window.location.href = data.url;
+}
+
+async function portal(): Promise<void> {
+  const { data, error } = await authClient.creem.createPortal();
+  if (error || !data?.url) return;
+  window.location.href = data.url;
+}
+
+export function usePayment(): {
+  state: Readable<PaymentState>;
+  isLoading: Readable<boolean>;
+  checkout: () => Promise<void>;
+  portal: () => Promise<void>;
+} {
+  ensureLoaded();
+  return { state, isLoading, checkout, portal };
+}
+`],
+  ["payments/dodo/server/base/src/lib/payments.ts.hbs", `import { DodoPayments } from "dodopayments";
+
+export function createDodoPayments(config: { DODO_PAYMENTS_API_KEY: string }) {
+  return new DodoPayments({
+    bearerToken: config.DODO_PAYMENTS_API_KEY,
+    environment: "test_mode",
+  });
+}
+`],
+  ["payments/dodo/web/astro/src/lib/payments.ts.hbs", `import { authClient } from "./auth-client";
+
+export interface PaymentState {
+  isActive: boolean;
+  planLabel: string;
+}
+
+export async function getPaymentState(): Promise<PaymentState> {
+  const { data, error } = await authClient.dodopayments.customer.subscriptions.list({
+    query: { status: "active" },
+  });
+  const isActive = !error && (data?.items?.length ?? 0) > 0;
+  return { isActive, planLabel: isActive ? "Pro" : "Free" };
+}
+
+export async function checkout(): Promise<void> {
+  const { data, error } = await authClient.dodopayments.checkoutSession({ slug: "pro" });
+  if (error || !data?.url) return;
+  window.location.href = data.url;
+}
+
+export async function portal(): Promise<void> {
+  const { data, error } = await authClient.dodopayments.customer.portal();
+  if (error || !data?.url) return;
+  window.location.href = data.url;
+}
+`],
+  ["payments/dodo/web/nuxt/app/lib/payments.ts.hbs", `import type { ComputedRef, Ref } from "vue";
+
+export interface PaymentState {
+  isActive: boolean;
+  planLabel: string;
+}
+
+export function usePayment(): {
+  state: ComputedRef<PaymentState>;
+  isLoading: Ref<boolean>;
+  checkout: () => Promise<void>;
+  portal: () => Promise<void>;
+} {
+  const { $authClient } = useNuxtApp();
+  const isActive = ref(false);
+  const isLoading = ref(true);
+
+  onMounted(async () => {
+    const { data, error } = await $authClient.dodopayments.customer.subscriptions.list({
+      query: { status: "active" },
+    });
+    isActive.value = !error && (data?.items?.length ?? 0) > 0;
+    isLoading.value = false;
+  });
+
+  const checkout = async () => {
+    const { data, error } = await $authClient.dodopayments.checkoutSession({ slug: "pro" });
+    if (error || !data?.url) return;
+    window.location.href = data.url;
+  };
+
+  const portal = async () => {
+    const { data, error } = await $authClient.dodopayments.customer.portal();
+    if (error || !data?.url) return;
+    window.location.href = data.url;
+  };
+
+  const state = computed<PaymentState>(() => ({
+    isActive: isActive.value,
+    planLabel: isActive.value ? "Pro" : "Free",
+  }));
+
+  return { state, isLoading, checkout, portal };
+}
+`],
+  ["payments/dodo/web/react/base/src/lib/payments.ts.hbs", `import { useEffect, useState } from "react";
+import { authClient } from "@/lib/auth-client";
+
+export interface PaymentState {
+  isActive: boolean;
+  planLabel: string;
+}
+
+export function usePayment(): {
+  state: PaymentState;
+  isLoading: boolean;
+  checkout: () => Promise<void>;
+  portal: () => Promise<void>;
+} {
+  const [isActive, setIsActive] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function load() {
+      const { data, error } = await authClient.dodopayments.customer.subscriptions.list({
+        query: { status: "active" },
+      });
+      if (cancelled) return;
+      setIsActive(!error && (data?.items?.length ?? 0) > 0);
+      setIsLoading(false);
+    }
+
+    void load();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const checkout = async () => {
+    const { data, error } = await authClient.dodopayments.checkoutSession({ slug: "pro" });
+    if (error || !data?.url) return;
+    window.location.href = data.url;
+  };
+
+  const portal = async () => {
+    const { data, error } = await authClient.dodopayments.customer.portal();
+    if (error || !data?.url) return;
+    window.location.href = data.url;
+  };
+
+  return {
+    state: { isActive, planLabel: isActive ? "Pro" : "Free" },
+    isLoading,
+    checkout,
+    portal,
+  };
+}
+`],
+  ["payments/dodo/web/solid/src/lib/payments.ts.hbs", `import { createMemo, createSignal, onMount, type Accessor } from "solid-js";
+import { authClient } from "~/lib/auth-client";
+
+export interface PaymentState {
+  isActive: boolean;
+  planLabel: string;
+}
+
+export function usePayment(): {
+  state: Accessor<PaymentState>;
+  isLoading: Accessor<boolean>;
+  checkout: () => Promise<void>;
+  portal: () => Promise<void>;
+} {
+  const [isActive, setIsActive] = createSignal(false);
+  const [isLoading, setIsLoading] = createSignal(true);
+
+  onMount(async () => {
+    const { data, error } = await authClient.dodopayments.customer.subscriptions.list({
+      query: { status: "active" },
+    });
+    setIsActive(!error && (data?.items?.length ?? 0) > 0);
+    setIsLoading(false);
+  });
+
+  const state = createMemo<PaymentState>(() => ({
+    isActive: isActive(),
+    planLabel: isActive() ? "Pro" : "Free",
+  }));
+
+  const checkout = async (): Promise<void> => {
+    const { data, error } = await authClient.dodopayments.checkoutSession({ slug: "pro" });
+    if (error || !data?.url) return;
+    window.location.href = data.url;
+  };
+
+  const portal = async (): Promise<void> => {
+    const { data, error } = await authClient.dodopayments.customer.portal();
+    if (error || !data?.url) return;
+    window.location.href = data.url;
+  };
+
+  return { state, isLoading, checkout, portal };
+}
+`],
+  ["payments/dodo/web/svelte/src/lib/payments.ts.hbs", `import { derived, writable, type Readable } from "svelte/store";
+import { authClient } from "$lib/auth-client";
+
+export interface PaymentState {
+  isActive: boolean;
+  planLabel: string;
+}
+
+const isActive = writable(false);
+const isLoading = writable(true);
+
+const state = derived(isActive, ($isActive): PaymentState => ({
+  isActive: $isActive,
+  planLabel: $isActive ? "Pro" : "Free",
+}));
+
+let hasLoaded = false;
+
+function ensureLoaded(): void {
+  if (hasLoaded) return;
+  hasLoaded = true;
+
+  void authClient.dodopayments.customer.subscriptions
+    .list({ query: { status: "active" } })
+    .then(({ data, error }) => {
+      isActive.set(!error && (data?.items?.length ?? 0) > 0);
+      isLoading.set(false);
+    });
+}
+
+async function checkout(): Promise<void> {
+  const { data, error } = await authClient.dodopayments.checkoutSession({ slug: "pro" });
+  if (error || !data?.url) return;
+  window.location.href = data.url;
+}
+
+async function portal(): Promise<void> {
+  const { data, error } = await authClient.dodopayments.customer.portal();
+  if (error || !data?.url) return;
+  window.location.href = data.url;
+}
+
+export function usePayment(): {
+  state: Readable<PaymentState>;
+  isLoading: Readable<boolean>;
+  checkout: () => Promise<void>;
+  portal: () => Promise<void>;
+} {
+  ensureLoaded();
+  return { state, isLoading, checkout, portal };
+}
+`],
+  ["payments/generic/web/astro/src/components/PaymentActions.astro.hbs", `---
+interface Props {
+  planLabel?: string;
+  isActive?: boolean;
+  pending?: boolean;
+}
+
+const { planLabel = "Free", isActive = false, pending = false } = Astro.props;
+---
+
+<div class="flex items-center justify-between" data-payment-actions>
+  <p id="payment-plan-label" class="text-white">Plan: {planLabel}</p>
+  <button
+    id="payment-portal"
+    type="button"
+    class="rounded px-3 py-1.5 text-sm bg-neutral-700 hover:bg-neutral-600 text-white transition-colors"
+    disabled={pending}
+    hidden={!isActive}
+  >
+    Manage Subscription
+  </button>
+  <button
+    id="payment-checkout"
+    type="button"
+    class="rounded px-3 py-1.5 text-sm bg-indigo-600 hover:bg-indigo-700 text-white transition-colors"
+    disabled={pending}
+    hidden={isActive}
+  >
+    Upgrade to Pro
+  </button>
+</div>
+`],
+  ["payments/generic/web/nuxt/app/components/PaymentActions.vue.hbs", `<script setup lang="ts">
+defineProps<{
+  isActive: boolean;
+  planLabel: string;
+  pending: boolean;
+}>();
+
+const emit = defineEmits<{
+  checkout: [];
+  portal: [];
+}>();
+</script>
+
+<template>
+  <div class="flex items-center justify-between">
+    <div class="flex items-center gap-2">
+      <UIcon
+        :name="isActive ? 'i-lucide-crown' : 'i-lucide-user'"
+        :class="isActive ? 'text-warning' : 'text-muted'"
+      />
+      <span>Plan: \\{{ planLabel }}</span>
+    </div>
+    <UButton v-if="isActive" variant="outline" :loading="pending" @click="emit('portal')">
+      Manage Subscription
+    </UButton>
+    <UButton v-else :loading="pending" @click="emit('checkout')"> Upgrade to Pro </UButton>
+  </div>
+</template>
+`],
+  ["payments/generic/web/react/base/src/components/payment-actions.tsx.hbs", `import { Button } from "@{{projectName}}/ui/components/button";
+
+export interface PaymentActionsProps {
+  isActive: boolean;
+  planLabel: string;
+  pending: boolean;
+  onCheckout: () => Promise<void>;
+  onPortal: () => Promise<void>;
+}
+
+export function PaymentActions({
+  isActive,
+  planLabel,
+  pending,
+  onCheckout,
+  onPortal,
+}: PaymentActionsProps) {
+  return (
+    <div>
+      <p>Plan: {planLabel}</p>
+      {isActive ? (
+        <Button disabled={pending} onClick={() => void onPortal()}>
+          Manage Subscription
+        </Button>
+      ) : (
+        <Button disabled={pending} onClick={() => void onCheckout()}>
+          Upgrade to Pro
+        </Button>
+      )}
+    </div>
+  );
+}
+`],
+  ["payments/generic/web/solid/src/components/payment-actions.tsx.hbs", `export interface PaymentActionsProps {
+  isActive: boolean;
+  planLabel: string;
+  pending: boolean;
+  onCheckout: () => Promise<void>;
+  onPortal: () => Promise<void>;
+}
+
+export function PaymentActions(props: PaymentActionsProps) {
+  return (
+    <div>
+      <p>Plan: {props.planLabel}</p>
+      {props.isActive ? (
+        <button disabled={props.pending} onClick={() => void props.onPortal()}>
+          Manage Subscription
+        </button>
+      ) : (
+        <button disabled={props.pending} onClick={() => void props.onCheckout()}>
+          Upgrade to Pro
+        </button>
+      )}
+    </div>
+  );
+}
+`],
+  ["payments/generic/web/svelte/src/lib/components/PaymentActions.svelte.hbs", `<script lang="ts">
+	interface Props {
+		isActive: boolean;
+		planLabel: string;
+		pending: boolean;
+		onCheckout: () => Promise<void>;
+		onPortal: () => Promise<void>;
+	}
+
+	let { isActive, planLabel, pending, onCheckout, onPortal }: Props = $props();
+</script>
+
+<div>
+	<p>Plan: {planLabel}</p>
+	{#if isActive}
+		<button disabled={pending} onclick={() => void onPortal()}>
+			Manage Subscription
+		</button>
+	{:else}
+		<button disabled={pending} onclick={() => void onCheckout()}>
+			Upgrade to Pro
+		</button>
+	{/if}
+</div>
+`],
   ["payments/polar/convex/backend/convex/polar.ts.hbs", `import { Polar } from "@convex-dev/polar";
 
 import { api, components } from "./_generated/api";
@@ -48872,68 +49578,6 @@ export function createPolarClient(config: { POLAR_ACCESS_TOKEN: string }) {
   return createPolarCore({ accessToken: config.POLAR_ACCESS_TOKEN, environment: "sandbox" });
 }
 `],
-  ["payments/polar/web/nuxt/app/pages/success.vue.hbs", `<script setup lang="ts">
-const route = useRoute()
-const checkout_id = route.query.checkout_id as string
-</script>
-
-<template>
-  <div class="container mx-auto px-4 py-8">
-    <h1 class="text-2xl font-bold mb-4">Payment Successful!</h1>
-    <p v-if="checkout_id">Checkout ID: \\{{ checkout_id }}</p>
-  </div>
-</template>
-`],
-  ["payments/polar/web/react/next/src/app/success/page.tsx.hbs", `export default async function SuccessPage({
-    searchParams,
-}: {
-    searchParams: Promise<{ checkout_id: string }>
-}) {
-    const params = await searchParams;
-    const checkout_id = params.checkout_id;
-
-    return (
-        <div className="px-4 py-8">
-            <h1>Payment Successful!</h1>
-            {checkout_id && <p>Checkout ID: {checkout_id}</p>}
-        </div>
-    );
-}
-`],
-  ["payments/polar/web/react/react-router/src/routes/success.tsx.hbs", `import { useSearchParams } from "react-router";
-
-export default function SuccessPage() {
-    const [searchParams] = useSearchParams();
-    const checkout_id = searchParams.get("checkout_id");
-
-    return (
-        <div className="container mx-auto px-4 py-8">
-            <h1>Payment Successful!</h1>
-            {checkout_id && <p>Checkout ID: {checkout_id}</p>}
-        </div>
-    );
-}
-`],
-  ["payments/polar/web/react/tanstack-router/src/routes/success.tsx.hbs", `import { createFileRoute, useSearch } from "@tanstack/react-router";
-
-export const Route = createFileRoute("/success")({
-	component: SuccessPage,
-	validateSearch: (search) => ({
-		checkout_id: search.checkout_id as string,
-	}),
-});
-
-function SuccessPage() {
-	const { checkout_id } = useSearch({ from: "/success" });
-
-	return (
-		<div className="container mx-auto px-4 py-8">
-			<h1>Payment Successful!</h1>
-			{checkout_id && <p>Checkout ID: {checkout_id}</p>}
-		</div>
-	);
-}
-`],
   ["payments/polar/web/react/tanstack-start/src/functions/get-payment.ts.hbs", `import { authClient } from "@/lib/auth-client";
 import { authMiddleware } from "@/middleware/auth";
 import { createServerFn } from "@tanstack/react-start";
@@ -48951,56 +49595,273 @@ export const getPayment = createServerFn({ method: "GET" })
         return (customerState?.active_subscriptions.length ?? 0) > 0;
     });
 `],
-  ["payments/polar/web/react/tanstack-start/src/routes/success.tsx.hbs", `import { createFileRoute, useSearch } from "@tanstack/react-router";
+  ["payments/stripe/server/base/src/lib/payments.ts.hbs", `import Stripe from "stripe";
 
-export const Route = createFileRoute("/success")({
-	component: SuccessPage,
-	validateSearch: (search) => ({
-		checkout_id: search.checkout_id as string,
-	}),
-});
-
-function SuccessPage() {
-	const { checkout_id } = useSearch({ from: "/success" });
-
-	return (
-		<div className="container mx-auto px-4 py-8">
-			<h1>Payment Successful!</h1>
-			{checkout_id && <p>Checkout ID: {checkout_id}</p>}
-		</div>
-	);
+export function createStripeClient(config: { STRIPE_SECRET_KEY: string }) {
+  return new Stripe(config.STRIPE_SECRET_KEY, {
+    apiVersion: "2026-08-26.dahlia",
+  });
 }
 `],
-  ["payments/polar/web/solid/src/routes/success.tsx.hbs", `import { useSearchParams } from "@solidjs/router";
-import { Show } from "solid-js";
+  ["payments/stripe/web/astro/src/lib/payments.ts.hbs", `import { authClient } from "./auth-client";
 
-export default function Success() {
-	const [searchParams] = useSearchParams();
-	const checkoutId = () => searchParams.checkout_id;
+export interface PaymentState {
+  isActive: boolean;
+  planLabel: string;
+}
 
-	return (
-		<div class="container mx-auto px-4 py-8">
-			<h1>Payment Successful!</h1>
-			<Show when={checkoutId()}>
-				<p>Checkout ID: {checkoutId()}</p>
-			</Show>
-		</div>
-	);
+export async function getPaymentState(): Promise<PaymentState> {
+  const { data, error } = await authClient.subscription.list();
+  const isActive =
+    !error &&
+    (data?.some(
+      (subscription) => subscription.status === "active" || subscription.status === "trialing",
+    ) ?? false);
+  return { isActive, planLabel: isActive ? "Pro" : "Free" };
+}
+
+export async function checkout(): Promise<void> {
+  const { error } = await authClient.subscription.upgrade({
+    plan: "pro",
+    successUrl: "/success",
+    cancelUrl: "/dashboard",
+  });
+  if (error) return;
+}
+
+export async function portal(): Promise<void> {
+  const { error } = await authClient.subscription.billingPortal({
+    returnUrl: "/dashboard",
+  });
+  if (error) return;
 }
 `],
-  ["payments/polar/web/svelte/src/routes/success/+page.svelte.hbs", `<script lang="ts">
-	import { page } from '$app/state';
-	
-	const checkout_id = $derived(page.url.searchParams.get('checkout_id'));
-</script>
+  ["payments/stripe/web/nuxt/app/lib/payments.ts.hbs", `import type { ComputedRef, Ref } from "vue";
 
-<div class="container mx-auto px-4 py-8">
-	<h1>Payment Successful!</h1>
-	{#if checkout_id}
-		<p>Checkout ID: {checkout_id}</p>
-	{/if}
-</div>
+export interface PaymentState {
+  isActive: boolean;
+  planLabel: string;
+}
+
+export function usePayment(): {
+  state: ComputedRef<PaymentState>;
+  isLoading: Ref<boolean>;
+  checkout: () => Promise<void>;
+  portal: () => Promise<void>;
+} {
+  const { $authClient } = useNuxtApp();
+  const isActive = ref(false);
+  const isLoading = ref(true);
+
+  onMounted(async () => {
+    const { data, error } = await $authClient.subscription.list();
+    isActive.value =
+      !error &&
+      (data?.some(
+        (subscription) => subscription.status === "active" || subscription.status === "trialing",
+      ) ?? false);
+    isLoading.value = false;
+  });
+
+  const checkout = async () => {
+    const { error } = await $authClient.subscription.upgrade({
+      plan: "pro",
+      successUrl: "/success",
+      cancelUrl: "/dashboard",
+    });
+    if (error) return;
+  };
+
+  const portal = async () => {
+    const { error } = await $authClient.subscription.billingPortal({
+      returnUrl: "/dashboard",
+    });
+    if (error) return;
+  };
+
+  const state = computed<PaymentState>(() => ({
+    isActive: isActive.value,
+    planLabel: isActive.value ? "Pro" : "Free",
+  }));
+
+  return { state, isLoading, checkout, portal };
+}
+`],
+  ["payments/stripe/web/react/base/src/lib/payments.ts.hbs", `import { useEffect, useState } from "react";
+import { authClient } from "@/lib/auth-client";
+
+export interface PaymentState {
+  isActive: boolean;
+  planLabel: string;
+}
+
+export function usePayment(): {
+  state: PaymentState;
+  isLoading: boolean;
+  checkout: () => Promise<void>;
+  portal: () => Promise<void>;
+} {
+  const [isActive, setIsActive] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function load() {
+      const { data, error } = await authClient.subscription.list();
+      if (cancelled) return;
+      setIsActive(
+        !error &&
+          (data?.some(
+            (subscription) =>
+              subscription.status === "active" || subscription.status === "trialing",
+          ) ?? false),
+      );
+      setIsLoading(false);
+    }
+
+    void load();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const checkout = async () => {
+    const { error } = await authClient.subscription.upgrade({
+      plan: "pro",
+      successUrl: "/success",
+      cancelUrl: "/dashboard",
+    });
+    if (error) return;
+  };
+
+  const portal = async () => {
+    const { error } = await authClient.subscription.billingPortal({
+      returnUrl: "/dashboard",
+    });
+    if (error) return;
+  };
+
+  return {
+    state: { isActive, planLabel: isActive ? "Pro" : "Free" },
+    isLoading,
+    checkout,
+    portal,
+  };
+}
+`],
+  ["payments/stripe/web/solid/src/lib/payments.ts.hbs", `import { createMemo, createSignal, onMount, type Accessor } from "solid-js";
+import { authClient } from "~/lib/auth-client";
+
+export interface PaymentState {
+  isActive: boolean;
+  planLabel: string;
+}
+
+export function usePayment(): {
+  state: Accessor<PaymentState>;
+  isLoading: Accessor<boolean>;
+  checkout: () => Promise<void>;
+  portal: () => Promise<void>;
+} {
+  const [isActive, setIsActive] = createSignal(false);
+  const [isLoading, setIsLoading] = createSignal(true);
+
+  onMount(async () => {
+    const { data, error } = await authClient.subscription.list();
+    setIsActive(
+      !error &&
+        (data?.some(
+          (subscription) => subscription.status === "active" || subscription.status === "trialing",
+        ) ?? false),
+    );
+    setIsLoading(false);
+  });
+
+  const state = createMemo<PaymentState>(() => ({
+    isActive: isActive(),
+    planLabel: isActive() ? "Pro" : "Free",
+  }));
+
+  const checkout = async (): Promise<void> => {
+    const { error } = await authClient.subscription.upgrade({
+      plan: "pro",
+      successUrl: "/success",
+      cancelUrl: "/dashboard",
+    });
+    if (error) return;
+  };
+
+  const portal = async (): Promise<void> => {
+    const { error } = await authClient.subscription.billingPortal({
+      returnUrl: "/dashboard",
+    });
+    if (error) return;
+  };
+
+  return { state, isLoading, checkout, portal };
+}
+`],
+  ["payments/stripe/web/svelte/src/lib/payments.ts.hbs", `import { derived, writable, type Readable } from "svelte/store";
+import { authClient } from "$lib/auth-client";
+
+export interface PaymentState {
+  isActive: boolean;
+  planLabel: string;
+}
+
+const isActive = writable(false);
+const isLoading = writable(true);
+
+const state = derived(isActive, ($isActive): PaymentState => ({
+  isActive: $isActive,
+  planLabel: $isActive ? "Pro" : "Free",
+}));
+
+let hasLoaded = false;
+
+function ensureLoaded(): void {
+  if (hasLoaded) return;
+  hasLoaded = true;
+
+  void authClient.subscription.list().then(({ data, error }) => {
+    isActive.set(
+      !error &&
+        (data?.some(
+          (subscription) => subscription.status === "active" || subscription.status === "trialing",
+        ) ?? false),
+    );
+    isLoading.set(false);
+  });
+}
+
+async function checkout(): Promise<void> {
+  const { error } = await authClient.subscription.upgrade({
+    plan: "pro",
+    successUrl: "/success",
+    cancelUrl: "/dashboard",
+  });
+  if (error) return;
+}
+
+async function portal(): Promise<void> {
+  const { error } = await authClient.subscription.billingPortal({
+    returnUrl: "/dashboard",
+  });
+  if (error) return;
+}
+
+export function usePayment(): {
+  state: Readable<PaymentState>;
+  isLoading: Readable<boolean>;
+  checkout: () => Promise<void>;
+  portal: () => Promise<void>;
+} {
+  ensureLoaded();
+  return { state, isLoading, checkout, portal };
+}
 `]
 ]);
 
-export const TEMPLATE_COUNT = 787;
+export const TEMPLATE_COUNT = 801;
