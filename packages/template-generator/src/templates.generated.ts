@@ -435,7 +435,7 @@ function toClerkContextAuth(auth: ClerkContextAuth): ClerkContextAuth {
 }
 {{/if}}
 
-{{#if (and (eq auth "clerk") (or (eq backend 'self') (eq backend 'hono') (eq backend 'elysia')))}}
+{{#if (and (eq auth "clerk") (or (eq backend 'self') (eq backend 'hono') (eq backend 'elysia') (eq backend 'nitro')))}}
 {{#if (usesRequestScopedCloudflareEnv backend webDeploy frontend)}}
 {{else}}
 import { createClerkClient } from "@clerk/backend";
@@ -849,6 +849,48 @@ export async function createContext(req: {{#if (eq auth "clerk")}}Parameters<typ
 	};
 {{else}}
 	void req;
+	return {
+{{#if (ne database "none")}}
+    db,
+{{/if}}
+	};
+{{/if}}
+}
+
+{{else if (eq backend 'nitro')}}
+{{#if (eq auth "better-auth")}}
+{{#if (or (eq runtime "workers") (eq serverDeploy "cloudflare"))}}
+import { createAuth } from "@{{projectName}}/auth";
+{{else}}
+import { auth } from "@{{projectName}}/auth";
+{{/if}}
+{{/if}}
+
+export type CreateContextOptions = {
+	request: Request;
+};
+
+export async function createContext({{#if (eq auth "none")}}_options{{else}}{ request }{{/if}}: CreateContextOptions): Promise<ApiContext> {
+{{#if (and (ne database "none") (or (eq runtime "workers") (eq serverDeploy "cloudflare")))}}
+  const db = await getDb({{#if (usesRequestScopedCloudflareEnv backend webDeploy frontend)}}env{{/if}});
+{{/if}}
+{{#if (eq auth "better-auth")}}
+	const session = await {{#if (or (eq runtime "workers") (eq serverDeploy "cloudflare"))}}(await createAuth({{#if (ne database "none")}}db{{/if}})){{else}}auth{{/if}}.api.getSession({ headers: request.headers });
+	return {
+{{#if (ne database "none")}}
+    db,
+{{/if}}
+		session,
+	};
+{{else if (eq auth "clerk")}}
+	const clerkAuth = await authenticateClerkRequest(request);
+	return {
+{{#if (ne database "none")}}
+    db,
+{{/if}}
+		auth: clerkAuth,
+	};
+{{else}}
 	return {
 {{#if (ne database "none")}}
     db,
@@ -2032,7 +2074,7 @@ function toClerkContextAuth(auth: ClerkContextAuth): ClerkContextAuth {
 }
 {{/if}}
 
-{{#if (and (eq auth "clerk") (or (eq backend 'self') (eq backend 'hono') (eq backend 'elysia')))}}
+{{#if (and (eq auth "clerk") (or (eq backend 'self') (eq backend 'hono') (eq backend 'elysia') (eq backend 'nitro')))}}
 import { createClerkClient } from "@clerk/backend";
 import { ENV } from "./env.server";
 
@@ -2289,6 +2331,48 @@ export async function createContext({ req }: CreateFastifyContextOptions): Promi
 	};
 {{else}}
 	void req;
+	return {
+{{#if (ne database "none")}}
+    db,
+{{/if}}
+	};
+{{/if}}
+}
+
+{{else if (eq backend 'nitro')}}
+{{#if (eq auth "better-auth")}}
+{{#if (or (eq runtime "workers") (eq serverDeploy "cloudflare"))}}
+import { createAuth } from "@{{projectName}}/auth";
+{{else}}
+import { auth } from "@{{projectName}}/auth";
+{{/if}}
+{{/if}}
+
+export type CreateContextOptions = {
+	request: Request;
+};
+
+export async function createContext({{#if (eq auth "none")}}_options{{else}}{ request }{{/if}}: CreateContextOptions): Promise<ApiContext> {
+{{#if (and (ne database "none") (or (eq runtime "workers") (eq serverDeploy "cloudflare")))}}
+  const db = await getDb({{#if (usesRequestScopedCloudflareEnv backend webDeploy frontend)}}env{{/if}});
+{{/if}}
+{{#if (eq auth "better-auth")}}
+	const session = await {{#if (or (eq runtime "workers") (eq serverDeploy "cloudflare"))}}(await createAuth({{#if (ne database "none")}}db{{/if}})){{else}}auth{{/if}}.api.getSession({ headers: request.headers });
+	return {
+{{#if (ne database "none")}}
+    db,
+{{/if}}
+		session,
+	};
+{{else if (eq auth "clerk")}}
+	const clerkAuth = await authenticateClerkRequest(request);
+	return {
+{{#if (ne database "none")}}
+    db,
+{{/if}}
+		auth: clerkAuth,
+	};
+{{else}}
 	return {
 {{#if (ne database "none")}}
     db,
@@ -15357,6 +15441,206 @@ export default app;
 {{/if}}
 {{/if}}
 `],
+  ["backend/server/nitro/ai/server/routes/ai.post.ts.hbs", `import { devToolsMiddleware } from "@ai-sdk/devtools";
+import { google } from "@ai-sdk/google";
+import {
+  convertToModelMessages,
+  createUIMessageStreamResponse,
+  streamText,
+  toUIMessageStream,
+  type UIMessage,
+  wrapLanguageModel,
+} from "ai";
+import { defineHandler } from "nitro";
+
+export default defineHandler(async (event) => {
+  const { messages = [] } = (await event.req.json()) as { messages?: UIMessage[] };
+  const model = wrapLanguageModel({
+    model: google("gemini-2.5-flash"),
+    middleware: devToolsMiddleware(),
+  });
+  const result = streamText({
+    model,
+    messages: await convertToModelMessages(messages),
+  });
+
+  return createUIMessageStreamResponse({
+    stream: toUIMessageStream({ stream: result.stream }),
+  });
+});
+`],
+  ["backend/server/nitro/base/_gitignore", `.data
+.nitro
+.cache
+.output
+.wrangler
+`],
+  ["backend/server/nitro/base/nitro.config.ts.hbs", `import { defineConfig } from "nitro";
+
+export default defineConfig({
+{{#if (eq runtime "workers")}}
+  defaultPreset: "cloudflare_module",
+{{else}}
+  defaultPreset: "{{runtime}}",
+{{/if}}
+  serverDir: "./server",
+{{#if (eq runtime "workers")}}
+  cloudflare: {
+    nodeCompat: true,
+  },
+{{/if}}
+});
+`],
+  ["backend/server/nitro/base/package.json.hbs", `{
+  "name": "server",
+  "type": "module",
+  "scripts": {
+    "build": "nitro build",
+    "check-types": "tsc --noEmit"
+  },
+  "dependencies": {},
+  {{#if (eq dbSetup 'supabase')}}
+  "trustedDependencies": [
+    "supabase"
+  ],
+  {{/if}}
+  "devDependencies": {}
+}
+`],
+  ["backend/server/nitro/base/server/middleware/cors.ts.hbs", `import { ENV } from "../../src/env.server";
+import { defineHandler } from "nitro";
+import { handleCors } from "nitro/h3";
+
+export default defineHandler((event) => {
+  const response = handleCors(event, {
+    origin: [ENV.CORS_ORIGIN],
+    methods: ["GET", "POST", "OPTIONS"],
+{{#if (or (eq auth "better-auth") (eq auth "clerk"))}}
+    allowHeaders: ["Content-Type", "Authorization"],
+{{/if}}
+{{#if (eq auth "better-auth")}}
+    credentials: true,
+{{/if}}
+  });
+
+  if (response !== false) return response;
+  return undefined;
+});
+`],
+  ["backend/server/nitro/base/server/routes/index.get.ts.hbs", `import { defineHandler } from "nitro";
+
+export default defineHandler(() => "OK");
+`],
+  ["backend/server/nitro/base/tsconfig.json.hbs", `{
+  "extends": ["@{{projectName}}/config/tsconfig.base.json", "nitro/tsconfig"],
+  "compilerOptions": {
+    "composite": false,
+    "noEmit": true{{#if (or (eq runtime "workers") (eq serverDeploy "cloudflare"))}},
+    "types": ["node"]{{/if}}
+  }
+}
+`],
+  ["backend/server/nitro/better-auth/server/routes/api/auth/[...all].ts.hbs", `{{#if (or (eq runtime "workers") (eq serverDeploy "cloudflare"))}}
+import { createAuth } from "@{{projectName}}/auth";
+{{else}}
+import { auth } from "@{{projectName}}/auth";
+{{/if}}
+import { defineHandler } from "nitro";
+
+export default defineHandler(
+  {{#if (or (eq runtime "workers") (eq serverDeploy "cloudflare"))}}async (event) => (await createAuth()).handler(event.req as Request){{else}}(event) => auth.handler(event.req){{/if}},
+);
+`],
+  ["backend/server/nitro/native-polar/server/routes/polar/success.get.ts.hbs", `import { defineHandler } from "nitro";
+
+const nativeAppUrl = "{{projectName}}://";
+const allowedNativeProtocols = new Set(["exp:", new URL(nativeAppUrl).protocol]);
+
+export default defineHandler((event) => {
+  const requestUrl = new URL(event.req.url);
+  const returnUrl = requestUrl.searchParams.get("returnUrl") || nativeAppUrl;
+
+  let redirectUrl: URL;
+  try {
+    redirectUrl = new URL(returnUrl);
+  } catch {
+    return new Response("Invalid return URL", { status: 400 });
+  }
+
+  if (!allowedNativeProtocols.has(redirectUrl.protocol)) {
+    return new Response("Invalid return URL", { status: 400 });
+  }
+
+  return Response.redirect(redirectUrl, 302);
+});
+`],
+  ["backend/server/nitro/orpc/server/routes/api-reference/[...].ts.hbs", `import { createContext } from "@{{projectName}}/api/context";
+import { appRouter } from "@{{projectName}}/api/routers/index";
+import { OpenAPIHandler } from "@orpc/openapi/fetch";
+import { OpenAPIReferencePlugin } from "@orpc/openapi/plugins";
+import { onError } from "@orpc/server";
+import { ZodToJsonSchemaConverter } from "@orpc/zod/zod4";
+import { defineHandler } from "nitro";
+
+const handler = new OpenAPIHandler(appRouter, {
+  plugins: [
+    new OpenAPIReferencePlugin({
+      schemaConverters: [new ZodToJsonSchemaConverter()],
+    }),
+  ],
+  interceptors: [
+    onError((error) => {
+      console.error(error);
+    }),
+  ],
+});
+
+export default defineHandler(async (event) => {
+  const result = await handler.handle(event.req as Request, {
+    prefix: "/api-reference",
+    context: await createContext({ request: event.req as Request }),
+  });
+
+  return result.response ?? new Response("Not Found", { status: 404 });
+});
+`],
+  ["backend/server/nitro/orpc/server/routes/rpc/[...].ts.hbs", `import { createContext } from "@{{projectName}}/api/context";
+import { appRouter } from "@{{projectName}}/api/routers/index";
+import { onError } from "@orpc/server";
+import { RPCHandler } from "@orpc/server/fetch";
+import { defineHandler } from "nitro";
+
+const handler = new RPCHandler(appRouter, {
+  interceptors: [
+    onError((error) => {
+      console.error(error);
+    }),
+  ],
+});
+
+export default defineHandler(async (event) => {
+  const result = await handler.handle(event.req as Request, {
+    prefix: "/rpc",
+    context: await createContext({ request: event.req as Request }),
+  });
+
+  return result.response ?? new Response("Not Found", { status: 404 });
+});
+`],
+  ["backend/server/nitro/trpc/server/routes/trpc/[...].ts.hbs", `import { createContext } from "@{{projectName}}/api/context";
+import { appRouter } from "@{{projectName}}/api/routers/index";
+import { fetchRequestHandler } from "@trpc/server/adapters/fetch";
+import { defineHandler } from "nitro";
+
+export default defineHandler((event) =>
+  fetchRequestHandler({
+    endpoint: "/trpc",
+    req: event.req as Request,
+    router: appRouter,
+    createContext: () => createContext({ request: event.req as Request }),
+  }),
+);
+`],
   ["base/_gitignore", `# Dependencies
 node_modules
 .pnp
@@ -16701,10 +16985,21 @@ FROM node:26-slim AS runner
 {{/if}}
 WORKDIR /app
 ENV NODE_ENV=production
+{{#if (eq backend "nitro")}}
+COPY --from=builder /app/apps/server/.output ./
+{{else}}
 COPY --from=builder /app /app
+{{/if}}
 
 EXPOSE 3000
 
+{{#if (eq backend "nitro")}}
+{{#if (eq runtime "bun")}}
+CMD ["bun", "server/index.mjs"]
+{{else}}
+CMD ["node", "server/index.mjs"]
+{{/if}}
+{{else}}
 WORKDIR /app/apps/server
 # Run as the image's unprivileged user
 {{#if (eq runtime "bun")}}
@@ -16716,6 +17011,7 @@ USER node
 CMD ["bun", "dist/index.mjs"]
 {{else}}
 CMD ["node", "dist/index.mjs"]
+{{/if}}
 {{/if}}
 `],
   ["deploy/docker/web/astro/Dockerfile.hbs", `FROM node:26-slim AS base
@@ -26128,7 +26424,19 @@ export default function Todos() {
 shamefully-hoist=true
 strict-peer-dependencies=false
 {{/if}}`],
-  ["extras/env.d.ts.hbs", `{{#if (eq serverDeploy "cloudflare")}}
+  ["extras/env.d.ts.hbs", `{{#if (and (eq backend "nitro") (eq serverDeploy "cloudflare"))}}
+type CloudflareEnv = import("@{{projectName}}/infra/alchemy.run").ServerEnv;
+type Env = CloudflareEnv;
+
+declare module "cloudflare:workers" {
+  export const env: CloudflareEnv;
+
+  namespace Cloudflare {
+    export interface Env extends CloudflareEnv {}
+  }
+}
+{{else}}
+{{#if (eq serverDeploy "cloudflare")}}
 import type { ServerEnv } from "@{{projectName}}/infra/alchemy.run";
 {{else}}
 import type { WebEnv as ServerEnv } from "@{{projectName}}/infra/alchemy.run";
@@ -26148,6 +26456,7 @@ declare module "cloudflare:workers" {
     export interface Env extends CloudflareEnv {}
   }
 }
+{{/if}}
 `],
   ["frontend/astro/_gitignore", `# build output
 dist/
@@ -33378,7 +33687,10 @@ export default defineConfig({
       extensions: [".jsx", ".tsx"],
     }),
 {{#unless (eq webDeploy "cloudflare")}}
-    nitro({ serverEntry: false }),
+    // Rolldown's dynamic-entry chunking (Vite 8.2+/rolldown 1.2.x) duplicates the
+    // server-functions namespace during Nitro's SSR re-bundle. Inline the SSR service
+    // until the upstream chunking fix lands. https://github.com/rolldown/rolldown/issues/10734
+    nitro({ serverEntry: false, inlineDynamicImports: true }),
 {{/unless}}
     fileRoutes({ httpMethods: true }),
     tailwindcss(),
@@ -35825,4 +36137,4 @@ export default function Success() {
 `]
 ]);
 
-export const TEMPLATE_COUNT = 532;
+export const TEMPLATE_COUNT = 544;
