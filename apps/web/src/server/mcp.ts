@@ -142,6 +142,7 @@ function toStackState(input: HostedProjectInput): StackState {
   }
 
   return {
+    ...DEFAULT_STACK,
     projectName: formatProjectName(input.projectName),
     webFrontend: (webFrontend.length ? webFrontend : ["none"]) as StackState["webFrontend"],
     nativeFrontend: (nativeFrontend.length
