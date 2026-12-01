@@ -112,6 +112,7 @@ const stackCategoryLabels = {
   emailRenderer: "Email renderer",
   examples: "Example",
   git: "Git",
+  i18n: "Internationalization",
   install: "Dependency installation",
   nativeFrontend: "Native frontend",
   orm: "ORM",
