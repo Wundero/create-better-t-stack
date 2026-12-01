@@ -1,4 +1,3 @@
-import Image from "next/image";
 
 import { hasLightVariant, isRenderableIconPath, lightVariantSrc } from "@/lib/tech-icon-src";
 import { cn } from "@/lib/utils";
@@ -21,37 +20,34 @@ export function TechIcon({
   if (hasLightVariant(icon)) {
     return (
       <>
-        <Image
+        <img
           suppressHydrationWarning
           src={icon}
           alt={`${name} icon`}
           width={20}
           height={20}
           className={cn("hidden dark:inline-block", className)}
-          unoptimized
         />
-        <Image
+        <img
           suppressHydrationWarning
           src={lightVariantSrc(icon)}
           alt={`${name} icon`}
           width={20}
           height={20}
           className={cn("inline-block dark:hidden", className)}
-          unoptimized
         />
       </>
     );
   }
 
   return (
-    <Image
+    <img
       suppressHydrationWarning
       src={icon}
       alt={`${name} icon`}
       width={20}
       height={20}
       className={cn("inline-block", className)}
-      unoptimized
     />
   );
 }
