@@ -34199,14 +34199,8 @@ export default function Providers({
   return (
     <>
 {{#if (eq payments "autumn")}}
-    <AutumnProvider useBetterAuth={true}>
+      <AutumnProvider useBetterAuth={true}>
 {{/if}}
-    <ThemeProvider
-      attribute="class"
-      defaultTheme="system"
-      enableSystem
-      disableTransitionOnChange
-    >
       {{#if (eq backend "convex")}}
       {{#if (eq auth "clerk")}}
       <ConvexProviderWithClerk client={convex} useAuth={useAuth}>
@@ -34244,9 +34238,10 @@ export default function Providers({
       {{/unless}}
       {{/if}}
       <Toaster richColors />
+{{#if (eq payments "autumn")}}
+      </AutumnProvider>
+{{/if}}
     </>
-    </ThemeProvider>
-    </AutumnProvider>
   );
 }
 `],
@@ -35385,7 +35380,6 @@ export default defineConfig({
     "@tanstack/react-router": "^1.170.46",
     "@tanstack/react-start": "^1.169.5",
     "lucide-react": "^1.72.0",
-    "@wrksz/themes": "^2.0.2",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "sonner": "^2.0.8",

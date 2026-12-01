@@ -307,6 +307,7 @@ export const router = os.router({
           i18nRouting: I18nRoutingStrategySchema.optional(),
           i18nDomain: z
             .array(z.string())
+            .optional()
             .describe("Locale to host mapping, repeatable (fr=fr.example.com)"),
           i18nSkill: z.boolean().optional().describe("Generate the i18n-translate agent skill"),
           frontend: z.array(FrontendSchema).optional(),
@@ -430,6 +431,7 @@ export const router = os.router({
         i18nRouting: I18nRoutingStrategySchema.optional(),
         i18nDomain: z
           .array(z.string())
+          .optional()
           .describe("Locale to host mapping, repeatable (fr=fr.example.com)"),
         i18nSkill: z.boolean().optional().describe("Generate the i18n-translate agent skill"),
         install: z

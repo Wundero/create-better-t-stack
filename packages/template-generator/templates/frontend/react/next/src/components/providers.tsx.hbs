@@ -81,14 +81,8 @@ export default function Providers({
   return (
     <>
 {{#if (eq payments "autumn")}}
-    <AutumnProvider useBetterAuth={true}>
+      <AutumnProvider useBetterAuth={true}>
 {{/if}}
-    <ThemeProvider
-      attribute="class"
-      defaultTheme="system"
-      enableSystem
-      disableTransitionOnChange
-    >
       {{#if (eq backend "convex")}}
       {{#if (eq auth "clerk")}}
       <ConvexProviderWithClerk client={convex} useAuth={useAuth}>
@@ -126,8 +120,9 @@ export default function Providers({
       {{/unless}}
       {{/if}}
       <Toaster richColors />
+{{#if (eq payments "autumn")}}
+      </AutumnProvider>
+{{/if}}
     </>
-    </ThemeProvider>
-    </AutumnProvider>
   );
 }

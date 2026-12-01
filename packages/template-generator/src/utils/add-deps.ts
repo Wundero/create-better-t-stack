@@ -187,7 +187,7 @@ export const dependencyVersionMap = {
   "@trpc/client": "^11.28.0",
 
   next: "^16.4.6",
-  nitro: "3.0.261103-rc",
+  nitro: "3.0.260903-beta",
 
   convex: "^1.49.0",
   "@convex-dev/react-query": "^0.1.0",

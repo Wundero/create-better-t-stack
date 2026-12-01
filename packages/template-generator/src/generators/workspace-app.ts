@@ -149,7 +149,7 @@ export function planWorkspaceApp(input: PlanWorkspaceAppInput): PlanWorkspaceApp
   }
 
   const canonicalPath = CANONICAL_APP_PATH[input.kind];
-  processCatalogs(vfs, config, [canonicalPath]);
+  processCatalogs(vfs, config, [canonicalPath], true);
 
   const files = extractAndRenameSubtree(vfs, canonicalPath, `apps/${input.name}`, input.name);
 
