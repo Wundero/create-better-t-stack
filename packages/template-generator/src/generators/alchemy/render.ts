@@ -54,11 +54,15 @@ function usesOutput(plan: AlchemyDeploymentPlan): boolean {
 function usesRedacted(plan: AlchemyDeploymentPlan): boolean {
   const database = plan.managedDatabase;
   return (
-    plan.web.target === "prisma" ||
+    (plan.web.target === "prisma" && plan.web.framework !== "next") ||
     database.kind === "neon" ||
     database.kind === "aurora" ||
     (database.kind === "planetscale-mysql" && database.orm === "prisma")
   );
+}
+
+function usesRandom(plan: AlchemyDeploymentPlan): boolean {
+  return plan.web.target === "prisma" && plan.web.framework === "next";
 }
 
 function providerLayers(plan: AlchemyDeploymentPlan): string[] {
@@ -70,6 +74,7 @@ function providerLayers(plan: AlchemyDeploymentPlan): string[] {
   if (plan.hasAwsSolidWeb && !databaseProvidersUseCommand(plan)) {
     layers.push("Command.providers()");
   }
+  if (usesRandom(plan)) layers.push("Alchemy.RandomProvider()");
   if (
     (plan.needsStandaloneServerDev || plan.needsStandaloneWebDev || plan.hasAxiomVercelRuntime) &&
     !databaseProvidersUseCommand(plan)
