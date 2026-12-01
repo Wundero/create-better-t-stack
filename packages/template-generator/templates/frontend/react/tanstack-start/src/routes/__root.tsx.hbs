@@ -15,6 +15,9 @@ import {
 import { TanStackRouterDevtools } from "@tanstack/react-router-devtools";
 import Header from "../components/header";
 import appCss from "../index.css?url";
+{{#if (eq payments "autumn")}}
+import { AutumnProvider } from "autumn-js/react";
+{{/if}}
 {{#if (eq backend "convex")}}
 import type { QueryClient } from "@tanstack/react-query";
 import type { ConvexQueryClient } from "@convex-dev/react-query";
@@ -249,6 +252,10 @@ function RootDocument() {
       <body>
         {{#if shadcn.rtl}}<DirectionProvider direction="rtl">
         {{/if}}<div className="grid h-svh grid-rows-[auto_1fr]">
+{{#if (eq payments "autumn")}}
+        <AutumnProvider useBetterAuth={true}>
+{{/if}}
+        <div className="grid h-svh grid-rows-[auto_1fr]">
           <Header />
           <Outlet />
         </div>
@@ -259,6 +266,8 @@ function RootDocument() {
         {{/unless}}
         <Scripts />{{#if shadcn.rtl}}
         </DirectionProvider>{{/if}}
+        <Scripts />
+        </AutumnProvider>
       </body>
     </html>
   );
