@@ -51,6 +51,7 @@ export function processCatalogs(
   vfs: VirtualFileSystem,
   config: CatalogConfig,
   extraPackageDirs: readonly string[] = [],
+  reuseExistingCatalog = false,
 ): void {
   if (config.packageManager === "npm") return;
 
@@ -75,8 +76,15 @@ export function processCatalogs(
   }
 
   const existingCatalog = readExistingCatalog(vfs, config.packageManager);
-  const catalog = findDuplicateDependencies(packagesInfo, config.projectName, existingCatalog);
-  const mergedCatalog: DependencyCatalog = { ...existingCatalog, ...catalog };
+  const adoptedPackagePaths = reuseExistingCatalog ? new Set(extraPackageDirs) : new Set<string>();
+  const catalog = reuseExistingCatalog
+    ? findReuseCatalog(packagesInfo, adoptedPackagePaths, config.projectName, existingCatalog)
+    : findDuplicateDependencies(packagesInfo, config.projectName, existingCatalog);
+  // The existing catalog is authoritative when reusing: newly-generated apps
+  // adopt its pinned versions instead of overwriting them.
+  const mergedCatalog: DependencyCatalog = reuseExistingCatalog
+    ? { ...catalog, ...existingCatalog }
+    : { ...existingCatalog, ...catalog };
 
   if (Object.keys(mergedCatalog).length === 0) return;
 
@@ -86,7 +94,7 @@ export function processCatalogs(
     setupPnpmCatalogs(vfs, mergedCatalog);
   }
 
-  updatePackageJsonsWithCatalogs(vfs, packagesInfo, mergedCatalog);
+  updatePackageJsonsWithCatalogs(vfs, packagesInfo, mergedCatalog, adoptedPackagePaths);
 }
 
 function readExistingCatalog(
@@ -166,6 +174,56 @@ function findDuplicateDependencies(
   return catalog;
 }
 
+function findReuseCatalog(
+  packagesInfo: PackageInfo[],
+  adoptedPackagePaths: ReadonlySet<string>,
+  projectName: string,
+  existingCatalog: Record<string, string>,
+): DependencyCatalog {
+  const depVersions = new Map<string, CatalogEntry>();
+  const projectScope = `@${projectName}/`;
+  const existingPackages = packagesInfo.filter((pkg) => !adoptedPackagePaths.has(pkg.path));
+
+  for (const pkg of existingPackages) {
+    const allDeps = { ...pkg.dependencies, ...pkg.devDependencies };
+
+    for (const [depName, version] of Object.entries(allDeps)) {
+      if (depName.startsWith(projectScope)) continue;
+      if (version.startsWith("workspace:")) continue;
+      if (version.startsWith("catalog:") && version !== "catalog:") continue;
+
+      const resolvedVersion = version === "catalog:" ? existingCatalog[depName] : version;
+      if (resolvedVersion === undefined) continue;
+
+      const entry = depVersions.get(depName) ?? { versions: new Set<string>(), packages: [] };
+      entry.versions.add(resolvedVersion);
+      entry.packages.push(pkg.path);
+      depVersions.set(depName, entry);
+    }
+  }
+
+  const newDeps = new Set<string>();
+  for (const pkg of packagesInfo) {
+    if (!adoptedPackagePaths.has(pkg.path)) continue;
+    for (const depName of [...Object.keys(pkg.dependencies), ...Object.keys(pkg.devDependencies)]) {
+      newDeps.add(depName);
+    }
+  }
+
+  const catalog: DependencyCatalog = {};
+  for (const [depName, info] of depVersions.entries()) {
+    if (existingCatalog[depName] !== undefined) continue;
+    if (info.versions.size !== 1) continue;
+    if (info.packages.length < 2 && !newDeps.has(depName)) continue;
+    const version = Array.from(info.versions)[0];
+    if (version !== undefined) {
+      catalog[depName] = version;
+    }
+  }
+
+  return catalog;
+}
+
 function setupBunCatalogs(vfs: VirtualFileSystem, catalog: Record<string, string>): void {
   const pkgJson = vfs.readJson<PackageJson>("package.json");
   if (!pkgJson) return;
@@ -222,17 +280,19 @@ function updatePackageJsonsWithCatalogs(
   vfs: VirtualFileSystem,
   packagesInfo: PackageInfo[],
   catalog: Record<string, string>,
+  adoptedPackagePaths: ReadonlySet<string>,
 ): void {
   for (const pkg of packagesInfo) {
     const jsonPath = pkg.path === "." ? "package.json" : `${pkg.path}/package.json`;
     const pkgJson = vfs.readJson<PackageJson>(jsonPath);
     if (!pkgJson) continue;
 
+    const adoptCatalog = adoptedPackagePaths.has(pkg.path);
     const dependenciesUpdated = pkgJson.dependencies
-      ? setMatchingCatalogReferences(pkgJson.dependencies, catalog)
+      ? setMatchingCatalogReferences(pkgJson.dependencies, catalog, adoptCatalog)
       : false;
     const devDependenciesUpdated = pkgJson.devDependencies
-      ? setMatchingCatalogReferences(pkgJson.devDependencies, catalog)
+      ? setMatchingCatalogReferences(pkgJson.devDependencies, catalog, adoptCatalog)
       : false;
 
     if (dependenciesUpdated || devDependenciesUpdated) {
@@ -244,16 +304,41 @@ function updatePackageJsonsWithCatalogs(
 function setMatchingCatalogReferences(
   dependencies: Record<string, string>,
   catalog: Record<string, string>,
+  adoptCatalog: boolean,
 ): boolean {
   let updated = false;
 
   for (const [depName, version] of Object.entries(dependencies)) {
     if (version === "catalog:") continue;
-    if (catalog[depName] !== version) continue;
+    if (version.startsWith("workspace:")) continue;
+    if (version.startsWith("catalog:") && version !== "catalog:") continue;
+
+    const catalogVersion = catalog[depName];
+    if (catalogVersion === undefined) continue;
+    // A newly-generated app adopts the existing catalog version when the two
+    // share a major range (`^16.4.6` folds into `^16.4.2`); a breaking major
+    // bump keeps its explicit version. Existing packages only fold on an exact
+    // pin match.
+    const compatible = adoptCatalog
+      ? isMajorCompatible(catalogVersion, version)
+      : catalogVersion === version;
+    if (!compatible) continue;
 
     dependencies[depName] = "catalog:";
     updated = true;
   }
 
   return updated;
+}
+
+function isMajorCompatible(catalogVersion: string, version: string): boolean {
+  if (catalogVersion === version) return true;
+  const catalogMajor = leadingMajor(catalogVersion);
+  const versionMajor = leadingMajor(version);
+  return catalogMajor !== undefined && catalogMajor === versionMajor;
+}
+
+function leadingMajor(version: string): number | undefined {
+  const match = /^[\^~]?v?(\d+)\./.exec(version.trim());
+  return match?.[1] === undefined ? undefined : Number(match[1]);
 }
