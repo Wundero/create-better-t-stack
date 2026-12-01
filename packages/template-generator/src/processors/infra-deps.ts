@@ -1,4 +1,4 @@
-import type { ProjectConfig } from "@better-t-stack/types";
+import { isAlchemyDeployTarget, type ProjectConfig } from "@better-t-stack/types";
 import { parse, stringify } from "yaml";
 
 import type { VirtualFileSystem } from "../core/virtual-fs";
@@ -73,6 +73,11 @@ export function processInfraDeps(vfs: VirtualFileSystem, config: ProjectConfig):
     ["cloudflare", "prisma"].includes(webDeploy) ||
     config.addons.includes("axiom") ||
     config.emailDeploy === "ses"
+  if (webDeploy === "aws") {
+      devDependencies: ["@alchemy.run/frontend-frameworks"],
+    isAlchemyDeployTarget(serverDeploy) ||
+    isAlchemyDeployTarget(webDeploy) ||
+    config.addons.includes("axiom")
   ) {
     addPackageDependency({
       vfs,

@@ -48,6 +48,7 @@ export const dependencyVersionMap = {
   ws: "^8.22.2",
 
   mysql2: "^3.24.6",
+  "@aws-sdk/client-rds-data": "^3.1140.0",
 
   "@prisma/client": "^7.10.1",
   prisma: "^7.10.1",
