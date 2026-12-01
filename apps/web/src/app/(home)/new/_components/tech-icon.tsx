@@ -1,4 +1,3 @@
-
 import { hasLightVariant, isRenderableIconPath, lightVariantSrc } from "@/lib/tech-icon-src";
 import { cn } from "@/lib/utils";
 
