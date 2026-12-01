@@ -145,9 +145,9 @@ export default {
   "type": "module",
   "scripts": {},
   "devDependencies": {
-    "@types/bun": "^1.4.3",
-    "concurrently": "^10.0.6",
-    "electrobun": "^2.0.2",
+    "@types/bun": "^1.4.4",
+    "concurrently": "^10.0.7",
+    "electrobun": "^2.0.6",
     "typescript": "^6.0.3"
   }
 }
@@ -6606,8 +6606,8 @@ const handlePolarCheckout = async () => {
 	const { data, error } = await authClient.checkout({
 		slug: "pro",
 		redirect: false,
-		successUrl: polarReturnUrl,
-		returnUrl: polarReturnUrl,
+		success_url: polarReturnUrl,
+		return_url: polarReturnUrl,
 	});
 
 	if (error || !data?.url) {
@@ -7390,8 +7390,8 @@ export default function Home() {
     const { data, error } = await authClient.checkout({
       slug: "pro",
       redirect: false,
-      successUrl: polarReturnUrl,
-      returnUrl: polarReturnUrl,
+      success_url: polarReturnUrl,
+      return_url: polarReturnUrl,
     });
 
     if (error || !data?.url) {
@@ -8135,8 +8135,8 @@ const handlePolarCheckout = async () => {
   const { data, error } = await authClient.checkout({
     slug: "pro",
     redirect: false,
-    successUrl: polarReturnUrl,
-    returnUrl: polarReturnUrl,
+    success_url: polarReturnUrl,
+    return_url: polarReturnUrl,
   });
 
   if (error || !data?.url) {
@@ -9962,7 +9962,7 @@ import PaymentActions from "../components/PaymentActions.astro";
       try {
         const { data: customerState } = await authClient.customer.state();
         const subscriptionInfo = document.getElementById("subscription-info")!;
-        if ((customerState?.activeSubscriptions?.length ?? 0) > 0) {
+        if ((customerState?.active_subscriptions?.length ?? 0) > 0) {
           subscriptionInfo.innerHTML = \`
             <p class="text-white">Plan: <span class="text-green-400">Pro</span></p>
             <button
@@ -10289,7 +10289,7 @@ const handleSignOut = async () => {
 `],
   ["auth/better-auth/web/nuxt/app/pages/dashboard.vue.hbs", `<script setup lang="ts">
 {{#if (eq payments "polar")}}
-import type { CustomerState } from "@polar-sh/sdk/models/components/customerstate";
+import type { models } from "@polar-sh/sdk/2026-10";
 {{else if (and (ne payments "none") (ne payments "polar"))}}
 import PaymentActions from "~/components/PaymentActions.vue";
 import { usePayment } from "~/lib/payments";
@@ -10308,7 +10308,7 @@ definePageMeta({
 const { data: session } = await useAuthSession()
 
 {{#if (eq payments "polar")}}
-const customerState = ref<CustomerState | null>(null)
+const customerState = ref<models.CustomerState | null>(null)
 {{else if (and (ne payments "none") (ne payments "polar"))}}
 const { state, isLoading, checkout, portal } = usePayment()
 {{/if}}
@@ -10333,7 +10333,7 @@ onMounted(async () => {
 })
 
 const hasProSubscription = computed(() => 
-  (customerState.value?.activeSubscriptions?.length ?? 0) > 0
+  (customerState.value?.active_subscriptions?.length ?? 0) > 0
 )
 {{/if}}
 </script>
@@ -10582,7 +10582,7 @@ export const authClient = createAuthClient({
 `],
   ["auth/better-auth/web/react/next/src/app/dashboard/dashboard.tsx.hbs", `"use client";
 {{#if (eq payments "polar")}}
-import type { CustomerState } from "@polar-sh/sdk/models/components/customerstate";
+import type { models } from "@polar-sh/sdk/2026-10";
 {{/if}}
 
 {{#if (eq payments "polar")}}
@@ -10608,7 +10608,7 @@ export default function Dashboard({
 	session
 }: {
 	{{#if (eq payments "polar")}}
-	customerState: CustomerState | null | undefined;
+	customerState: models.CustomerState | null | undefined;
 	{{/if}}
 	session: typeof authClient.$Infer.Session;
 }) {
@@ -10621,7 +10621,7 @@ export default function Dashboard({
 	{{/if}}
 
 	{{#if (eq payments "polar")}}
-	const hasProSubscription = (customerState?.activeSubscriptions?.length ?? 0) > 0;
+	const hasProSubscription = (customerState?.active_subscriptions?.length ?? 0) > 0;
 	{{else if (and (ne payments "none") (ne payments "polar"))}}
 	const { state, isLoading, checkout, portal } = usePayment();
 	{{/if}}
@@ -11552,6 +11552,10 @@ export default function Dashboard({ loaderData }: Route.ComponentProps) {
   const privateData = useQuery(trpc.privateData.queryOptions());
 {{/if}}
 
+  {{#if (eq payments "polar")}}
+  const hasProSubscription = (customerState?.active_subscriptions?.length ?? 0) > 0;
+  {{/if}}
+
   return (
     <div>
       <h1>Dashboard</h1>
@@ -11991,7 +11995,7 @@ function RouteComponent() {
 	{{/if}}
 
 	{{#if (eq payments "polar")}}
-	const hasProSubscription = (customerState?.activeSubscriptions?.length ?? 0) > 0;
+	const hasProSubscription = (customerState?.active_subscriptions?.length ?? 0) > 0;
 	{{else if (and (ne payments "none") (ne payments "polar"))}}
 	const { state, isLoading, checkout, portal } = usePayment();
 	{{/if}}
@@ -12498,7 +12502,7 @@ export const Route = createFileRoute("/_auth/dashboard")({
 });
 
 function RouteComponent() {
-  const { session{{#if (eq payments "polar") }}, customerState{{/if}} } = Route.useRouteContext();
+  const { session{{#if (eq payments "polar") }}, hasProSubscription{{/if}} } = Route.useRouteContext();
 
   {{#if (eq api "trpc") }}
   const trpc = useTRPC();
@@ -12509,7 +12513,7 @@ function RouteComponent() {
   {{/if}}
 
   {{#if (eq payments "polar") }}
-  const hasProSubscription = (customerState?.activeSubscriptions?.length ?? 0) > 0;
+  const hasProSubscription = (customerState?.active_subscriptions?.length ?? 0) > 0;
   {{else if (and (ne payments "none") (ne payments "polar"))}}
   const { state, isLoading, checkout, portal } = usePayment();
   {{/if}}
@@ -12939,7 +12943,7 @@ export default function Dashboard() {
 
 	{{#if (eq payments "polar")}}
 	const hasProSubscription = () =>
-		(customerState()?.activeSubscriptions?.length ?? 0) > 0;
+		(customerState()?.active_subscriptions?.length ?? 0) > 0;
 	{{/if}}
 
 	return (
@@ -13413,8 +13417,8 @@ export const authClient = createAuthClient({
 		<p>API: {privateDataQuery.data?.message}</p>
 		{{/if}}
 		{{#if (eq payments "polar")}}
-		<p>Plan: {(data.customerState?.activeSubscriptions?.length ?? 0) > 0 ? "Pro" : "Free"}</p>
-		{#if (data.customerState?.activeSubscriptions?.length ?? 0) > 0}
+		<p>Plan: {(data.customerState?.active_subscriptions?.length ?? 0) > 0 ? "Pro" : "Free"}</p>
+		{#if (data.customerState?.active_subscriptions?.length ?? 0) > 0}
 			<button onclick={async () => await authClient.customer.portal()}>
 				Manage Subscription
 			</button>
@@ -15255,7 +15259,7 @@ export default defineSchema({
   "license": "ISC",
   "description": "",
   "devDependencies": {
-    "@types/node": "^26.4.1"
+    "@types/node": "^26.6.6"
   },
   "dependencies": {}
 }
@@ -16521,10 +16525,7 @@ temp
   ],
 {{#if (and (includes frontend "solid") (ne packageManager "pnpm"))}}
   "overrides": {
-    "solid-js": "2.0.0-rc.18",
-    "@solidjs/signals": "2.0.0-rc.18",
-    "@solidjs/compiler": "2.0.0-rc.18",
-    "@solidjs/babel-plugin": "2.0.0-rc.18"
+    "solid-js": "^2.0.0"
   },
 {{/if}}
   "scripts": {}
@@ -16538,7 +16539,7 @@ temp
 
 services:
   mongodb:
-    image: mongo:8
+    image: mongo:9
     container_name: {{projectName}}-mongodb
     environment:
       MONGO_INITDB_ROOT_USERNAME: root
@@ -16561,7 +16562,7 @@ volumes:
 
 services:
   mysql:
-    image: mysql:8.4
+    image: mysql:9.7
     container_name: {{projectName}}-mysql
     environment:
       MYSQL_ROOT_PASSWORD: password
@@ -17717,7 +17718,7 @@ services:
 {{/if}}
 {{#if (eq database "mysql")}}
   mysql:
-    image: mysql:8.4
+    image: mysql:9.7
     container_name: {{projectName}}-mysql
     environment:
       MYSQL_ROOT_PASSWORD: \${MYSQL_ROOT_PASSWORD:-password}
@@ -17737,7 +17738,7 @@ services:
 {{/if}}
 {{#if (eq database "mongodb")}}
   mongodb:
-    image: mongo:8
+    image: mongo:9
     container_name: {{projectName}}-mongodb
     environment:
       MONGO_INITDB_ROOT_USERNAME: root
@@ -17773,10 +17774,10 @@ secrets:
   ["deploy/docker/server/Dockerfile.hbs", `{{#if (eq packageManager "bun")}}
 FROM oven/bun:1 AS builder
 {{else}}
-FROM node:24-slim AS builder
+FROM node:26-slim AS builder
 {{/if}}
 {{#if (eq packageManager "pnpm")}}
-RUN npm install -g pnpm@11
+RUN npm install -g pnpm@12
 {{/if}}
 WORKDIR /app
 
@@ -17795,7 +17796,7 @@ RUN --mount=type=secret,id=web_env,target=/app/apps/web/.env.local --mount=type=
 {{#if (eq runtime "bun")}}
 FROM oven/bun:1 AS runner
 {{else}}
-FROM node:24-slim AS runner
+FROM node:26-slim AS runner
 {{/if}}
 WORKDIR /app
 ENV NODE_ENV=production
@@ -17815,6 +17816,12 @@ CMD ["node", "server/index.mjs"]
 {{/if}}
 {{else}}
 WORKDIR /app/apps/server
+# Run as the image's unprivileged user
+{{#if (eq runtime "bun")}}
+USER bun
+{{else}}
+USER node
+{{/if}}
 {{#if (eq runtime "bun")}}
 CMD ["bun", "dist/index.mjs"]
 {{else}}
@@ -17822,12 +17829,12 @@ CMD ["node", "dist/index.mjs"]
 {{/if}}
 {{/if}}
 `],
-  ["deploy/docker/web/astro/Dockerfile.hbs", `FROM node:24-slim AS base
+  ["deploy/docker/web/astro/Dockerfile.hbs", `FROM node:26-slim AS base
 {{#if (eq packageManager "bun")}}
 COPY --from=oven/bun:1 /usr/local/bin/bun /usr/local/bin/bun
 {{/if}}
 {{#if (eq packageManager "pnpm")}}
-RUN npm install -g pnpm@11
+RUN npm install -g pnpm@12
 {{/if}}
 WORKDIR /app
 
@@ -17859,14 +17866,16 @@ ENV PORT=3001
 EXPOSE 3001
 
 WORKDIR /app/apps/web
+# Run as the image's unprivileged user, as the official Node.js images recommend
+USER node
 CMD ["node", "dist/server/entry.mjs"]
 `],
-  ["deploy/docker/web/nuxt/Dockerfile.hbs", `FROM node:24-slim AS builder
+  ["deploy/docker/web/nuxt/Dockerfile.hbs", `FROM node:26-slim AS builder
 {{#if (eq packageManager "bun")}}
 COPY --from=oven/bun:1 /usr/local/bin/bun /usr/local/bin/bun
 {{/if}}
 {{#if (eq packageManager "pnpm")}}
-RUN npm install -g pnpm@11
+RUN npm install -g pnpm@12
 {{/if}}
 WORKDIR /app
 {{#if (and (ne backend "self") (ne backend "none") (ne backend "convex"))}}
@@ -17886,7 +17895,7 @@ RUN --mount=type=secret,id=web_env,target=/app/apps/web/.env.local --mount=type=
 ENV NODE_ENV=production
 RUN --mount=type=secret,id=web_env,target=/app/apps/web/.env.local --mount=type=secret,id=server_env,target=/app/apps/server/.env.local cd apps/web && {{packageManager}} run build
 
-FROM node:24-slim AS runner
+FROM node:26-slim AS runner
 WORKDIR /app
 ENV NODE_ENV=production
 
@@ -17898,14 +17907,16 @@ ENV HOST=0.0.0.0
 ENV PORT=3001
 EXPOSE 3001
 
+# Run as the image's unprivileged user, as the official Node.js images recommend
+USER node
 CMD ["node", "server/index.mjs"]
 `],
-  ["deploy/docker/web/react/next/Dockerfile.hbs", `FROM node:24-slim AS builder
+  ["deploy/docker/web/react/next/Dockerfile.hbs", `FROM node:26-slim AS builder
 {{#if (eq packageManager "bun")}}
 COPY --from=oven/bun:1 /usr/local/bin/bun /usr/local/bin/bun
 {{/if}}
 {{#if (eq packageManager "pnpm")}}
-RUN npm install -g pnpm@11
+RUN npm install -g pnpm@12
 {{/if}}
 WORKDIR /app
 
@@ -17931,16 +17942,20 @@ ARG NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY
 ENV NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=\${NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY}
 {{/if}}
 ENV NODE_ENV=production
+{{#if (and (eq database "sqlite") (eq dbSetup "none") (eq backend "self"))}}
+# next build loads route modules, which open the local SQLite file; .data stays out of the build context
+RUN mkdir -p .data
+{{/if}}
 RUN --mount=type=secret,id=web_env,target=/app/apps/web/.env.local --mount=type=secret,id=server_env,target=/app/apps/server/.env.local cd apps/web && {{packageManager}} run build && rm -f .next/standalone/.env* .next/standalone/apps/web/.env*
 # standalone output excludes public/; ensure it exists so the runner copy never fails
 RUN mkdir -p apps/web/public
 
-FROM node:24-slim AS runner
+FROM node:26-slim AS runner
 WORKDIR /app
 ENV NODE_ENV=production
 
-COPY --from=builder /app/apps/web/.next/standalone ./
-COPY --from=builder /app/apps/web/.next/static ./apps/web/.next/static
+COPY --from=builder --chown=node:node /app/apps/web/.next/standalone ./
+COPY --from=builder --chown=node:node /app/apps/web/.next/static ./apps/web/.next/static
 COPY --from=builder /app/apps/web/public ./apps/web/public
 # auto-load needs the Varlock CLI and its installed dependencies.
 COPY --from=builder /app/node_modules ./node_modules
@@ -17951,14 +17966,16 @@ ENV PORT=3001
 EXPOSE 3001
 
 WORKDIR /app/apps/web
+# Run as the image's unprivileged user, as the official Node.js images recommend
+USER node
 CMD ["node", "--import", "varlock/auto-load", "server.js"]
 `],
-  ["deploy/docker/web/react/react-router/Dockerfile.hbs", `FROM node:24{{#unless (includes addons "vite-plus")}}-slim{{/unless}} AS builder
+  ["deploy/docker/web/react/react-router/Dockerfile.hbs", `FROM node:26{{#unless (includes addons "vite-plus")}}-slim{{/unless}} AS builder
 {{#if (eq packageManager "bun")}}
 COPY --from=oven/bun:1 /usr/local/bin/bun /usr/local/bin/bun
 {{/if}}
 {{#if (eq packageManager "pnpm")}}
-RUN npm install -g pnpm@11
+RUN npm install -g pnpm@12
 {{/if}}
 WORKDIR /app
 
@@ -17986,21 +18003,23 @@ ENV VITE_CLERK_PUBLISHABLE_KEY=\${VITE_CLERK_PUBLISHABLE_KEY}
 ENV NODE_ENV=production
 RUN --mount=type=secret,id=web_env,target=/app/apps/web/.env.local --mount=type=secret,id=server_env,target=/app/apps/server/.env.local cd apps/web && {{packageManager}} run build
 
-FROM node:24-slim AS runner
+FROM node:26-slim AS runner
 WORKDIR /app
 COPY --from=builder /app .
 ENV NODE_ENV=production
 ENV PORT=3001
 ENV HOST=0.0.0.0
 EXPOSE 3001
+# Run as the image's unprivileged user, as the official Node.js images recommend
+USER node
 CMD ["sh", "-c", "cd apps/web && npm run start"]
 `],
-  ["deploy/docker/web/react/tanstack-router/Dockerfile.hbs", `FROM node:24{{#unless (includes addons "vite-plus")}}-slim{{/unless}} AS builder
+  ["deploy/docker/web/react/tanstack-router/Dockerfile.hbs", `FROM node:26{{#unless (includes addons "vite-plus")}}-slim{{/unless}} AS builder
 {{#if (eq packageManager "bun")}}
 COPY --from=oven/bun:1 /usr/local/bin/bun /usr/local/bin/bun
 {{/if}}
 {{#if (eq packageManager "pnpm")}}
-RUN npm install -g pnpm@11
+RUN npm install -g pnpm@12
 {{/if}}
 WORKDIR /app
 
@@ -18056,13 +18075,13 @@ CMD ["nginx", "-g", "daemon off;"]
   ["deploy/docker/web/react/tanstack-start/Dockerfile.hbs", `{{#if (and (eq packageManager "bun") (eq runtime "bun") (not (includes addons "vite-plus")))}}
 FROM oven/bun:1 AS builder
 {{else}}
-FROM node:24{{#unless (includes addons "vite-plus")}}-slim{{/unless}} AS builder
+FROM node:26{{#unless (includes addons "vite-plus")}}-slim{{/unless}} AS builder
 {{#if (eq packageManager "bun")}}
 COPY --from=oven/bun:1 /usr/local/bin/bun /usr/local/bin/bun
 {{/if}}
 {{/if}}
 {{#if (eq packageManager "pnpm")}}
-RUN npm install -g pnpm@11
+RUN npm install -g pnpm@12
 {{/if}}
 WORKDIR /app
 
@@ -18096,7 +18115,7 @@ ENV DATABASE_URL=
 {{#if (eq runtime "bun")}}
 FROM oven/bun:1 AS runner
 {{else}}
-FROM node:24-slim AS runner
+FROM node:26-slim AS runner
 {{/if}}
 WORKDIR /app
 ENV NODE_ENV=production
@@ -18108,13 +18127,19 @@ EXPOSE 3001
 
 # SSR chunks require workspace dependencies at runtime
 WORKDIR /app/apps/web
+# Run as the image's unprivileged user
+{{#if (eq runtime "bun")}}
+USER bun
+{{else}}
+USER node
+{{/if}}
 {{#if (eq runtime "bun")}}
 CMD ["bun", ".output/server/index.mjs"]
 {{else}}
 CMD ["node", ".output/server/index.mjs"]
 {{/if}}
 `],
-  ["deploy/docker/web/solid/Dockerfile.hbs", `FROM node:24{{#unless (includes addons "vite-plus")}}-slim{{/unless}} AS builder
+  ["deploy/docker/web/solid/Dockerfile.hbs", `FROM node:26{{#unless (includes addons "vite-plus")}}-slim{{/unless}} AS builder
 {{#if (and (eq orm "prisma") (not (includes addons "vite-plus")))}}
 RUN apt-get update -y \\
   && apt-get install -y --no-install-recommends openssl \\
@@ -18124,7 +18149,7 @@ RUN apt-get update -y \\
 COPY --from=oven/bun:1 /usr/local/bin/bun /usr/local/bin/bun
 {{/if}}
 {{#if (eq packageManager "pnpm")}}
-RUN npm install -g pnpm@11
+RUN npm install -g pnpm@12
 {{/if}}
 WORKDIR /app
 
@@ -18151,7 +18176,7 @@ RUN --mount=type=secret,id=web_env,target=/app/apps/web/.env.local --mount=type=
 ENV DATABASE_URL=
 {{/if}}
 
-FROM node:24-slim AS runner
+FROM node:26-slim AS runner
 {{#if (eq orm "prisma")}}
 RUN apt-get update -y \\
   && apt-get install -y --no-install-recommends openssl \\
@@ -18168,14 +18193,16 @@ ENV HOST=0.0.0.0
 ENV PORT=3001
 EXPOSE 3001
 
+# Run as the image's unprivileged user, as the official Node.js images recommend
+USER node
 CMD ["node", ".output/server/index.mjs"]
 `],
-  ["deploy/docker/web/svelte/Dockerfile.hbs", `FROM node:24{{#unless (includes addons "vite-plus")}}-slim{{/unless}} AS base
+  ["deploy/docker/web/svelte/Dockerfile.hbs", `FROM node:26{{#unless (includes addons "vite-plus")}}-slim{{/unless}} AS base
 {{#if (eq packageManager "bun")}}
 COPY --from=oven/bun:1 /usr/local/bin/bun /usr/local/bin/bun
 {{/if}}
 {{#if (eq packageManager "pnpm")}}
-RUN npm install -g pnpm@11
+RUN npm install -g pnpm@12
 {{/if}}
 WORKDIR /app
 
@@ -18214,6 +18241,8 @@ ENV PORT=3001
 EXPOSE 3001
 
 WORKDIR /app/apps/web
+# Run as the image's unprivileged user, as the official Node.js images recommend
+USER node
 CMD ["node", "build/index.js"]
 `],
   ["deploy/prisma/web/react/react-router/prisma.server.ts", `import path from "node:path";
@@ -18259,6 +18288,9 @@ local.db-*
 .alchemy/
 `],
   ["deploy/vercel/scripts/sync-vercel-env.ts.hbs", `import { spawnSync } from "node:child_process";
+{{#if (and (eq webDeploy "vercel") (includes frontend "next"))}}
+import { randomBytes } from "node:crypto";
+{{/if}}
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { parseEnv } from "node:util";
@@ -18359,6 +18391,12 @@ if (emptyKeys.length > 0) {
 	);
 }
 
+{{#if (and (eq webDeploy "vercel") (includes frontend "next"))}}
+// Varlock freezes the env into Next.js builds on Vercel, encrypted with this key. Vercel snapshots
+// env vars per deployment, so a fresh key on every sync never breaks a running deployment.
+env.set("_VARLOCK_ENV_KEY", randomBytes(32).toString("hex"));
+
+{{/if}}
 {{#if (includes addons "axiom")}}
 for (const key of ["AXIOM_API_KEY", "AXIOM_DATASET", "AXIOM_EDGE_URL"] as const) {
 	const value = process.env[key];
@@ -27313,12 +27351,12 @@ export default defineConfig({
     "astro": "astro"
   },
   "dependencies": {
-    "astro": "^7.3.1"
+    "astro": "^7.4.11"
   },
   "devDependencies": {
-		"@astrojs/check": "^0.9.10",
-    "@tailwindcss/vite": "^4.3.3",
-    "tailwindcss": "^4.3.3"
+		"@astrojs/check": "^0.9.12",
+    "@tailwindcss/vite": "^4.3.5",
+    "tailwindcss": "^4.3.5"
   }
 }
 `],
@@ -28708,33 +28746,33 @@ module.exports = withVarlockMetroConfig(config);
     "check-types": "{{#if (and (eq api "orpc") (ne backend "convex") (ne backend "none"))}}tsc -b ../../packages/api && {{/if}}tsc --noEmit"
   },
   "dependencies": {
-    "@expo/ui": "~58.0.19",
+    "@expo/ui": "~58.0.30",
     "@expo/vector-icons": "^15.0.2",
-    "@tanstack/react-query": "^5.102.8",
+    "@tanstack/react-query": "^5.107.1",
     {{#if (includes examples "ai")}}
     "@stardazed/streams-text-encoding": "^1.0.2",
     "@ungap/structured-clone": "^1.4.0",
     {{/if}}
-    "expo": "~58.0.12",
-    "expo-constants": "~58.0.12",
-    "expo-dev-client": "~58.0.13",
-    "expo-crypto": "~58.0.6",
-    "expo-font": "~58.0.8",
-    "expo-linking": "~58.0.13",
-    "expo-network": "~58.0.3",
-    "expo-router": "~58.0.21",
-    "expo-secure-store": "~58.0.2",
-    "expo-splash-screen": "~58.0.9",
-    "expo-status-bar": "~58.0.3",
-    "expo-system-ui": "~58.0.6",
-    "expo-web-browser": "~58.0.6",
+    "expo": "~58.1.0",
+    "expo-constants": "~58.0.16",
+    "expo-dev-client": "~58.0.22",
+    "expo-crypto": "~58.0.9",
+    "expo-font": "~58.0.12",
+    "expo-linking": "~58.0.17",
+    "expo-network": "~58.0.6",
+    "expo-router": "~58.0.33",
+    "expo-secure-store": "~58.0.3",
+    "expo-splash-screen": "~58.0.15",
+    "expo-status-bar": "~58.0.5",
+    "expo-system-ui": "~58.0.7",
+    "expo-web-browser": "~58.1.0",
     "react": "19.3.0",
     "react-dom": "19.3.0",
-    "react-native": "0.88.0",
+    "react-native": "0.88.1",
     "react-native-gesture-handler": "~3.3.0",
     "react-native-reanimated": "4.7.1",
-    "react-native-safe-area-context": "~5.10.1",
-    "react-native-screens": "~4.30.0",
+    "react-native-safe-area-context": "~5.11.1",
+    "react-native-screens": "~4.30.1",
     "react-native-web": "~0.21.4",
     "react-native-worklets": "0.13.0"
   },
@@ -30100,28 +30138,28 @@ module.exports = withVarlockMetroConfig(config);
     "@stardazed/streams-text-encoding": "^1.0.2",
     "@ungap/structured-clone": "^1.4.0",
     {{/if}}
-    "expo": "~58.0.12",
-    "expo-constants": "~58.0.12",
-    "expo-crypto": "~58.0.6",
-    "expo-dev-client": "~58.0.13",
-    "expo-font": "~58.0.8",
-    "expo-linking": "~58.0.13",
-    "expo-network": "~58.0.3",
-    "expo-router": "~58.0.21",
-    "expo-secure-store": "~58.0.2",
-    "expo-splash-screen": "~58.0.9",
-    "expo-status-bar": "~58.0.3",
-    "expo-system-ui": "~58.0.6",
-    "expo-web-browser": "~58.0.6",
+    "expo": "~58.1.0",
+    "expo-constants": "~58.0.16",
+    "expo-crypto": "~58.0.9",
+    "expo-dev-client": "~58.0.22",
+    "expo-font": "~58.0.12",
+    "expo-linking": "~58.0.17",
+    "expo-network": "~58.0.6",
+    "expo-router": "~58.0.33",
+    "expo-secure-store": "~58.0.3",
+    "expo-splash-screen": "~58.0.15",
+    "expo-status-bar": "~58.0.5",
+    "expo-system-ui": "~58.0.7",
+    "expo-web-browser": "~58.1.0",
     "react": "19.3.0",
     "react-dom": "19.3.0",
-    "react-native": "0.88.0",
+    "react-native": "0.88.1",
     "react-native-gesture-handler": "~3.3.0",
-    "react-native-nitro-modules": "0.37.1",
+    "react-native-nitro-modules": "0.37.2",
     "react-native-reanimated": "4.7.1",
-    "react-native-safe-area-context": "~5.10.1",
-    "react-native-screens": "~4.30.0",
-    "react-native-unistyles": "^3.3.0",
+    "react-native-safe-area-context": "~5.11.1",
+    "react-native-screens": "~4.30.1",
+    "react-native-unistyles": "^3.8.1",
     "react-native-web": "~0.21.4",
     "react-native-worklets": "0.13.0"
   },
@@ -31291,45 +31329,45 @@ module.exports = withVarlockMetroConfig(uniwindConfig);
     "check-types": "{{#if (and (eq api "orpc") (ne backend "convex") (ne backend "none"))}}tsc -b ../../packages/api && {{/if}}tsc --noEmit"
   },
   "dependencies": {
-    "@expo/metro-runtime": "~58.0.14",
+    "@expo/metro-runtime": "~58.0.17",
     "@expo/vector-icons": "^15.0.2",
     "@gorhom/bottom-sheet": "^5.2.14",
     {{#if (includes examples "ai")}}
     "@stardazed/streams-text-encoding": "^1.0.2",
     "@ungap/structured-clone": "^1.4.0",
     {{/if}}
-    "expo": "~58.0.12",
-    "expo-constants": "~58.0.12",
-    "expo-dev-client": "~58.0.13",
-    "expo-font": "~58.0.8",
-    "expo-haptics": "~58.0.6",
-    "expo-linking": "~58.0.13",
-    "expo-network": "~58.0.3",
-    "expo-router": "~58.0.21",
-    "expo-secure-store": "~58.0.2",
-    "expo-splash-screen": "~58.0.9",
-    "expo-status-bar": "~58.0.3",
-    "expo-system-ui": "~58.0.6",
-    "expo-web-browser": "~58.0.6",
-    "heroui-native": "^1.0.10",
+    "expo": "~58.1.0",
+    "expo-constants": "~58.0.16",
+    "expo-dev-client": "~58.0.22",
+    "expo-font": "~58.0.12",
+    "expo-haptics": "~58.0.8",
+    "expo-linking": "~58.0.17",
+    "expo-network": "~58.0.6",
+    "expo-router": "~58.0.33",
+    "expo-secure-store": "~58.0.3",
+    "expo-splash-screen": "~58.0.15",
+    "expo-status-bar": "~58.0.5",
+    "expo-system-ui": "~58.0.7",
+    "expo-web-browser": "~58.1.0",
+    "heroui-native": "^1.0.11",
     "react": "19.3.0",
     "react-dom": "19.3.0",
-    "react-native": "0.88.0",
+    "react-native": "0.88.1",
     "react-native-gesture-handler": "~3.3.0",
     "react-native-keyboard-controller": "1.22.7",
     "react-native-reanimated": "4.7.1",
-    "react-native-safe-area-context": "~5.10.1",
-    "react-native-screens": "~4.30.0",
+    "react-native-safe-area-context": "~5.11.1",
+    "react-native-screens": "~4.30.1",
     "react-native-svg": "15.16.0",
     "react-native-web": "~0.21.4",
     "react-native-worklets": "0.13.0",
-    "tailwind-merge": "^3.6.0",
+    "tailwind-merge": "^3.7.0",
     "tailwind-variants": "^3.3.1",
-    "tailwindcss": "^4.3.3",
-    "uniwind": "^1.12.2"
+    "tailwindcss": "^4.3.5",
+    "uniwind": "^1.13.2"
   },
   "devDependencies": {
-    "@types/node": "^26.4.1",
+    "@types/node": "^26.6.6",
     "@types/react": "~19.3.0",
     "typescript": "~6.0.3"
   }
@@ -31748,15 +31786,15 @@ export default defineNuxtConfig({
     "postinstall": "nuxt prepare"
   },
   "dependencies": {
-    "@nuxt/ui": "^4.11.0",
-    "nuxt": "^4.6.2",
-    "vue": "^3.5.44",
-    "vue-router": "^5.3.1"
+    "@nuxt/ui": "^4.12.0",
+    "nuxt": "^4.6.4",
+    "vue": "^3.5.45",
+    "vue-router": "^5.5.0"
   },
   "devDependencies": {
-    "tailwindcss": "^4.3.3",
-    "@iconify-json/lucide": "^1.2.129",
-    "vue-tsc": "^3.3.11"
+    "tailwindcss": "^4.3.5",
+    "@iconify-json/lucide": "^1.2.154",
+    "vue-tsc": "^3.3.14"
   },
   "engines": {
     "node": "^22.22.3 || ^24.15.0 || >=26.0.0"
@@ -31805,7 +31843,15 @@ This block is written and re-added by \`next dev\` — verify at \`node_modules/
   ["frontend/react/next/next.config.ts.hbs", `{{#unless (eq webDeploy "cloudflare")}}
 import { varlockNextConfigPlugin } from "@varlock/nextjs-integration/plugin";
 
+{{#if (eq webDeploy "docker")}}
+// The Docker image resolves the env at boot through varlock/auto-load
+const withVarlock = varlockNextConfigPlugin({ freezeIntoBundle: false });
+{{else if (eq webDeploy "prisma")}}
+// Prisma Compute has no varlock CLI, so the env is frozen (encrypted with _VARLOCK_ENV_KEY) into the build
+const withVarlock = varlockNextConfigPlugin({ freezeIntoBundle: true });
+{{else}}
 const withVarlock = varlockNextConfigPlugin();
+{{/if}}
 {{/unless}}
 {{#if (eq webDeploy "cloudflare")}}
 import { initOpenNextCloudflareForDev } from "@opennextjs/cloudflare";
@@ -31823,8 +31869,11 @@ const nextConfig: NextConfig = {
 	{{#if (includes examples "ai")}}
 	transpilePackages: ["shiki"],
 	{{/if}}
-	{{#if (and (eq backend "self") (eq dbSetup "turso"))}}
-	serverExternalPackages: ["libsql", "@libsql/client"],
+	{{#if (and (eq backend "self") (or (eq dbSetup "turso") (eq payments "polar")))}}
+	{{#if (eq payments "polar")}}
+	// @polar-sh/sdk lazily imports optional peers (ioredis, OpenTelemetry) that bundlers cannot resolve
+	{{/if}}
+	serverExternalPackages: [{{#if (eq dbSetup "turso")}}"libsql", "@libsql/client"{{#if (eq payments "polar")}}, {{/if}}{{/if}}{{#if (eq payments "polar")}}"@polar-sh/sdk"{{/if}}],
 	{{/if}}
 };
 
@@ -31846,21 +31895,21 @@ initOpenNextCloudflareForDev();
   },
   "dependencies": {
     "@{{projectName}}/ui": "{{#if (eq packageManager "npm")}}*{{else}}workspace:*{{/if}}",
-    "@swc/helpers": "^0.5.23",
-    "lucide-react": "^1.41.0",
-    "next": "^16.4.2",
+    "@swc/helpers": "^0.5.24",
+    "lucide-react": "^1.72.0",
+    "next": "^16.4.6",
     "next-themes": "^0.4.6",
-    "react": "^19.2.8",
-    "react-dom": "^19.2.8",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "sonner": "^2.0.8",
     "babel-plugin-react-compiler": "^1.0.0"
   },
   "devDependencies": {
-    "@tailwindcss/postcss": "^4.3.3",
-    "@types/node": "^26.4.1",
-    "@types/react": "^19.2.18",
-    "@types/react-dom": "^19.2.7",
-    "tailwindcss": "^4.3.3"
+    "@tailwindcss/postcss": "^4.3.5",
+    "@types/node": "^26.6.6",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "tailwindcss": "^4.3.5"
   }
 }
 `],
@@ -32273,25 +32322,25 @@ export function ThemeProvider({
   },
   "dependencies": {
     "@{{projectName}}/ui": "{{#if (eq packageManager "npm")}}*{{else}}workspace:*{{/if}}",
-    "@react-router/fs-routes": "^8.3.1",
-    "@react-router/node": "^8.3.1",
-    "@react-router/serve": "^8.3.1",
-    "isbot": "^5.2.2",
-    "lucide-react": "^1.41.0",
+    "@react-router/fs-routes": "^8.5.1",
+    "@react-router/node": "^8.5.1",
+    "@react-router/serve": "^8.5.1",
+    "isbot": "^5.2.3",
+    "lucide-react": "^1.72.0",
     "next-themes": "^0.4.6",
-    "react": "^19.2.8",
-    "react-dom": "^19.2.8",
-    "react-router": "^8.3.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-router": "^8.5.1",
     "sonner": "^2.0.8"
   },
   "devDependencies": {
-    "@react-router/dev": "^8.3.1",
-    "@tailwindcss/vite": "^4.3.3",
-    "@types/node": "^26.4.1",
-    "@types/react": "^19.2.18",
-    "@types/react-dom": "^19.2.7",
-    "tailwindcss": "^4.3.3",
-    "vite": "^8.2.2"
+    "@react-router/dev": "^8.5.1",
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/node": "^26.6.6",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "tailwindcss": "^4.3.5",
+    "vite": "^8.3.8"
   }
 }
 `],
@@ -32868,24 +32917,24 @@ export default defineConfig({{#if (and (or (eq webDeploy "vercel") (eq webDeploy
 	},
 	"dependencies": {
         "@{{projectName}}/ui": "{{#if (eq packageManager "npm")}}*{{else}}workspace:*{{/if}}",
-		"@tailwindcss/vite": "^4.3.3",
-		"@tanstack/react-router": "^1.170.44",
-		"lucide-react": "^1.56.0",
+		"@tailwindcss/vite": "^4.3.5",
+		"@tanstack/react-router": "^1.170.46",
+		"lucide-react": "^1.72.0",
         "next-themes": "^0.4.6",
-		"react": "^19.3.0",
-		"react-dom": "^19.3.0",
+		"react": "^19.3.1",
+		"react-dom": "^19.3.1",
         "sonner": "^2.0.8"
 	},
 	"devDependencies": {
-		"@tanstack/react-router-devtools": "^1.167.2",
-		"@tanstack/router-plugin": "^1.168.45",
-		"@types/node": "^26.6.5",
+		"@tanstack/react-router-devtools": "^1.167.3",
+		"@tanstack/router-plugin": "^1.169.0",
+		"@types/node": "^26.6.6",
 		"@types/react": "^19.3.0",
 		"@types/react-dom": "^19.3.0",
-		"@vitejs/plugin-react": "^6.1.2",
-		"postcss": "^8.5.30",
-		"tailwindcss": "^4.3.3",
-		"vite": "^8.3.4"
+		"@vitejs/plugin-react": "^6.3.0",
+		"postcss": "^8.5.32",
+		"tailwindcss": "^4.3.5",
+		"vite": "^8.3.8"
 	}
 }
 `],
@@ -33330,26 +33379,26 @@ export default defineConfig({
   },
   "dependencies": {
     "@{{projectName}}/ui": "{{#if (eq packageManager "npm")}}*{{else}}workspace:*{{/if}}",
-    "@tailwindcss/vite": "^4.3.3",
-    "@tanstack/react-query": "^5.104.2",
-    "@tanstack/react-router": "^1.170.44",
-    "@tanstack/react-start": "^1.169.1",
-    "lucide-react": "^1.56.0",
+    "@tailwindcss/vite": "^4.3.5",
+    "@tanstack/react-query": "^5.107.1",
+    "@tanstack/react-router": "^1.170.46",
+    "@tanstack/react-start": "^1.169.5",
+    "lucide-react": "^1.72.0",
     "next-themes": "^0.4.6",
-    "react": "^19.3.0",
-    "react-dom": "^19.3.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "sonner": "^2.0.8",
-    "tailwindcss": "^4.3.3"
+    "tailwindcss": "^4.3.5"
   },
   "devDependencies": {
-    "@tanstack/react-router-devtools": "^1.167.2",
+    "@tanstack/react-router-devtools": "^1.167.3",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/react": "^16.3.3",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
-    "@vitejs/plugin-react": "^6.1.2",
-    "jsdom": "^30.1.2",
-    "vite": "^8.3.4",
+    "@vitejs/plugin-react": "^6.3.0",
+    "jsdom": "^31.0.0",
+    "vite": "^8.3.8",
     "web-vitals": "^6.2.3"
   }
 }
@@ -33951,11 +34000,20 @@ export default defineConfig({
   server: {
     port: 3001,
   },
-{{#if (and (eq webDeploy "cloudflare") (eq backend "self"))}}
+{{#if (and (eq backend "self") (or (eq webDeploy "cloudflare") (eq payments "polar")))}}
   build: {
     rollupOptions: {
-      // resolved by workerd at runtime; node builds cannot bundle it
-      external: ["cloudflare:workers"],
+      external: [
+{{#if (eq webDeploy "cloudflare")}}
+        // resolved by workerd at runtime; node builds cannot bundle it
+        "cloudflare:workers",
+{{/if}}
+{{#if (eq payments "polar")}}
+        // optional @polar-sh/sdk peers, only imported by its unused metering outpost
+        /^ioredis$/,
+        /^@opentelemetry\\//,
+{{/if}}
+      ],
     },
   },
 {{/if}}
@@ -34200,18 +34258,18 @@ dist
     "preview": "vite preview"
   },
   "dependencies": {
-    "@solidjs/meta": "1.0.0-next.2",
-    "@solidjs/router": "2.0.0-next.42",
-    "@solidjs/web": "2.0.0-rc.18",
-    "solid-js": "2.0.0-rc.18"
+    "@solidjs/meta": "^2.0.0",
+    "@solidjs/router": "^2.0.0",
+    "@solidjs/web": "^2.0.0",
+    "solid-js": "^2.0.0"
   },
   "devDependencies": {
-    "@solidjs/vite-plugin": "3.0.0-next.51",
-    "@tailwindcss/vite": "^4.3.3",
-    "filesystem-routing": "0.4.1",
-    "tailwindcss": "^4.3.3",
-    "vite": "^8.2.2"{{#unless (eq webDeploy "cloudflare")}},
-    "nitro": "3.0.260903-beta"{{/unless}}
+    "@solidjs/vite-plugin": "^3.0.1",
+    "@tailwindcss/vite": "^4.3.5",
+    "filesystem-routing": "0.5.0",
+    "tailwindcss": "^4.3.5",
+    "vite": "^8.3.8"{{#unless (eq webDeploy "cloudflare")}},
+    "nitro": "3.0.261103-rc"{{/unless}}
   },
   "engines": {
     "node": ">=24"
@@ -34509,10 +34567,19 @@ export default defineConfig({
   server: {
     port: 3001,
   },
-{{#if (eq webDeploy "cloudflare")}}
+{{#if (or (eq webDeploy "cloudflare") (and (eq payments "polar") (eq backend "self")))}}
   build: {
     rollupOptions: {
-      external: ["cloudflare:workers"],
+      external: [
+{{#if (eq webDeploy "cloudflare")}}
+        "cloudflare:workers",
+{{/if}}
+{{#if (and (eq payments "polar") (eq backend "self"))}}
+        // optional @polar-sh/sdk peers, only imported by its unused metering outpost
+        /^ioredis$/,
+        /^@opentelemetry\\//,
+{{/if}}
+      ],
     },
   },
 {{/if}}
@@ -34582,19 +34649,19 @@ vite.config.ts.timestamp-*
 	},
 	"devDependencies": {
 		{{#if (or (includes addons "electrobun") (includes addons "tauri"))}}
-		"@sveltejs/adapter-static": "^4.0.0",
+		"@sveltejs/adapter-static": "^4.0.1",
 		{{else if (eq webDeploy "prisma")}}
-		"@sveltejs/adapter-node": "^6.0.0",
+		"@sveltejs/adapter-node": "^6.0.2",
 		{{else}}
-		"@sveltejs/adapter-auto": "^8.0.0",
+		"@sveltejs/adapter-auto": "^9.0.0",
 		{{/if}}
-		"@sveltejs/kit": "^3.1.0",
+		"@sveltejs/kit": "^3.2.0",
 		"@sveltejs/vite-plugin-svelte": "^7.3.1",
-		"@tailwindcss/vite": "^4.3.3",
-		"svelte": "^5.57.1",
-		"svelte-check": "^4.7.6",
-		"tailwindcss": "^4.3.3",
-		"vite": "^8.2.2"
+		"@tailwindcss/vite": "^4.3.5",
+		"svelte": "^5.57.3",
+		"svelte-check": "^4.7.8",
+		"tailwindcss": "^4.3.5",
+		"vite": "^8.3.8"
 	},
 	"dependencies": {}
 }
@@ -46078,23 +46145,23 @@ export function createExtensionDemoLines(locale: Locale = initialExtensionLocale
     "./postcss.config": "./postcss.config.mjs"
   },
   "dependencies": {
-    "@base-ui/react": "^1.8.0",
+    "@base-ui/react": "^1.9.0",
     "@shadcn/react": "^0.3.1",
-    "shadcn": "^4.21.0",
+    "shadcn": "^4.23.0",
     "class-variance-authority": "^0.7.1",
-    "cn": "^0.5.0",
-    "lucide-react": "^1.41.0",
+    "cn": "^0.5.2",
+    "lucide-react": "^1.72.0",
     "next-themes": "^0.4.6",
-    "react": "^19.2.8",
-    "react-dom": "^19.2.8",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "sonner": "^2.0.8",
     "tw-animate-css": "^1.4.0"
   },
   "devDependencies": {
-    "@tailwindcss/postcss": "^4.3.3",
-    "@types/react": "^19.2.18",
-    "@types/react-dom": "^19.2.7",
-    "tailwindcss": "^4.3.3"
+    "@tailwindcss/postcss": "^4.3.5",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "tailwindcss": "^4.3.5"
   },
   "scripts": {
     "check-types": "tsc --noEmit"
@@ -49505,10 +49572,10 @@ export const syncProducts = action({
   },
 });
 `],
-  ["payments/polar/server/base/src/lib/payments.ts.hbs", `import { Polar } from "@polar-sh/sdk";
+  ["payments/polar/server/base/src/lib/payments.ts.hbs", `import { createPolarCore } from "@polar-sh/sdk/2026-10";
 
 export function createPolarClient(config: { POLAR_ACCESS_TOKEN: string }) {
-  return new Polar({ accessToken: config.POLAR_ACCESS_TOKEN, server: "sandbox" });
+  return createPolarCore({ accessToken: config.POLAR_ACCESS_TOKEN, environment: "sandbox" });
 }
 `],
   ["payments/polar/web/react/tanstack-start/src/functions/get-payment.ts.hbs", `import { authClient } from "@/lib/auth-client";
@@ -49524,7 +49591,8 @@ export const getPayment = createServerFn({ method: "GET" })
                 headers: getRequestHeaders()
             }
         });
-        return customerState;
+        // Return only what the page needs; the full customer state is not serializable
+        return (customerState?.active_subscriptions.length ?? 0) > 0;
     });
 `],
   ["payments/stripe/server/base/src/lib/payments.ts.hbs", `import Stripe from "stripe";

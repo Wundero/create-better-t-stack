@@ -58,6 +58,10 @@ export default function Dashboard({ loaderData }: Route.ComponentProps) {
   const privateData = useQuery(trpc.privateData.queryOptions());
 {{/if}}
 
+  {{#if (eq payments "polar")}}
+  const hasProSubscription = (customerState?.active_subscriptions?.length ?? 0) > 0;
+  {{/if}}
+
   return (
     <div>
       <h1>Dashboard</h1>
