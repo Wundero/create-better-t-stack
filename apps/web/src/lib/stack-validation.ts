@@ -8,6 +8,7 @@ import {
   supportsPaymentsAuth,
   NATIVE_FRONTENDS,
   PORTLESS_BLOCKED_ADDONS,
+  supportsCloudflareEmailDeploy,
 } from "@better-t-stack/types";
 import { ProjectNameSchema } from "@better-t-stack/types";
 import {
@@ -597,6 +598,18 @@ export const analyzeStackCompatibility = (stack: StackState): CompatibilityResul
     changes.push({
       category: "portless",
       message: "Portless mode set to 'false' (incompatible with the selected stack)",
+  if (
+    nextStack.emailDeploy === "cloudflare" &&
+    !supportsCloudflareEmailDeploy(
+      getStackBackend(nextStack.backend),
+      nextStack.webDeploy,
+      nextStack.serverDeploy,
+    )
+  ) {
+    nextStack.emailDeploy = "none";
+      category: "emailDeploy",
+      message:
+        "Email deploy set to 'None' (Cloudflare Email Sending requires a Cloudflare Workers deployment)",
     });
   }
 
@@ -929,6 +942,16 @@ export const getDisabledReason = (
   if (category === "portless" && optionId === "true") {
     const reason = getPortlessDisabledReason(currentStack);
     if (reason) return reason;
+  if (category === "emailDeploy" && optionId === "cloudflare") {
+    if (
+      !supportsCloudflareEmailDeploy(
+        getStackBackend(currentStack.backend),
+        currentStack.webDeploy,
+        currentStack.serverDeploy,
+      )
+    ) {
+      return "Cloudflare Email Sending requires a Cloudflare Workers deployment";
+    }
   }
 
   return null;

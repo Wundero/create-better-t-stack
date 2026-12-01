@@ -4459,7 +4459,7 @@ export default function SignInForm({
 									onChange={(e) => field.handleChange(e.target.value)}
 								/>
 								{field.state.meta.errors.map((error) => (
-									<p key={error?.message} className="text-destructive">
+									<p key={error?.message} className="text-red-500">
 										{error?.message}
 									</p>
 								))}
@@ -4482,7 +4482,7 @@ export default function SignInForm({
 									onChange={(e) => field.handleChange(e.target.value)}
 								/>
 								{field.state.meta.errors.map((error) => (
-									<p key={error?.message} className="text-destructive">
+									<p key={error?.message} className="text-red-500">
 										{error?.message}
 									</p>
 								))}
@@ -4508,6 +4508,7 @@ export default function SignInForm({
 				<Button
 					variant="link"
 					onClick={onSwitchToSignUp}
+					className="text-indigo-600 hover:text-indigo-800"
 				>
 					Need an account? Sign Up
 				</Button>
@@ -4590,7 +4591,7 @@ export default function SignUpForm({
 									onChange={(e) => field.handleChange(e.target.value)}
 								/>
 								{field.state.meta.errors.map((error) => (
-									<p key={error?.message} className="text-destructive">
+									<p key={error?.message} className="text-red-500">
 										{error?.message}
 									</p>
 								))}
@@ -4613,7 +4614,7 @@ export default function SignUpForm({
 									onChange={(e) => field.handleChange(e.target.value)}
 								/>
 								{field.state.meta.errors.map((error) => (
-									<p key={error?.message} className="text-destructive">
+									<p key={error?.message} className="text-red-500">
 										{error?.message}
 									</p>
 								))}
@@ -4636,7 +4637,7 @@ export default function SignUpForm({
 									onChange={(e) => field.handleChange(e.target.value)}
 								/>
 								{field.state.meta.errors.map((error) => (
-									<p key={error?.message} className="text-destructive">
+									<p key={error?.message} className="text-red-500">
 										{error?.message}
 									</p>
 								))}
@@ -4662,6 +4663,7 @@ export default function SignUpForm({
 				<Button
 					variant="link"
 					onClick={onSwitchToSignIn}
+					className="text-indigo-600 hover:text-indigo-800"
 				>
 					Already have an account? Sign In
 				</Button>
@@ -4694,7 +4696,7 @@ export default function UserMenu() {
 			<DropdownMenuTrigger render={<Button variant="outline" />}>
 				{user?.name}
 			</DropdownMenuTrigger>
-			<DropdownMenuContent>
+			<DropdownMenuContent className="bg-card">
 				<DropdownMenuGroup>
 					<DropdownMenuLabel>My Account</DropdownMenuLabel>
 					<DropdownMenuSeparator />
@@ -4814,7 +4816,7 @@ export default function SignInForm({
                   onChange={(e) => field.handleChange(e.target.value)}
                 />
                 {field.state.meta.errors.map((error, index) => (
-                  <p key={\`\${field.name}-error-\${index}\`} className="text-destructive">
+                  <p key={\`\${field.name}-error-\${index}\`} className="text-red-500">
                     {error?.message}
                   </p>
                 ))}
@@ -4837,7 +4839,7 @@ export default function SignInForm({
                   onChange={(e) => field.handleChange(e.target.value)}
                 />
                 {field.state.meta.errors.map((error, index) => (
-                  <p key={\`\${field.name}-error-\${index}\`} className="text-destructive">
+                  <p key={\`\${field.name}-error-\${index}\`} className="text-red-500">
                     {error?.message}
                   </p>
                 ))}
@@ -4864,6 +4866,7 @@ export default function SignInForm({
         <Button
           variant="link"
           onClick={onSwitchToSignUp}
+          className="text-indigo-600 hover:text-indigo-800"
         >
           Need an account? Sign Up
         </Button>
@@ -4946,7 +4949,7 @@ export default function SignUpForm({
                   onChange={(e) => field.handleChange(e.target.value)}
                 />
                 {field.state.meta.errors.map((error, index) => (
-                  <p key={\`\${field.name}-error-\${index}\`} className="text-destructive">
+                  <p key={\`\${field.name}-error-\${index}\`} className="text-red-500">
                     {error?.message}
                   </p>
                 ))}
@@ -4969,7 +4972,7 @@ export default function SignUpForm({
                   onChange={(e) => field.handleChange(e.target.value)}
                 />
                 {field.state.meta.errors.map((error, index) => (
-                  <p key={\`\${field.name}-error-\${index}\`} className="text-destructive">
+                  <p key={\`\${field.name}-error-\${index}\`} className="text-red-500">
                     {error?.message}
                   </p>
                 ))}
@@ -4992,7 +4995,7 @@ export default function SignUpForm({
                   onChange={(e) => field.handleChange(e.target.value)}
                 />
                 {field.state.meta.errors.map((error, index) => (
-                  <p key={\`\${field.name}-error-\${index}\`} className="text-destructive">
+                  <p key={\`\${field.name}-error-\${index}\`} className="text-red-500">
                     {error?.message}
                   </p>
                 ))}
@@ -5019,6 +5022,7 @@ export default function SignUpForm({
         <Button
           variant="link"
           onClick={onSwitchToSignIn}
+          className="text-indigo-600 hover:text-indigo-800"
         >
           Already have an account? Sign In
         </Button>
@@ -5053,7 +5057,7 @@ export default function UserMenu() {
       <DropdownMenuTrigger render={<Button variant="outline" />}>
         {user?.name}
       </DropdownMenuTrigger>
-      <DropdownMenuContent>
+      <DropdownMenuContent className="bg-card">
         <DropdownMenuGroup>
           <DropdownMenuLabel>My Account</DropdownMenuLabel>
           <DropdownMenuSeparator />
@@ -5249,7 +5253,7 @@ export default function SignInForm({
                                     onChange={(e) => field.handleChange(e.target.value)}
                                 />
                                 {field.state.meta.errors.map((error, index) => (
-                                    <p key={\`\${field.name}-error-\${index}\`} className="text-destructive">
+                                    <p key={\`\${field.name}-error-\${index}\`} className="text-red-500">
                                         {error?.message}
                                     </p>
                                 ))}
@@ -5272,7 +5276,7 @@ export default function SignInForm({
                                     onChange={(e) => field.handleChange(e.target.value)}
                                 />
                                 {field.state.meta.errors.map((error, index) => (
-                                    <p key={\`\${field.name}-error-\${index}\`} className="text-destructive">
+                                    <p key={\`\${field.name}-error-\${index}\`} className="text-red-500">
                                         {error?.message}
                                     </p>
                                 ))}
@@ -5298,6 +5302,7 @@ export default function SignInForm({
                 <Button
                     variant="link"
                     onClick={onSwitchToSignUp}
+                    className="text-indigo-600 hover:text-indigo-800"
                 >
                     Need an account? Sign Up
                 </Button>
@@ -5384,7 +5389,7 @@ export default function SignUpForm({
                                     onChange={(e) => field.handleChange(e.target.value)}
                                 />
                                 {field.state.meta.errors.map((error, index) => (
-                                    <p key={\`\${field.name}-error-\${index}\`} className="text-destructive">
+                                    <p key={\`\${field.name}-error-\${index}\`} className="text-red-500">
                                         {error?.message}
                                     </p>
                                 ))}
@@ -5407,7 +5412,7 @@ export default function SignUpForm({
                                     onChange={(e) => field.handleChange(e.target.value)}
                                 />
                                 {field.state.meta.errors.map((error, index) => (
-                                    <p key={\`\${field.name}-error-\${index}\`} className="text-destructive">
+                                    <p key={\`\${field.name}-error-\${index}\`} className="text-red-500">
                                         {error?.message}
                                     </p>
                                 ))}
@@ -5430,7 +5435,7 @@ export default function SignUpForm({
                                     onChange={(e) => field.handleChange(e.target.value)}
                                 />
                                 {field.state.meta.errors.map((error, index) => (
-                                    <p key={\`\${field.name}-error-\${index}\`} className="text-destructive">
+                                    <p key={\`\${field.name}-error-\${index}\`} className="text-red-500">
                                         {error?.message}
                                     </p>
                                 ))}
@@ -5456,6 +5461,7 @@ export default function SignUpForm({
                 <Button
                     variant="link"
                     onClick={onSwitchToSignIn}
+                    className="text-indigo-600 hover:text-indigo-800"
                 >
                     Already have an account? Sign In
                 </Button>
@@ -5490,7 +5496,7 @@ export default function UserMenu() {
             <DropdownMenuTrigger render={<Button variant="outline" />}>
                 {user?.name}
             </DropdownMenuTrigger>
-            <DropdownMenuContent>
+            <DropdownMenuContent className="bg-card">
                 <DropdownMenuGroup>
                     <DropdownMenuLabel>My Account</DropdownMenuLabel>
                     <DropdownMenuSeparator />
@@ -5695,7 +5701,7 @@ export default function SignInForm({
                                     onChange={(e) => field.handleChange(e.target.value)}
                                 />
                                 {field.state.meta.errors.map((error) => (
-                                    <p key={error?.message} className="text-destructive">
+                                    <p key={error?.message} className="text-red-500">
                                         {error?.message}
                                     </p>
                                 ))}
@@ -5718,7 +5724,7 @@ export default function SignInForm({
                                     onChange={(e) => field.handleChange(e.target.value)}
                                 />
                                 {field.state.meta.errors.map((error) => (
-                                    <p key={error?.message} className="text-destructive">
+                                    <p key={error?.message} className="text-red-500">
                                         {error?.message}
                                     </p>
                                 ))}
@@ -5744,6 +5750,7 @@ export default function SignInForm({
                 <Button
                     variant="link"
                     onClick={onSwitchToSignUp}
+                    className="text-indigo-600 hover:text-indigo-800"
                 >
                     Need an account? Sign Up
                 </Button>
@@ -5830,7 +5837,7 @@ export default function SignUpForm({
                                     onChange={(e) => field.handleChange(e.target.value)}
                                 />
                                 {field.state.meta.errors.map((error) => (
-                                    <p key={error?.message} className="text-destructive">
+                                    <p key={error?.message} className="text-red-500">
                                         {error?.message}
                                     </p>
                                 ))}
@@ -5853,7 +5860,7 @@ export default function SignUpForm({
                                     onChange={(e) => field.handleChange(e.target.value)}
                                 />
                                 {field.state.meta.errors.map((error) => (
-                                    <p key={error?.message} className="text-destructive">
+                                    <p key={error?.message} className="text-red-500">
                                         {error?.message}
                                     </p>
                                 ))}
@@ -5876,7 +5883,7 @@ export default function SignUpForm({
                                     onChange={(e) => field.handleChange(e.target.value)}
                                 />
                                 {field.state.meta.errors.map((error) => (
-                                    <p key={error?.message} className="text-destructive">
+                                    <p key={error?.message} className="text-red-500">
                                         {error?.message}
                                     </p>
                                 ))}
@@ -5902,6 +5909,7 @@ export default function SignUpForm({
                 <Button
                     variant="link"
                     onClick={onSwitchToSignIn}
+                    className="text-indigo-600 hover:text-indigo-800"
                 >
                     Already have an account? Sign In
                 </Button>
@@ -5933,7 +5941,7 @@ export default function UserMenu() {
             <DropdownMenuTrigger render={<Button variant="outline" />}>
                 {user?.name}
             </DropdownMenuTrigger>
-            <DropdownMenuContent>
+            <DropdownMenuContent className="bg-card">
                 <DropdownMenuGroup>
                     <DropdownMenuLabel>My Account</DropdownMenuLabel>
                     <DropdownMenuSeparator />
@@ -10024,7 +10032,7 @@ export default function Dashboard({
 	{{#if (eq payments "polar")}}
 	customerState,
 	{{/if}}
-	session: _session
+	session
 }: {
 	{{#if (eq payments "polar")}}
 	customerState: models.CustomerState | null | undefined;
@@ -10254,7 +10262,7 @@ export default function SignInForm({
                   onChange={(e) => field.handleChange(e.target.value)}
                 />
                 {field.state.meta.errors.map((error) => (
-                  <p key={error?.message} className="text-destructive">
+                  <p key={error?.message} className="text-red-500">
                     {error?.message}
                   </p>
                 ))}
@@ -10277,7 +10285,7 @@ export default function SignInForm({
                   onChange={(e) => field.handleChange(e.target.value)}
                 />
                 {field.state.meta.errors.map((error) => (
-                  <p key={error?.message} className="text-destructive">
+                  <p key={error?.message} className="text-red-500">
                     {error?.message}
                   </p>
                 ))}
@@ -10303,6 +10311,7 @@ export default function SignInForm({
         <Button
           variant="link"
           onClick={onSwitchToSignUp}
+          className="text-indigo-600 hover:text-indigo-800"
         >
           Need an account? Sign Up
         </Button>
@@ -10391,7 +10400,7 @@ export default function SignUpForm({
                   onChange={(e) => field.handleChange(e.target.value)}
                 />
                 {field.state.meta.errors.map((error) => (
-                  <p key={error?.message} className="text-destructive">
+                  <p key={error?.message} className="text-red-500">
                     {error?.message}
                   </p>
                 ))}
@@ -10414,7 +10423,7 @@ export default function SignUpForm({
                   onChange={(e) => field.handleChange(e.target.value)}
                 />
                 {field.state.meta.errors.map((error) => (
-                  <p key={error?.message} className="text-destructive">
+                  <p key={error?.message} className="text-red-500">
                     {error?.message}
                   </p>
                 ))}
@@ -10437,7 +10446,7 @@ export default function SignUpForm({
                   onChange={(e) => field.handleChange(e.target.value)}
                 />
                 {field.state.meta.errors.map((error) => (
-                  <p key={error?.message} className="text-destructive">
+                  <p key={error?.message} className="text-red-500">
                     {error?.message}
                   </p>
                 ))}
@@ -10463,6 +10472,7 @@ export default function SignUpForm({
         <Button
           variant="link"
           onClick={onSwitchToSignIn}
+          className="text-indigo-600 hover:text-indigo-800"
         >
           Already have an account? Sign In
         </Button>
@@ -10509,7 +10519,7 @@ export default function UserMenu() {
       <DropdownMenuTrigger render={<Button variant="outline" />}>
         {session.user.name}
       </DropdownMenuTrigger>
-      <DropdownMenuContent>
+      <DropdownMenuContent className="bg-card">
         <DropdownMenuGroup>
           <DropdownMenuLabel>My Account</DropdownMenuLabel>
           <DropdownMenuSeparator />
@@ -10613,7 +10623,7 @@ export default function SignInForm({
                   onChange={(e) => field.handleChange(e.target.value)}
                 />
                 {field.state.meta.errors.map((error) => (
-                  <p key={error?.message} className="text-destructive">
+                  <p key={error?.message} className="text-red-500">
                     {error?.message}
                   </p>
                 ))}
@@ -10636,7 +10646,7 @@ export default function SignInForm({
                   onChange={(e) => field.handleChange(e.target.value)}
                 />
                 {field.state.meta.errors.map((error) => (
-                  <p key={error?.message} className="text-destructive">
+                  <p key={error?.message} className="text-red-500">
                     {error?.message}
                   </p>
                 ))}
@@ -10662,6 +10672,7 @@ export default function SignInForm({
         <Button
           variant="link"
           onClick={onSwitchToSignUp}
+          className="text-indigo-600 hover:text-indigo-800"
         >
           Need an account? Sign Up
         </Button>
@@ -10751,7 +10762,7 @@ export default function SignUpForm({
                   onChange={(e) => field.handleChange(e.target.value)}
                 />
                 {field.state.meta.errors.map((error) => (
-                  <p key={error?.message} className="text-destructive">
+                  <p key={error?.message} className="text-red-500">
                     {error?.message}
                   </p>
                 ))}
@@ -10774,7 +10785,7 @@ export default function SignUpForm({
                   onChange={(e) => field.handleChange(e.target.value)}
                 />
                 {field.state.meta.errors.map((error) => (
-                  <p key={error?.message} className="text-destructive">
+                  <p key={error?.message} className="text-red-500">
                     {error?.message}
                   </p>
                 ))}
@@ -10797,7 +10808,7 @@ export default function SignUpForm({
                   onChange={(e) => field.handleChange(e.target.value)}
                 />
                 {field.state.meta.errors.map((error) => (
-                  <p key={error?.message} className="text-destructive">
+                  <p key={error?.message} className="text-red-500">
                     {error?.message}
                   </p>
                 ))}
@@ -10823,6 +10834,7 @@ export default function SignUpForm({
         <Button
           variant="link"
           onClick={onSwitchToSignIn}
+          className="text-indigo-600 hover:text-indigo-800"
         >
           Already have an account? Sign In
         </Button>
@@ -10868,7 +10880,7 @@ export default function UserMenu() {
       <DropdownMenuTrigger render={<Button variant="outline" />}>
         {session.user.name}
       </DropdownMenuTrigger>
-      <DropdownMenuContent>
+      <DropdownMenuContent className="bg-card">
         <DropdownMenuGroup>
           <DropdownMenuLabel>My Account</DropdownMenuLabel>
           <DropdownMenuSeparator />
@@ -11064,7 +11076,7 @@ export default function SignInForm({ onSwitchToSignUp }: { onSwitchToSignUp: () 
                   onChange={(e) => field.handleChange(e.target.value)}
                 />
                 {field.state.meta.errors.map((error) => (
-                  <p key={error?.message} className="text-destructive">
+                  <p key={error?.message} className="text-red-500">
                     {error?.message}
                   </p>
                 ))}
@@ -11087,7 +11099,7 @@ export default function SignInForm({ onSwitchToSignUp }: { onSwitchToSignUp: () 
                   onChange={(e) => field.handleChange(e.target.value)}
                 />
                 {field.state.meta.errors.map((error) => (
-                  <p key={error?.message} className="text-destructive">
+                  <p key={error?.message} className="text-red-500">
                     {error?.message}
                   </p>
                 ))}
@@ -11113,6 +11125,7 @@ export default function SignInForm({ onSwitchToSignUp }: { onSwitchToSignUp: () 
         <Button
           variant="link"
           onClick={onSwitchToSignUp}
+          className="text-indigo-600 hover:text-indigo-800"
         >
           Need an account? Sign Up
         </Button>
@@ -11201,7 +11214,7 @@ export default function SignUpForm({ onSwitchToSignIn }: { onSwitchToSignIn: () 
                   onChange={(e) => field.handleChange(e.target.value)}
                 />
                 {field.state.meta.errors.map((error) => (
-                  <p key={error?.message} className="text-destructive">
+                  <p key={error?.message} className="text-red-500">
                     {error?.message}
                   </p>
                 ))}
@@ -11224,7 +11237,7 @@ export default function SignUpForm({ onSwitchToSignIn }: { onSwitchToSignIn: () 
                   onChange={(e) => field.handleChange(e.target.value)}
                 />
                 {field.state.meta.errors.map((error) => (
-                  <p key={error?.message} className="text-destructive">
+                  <p key={error?.message} className="text-red-500">
                     {error?.message}
                   </p>
                 ))}
@@ -11247,7 +11260,7 @@ export default function SignUpForm({ onSwitchToSignIn }: { onSwitchToSignIn: () 
                   onChange={(e) => field.handleChange(e.target.value)}
                 />
                 {field.state.meta.errors.map((error) => (
-                  <p key={error?.message} className="text-destructive">
+                  <p key={error?.message} className="text-red-500">
                     {error?.message}
                   </p>
                 ))}
@@ -11273,6 +11286,7 @@ export default function SignUpForm({ onSwitchToSignIn }: { onSwitchToSignIn: () 
         <Button
           variant="link"
           onClick={onSwitchToSignIn}
+          className="text-indigo-600 hover:text-indigo-800"
         >
           Already have an account? Sign In
         </Button>
@@ -11318,7 +11332,7 @@ export default function UserMenu() {
       <DropdownMenuTrigger render={<Button variant="outline" />}>
         {session.user.name}
       </DropdownMenuTrigger>
-      <DropdownMenuContent>
+      <DropdownMenuContent className="bg-card">
         <DropdownMenuGroup>
           <DropdownMenuLabel>My Account</DropdownMenuLabel>
           <DropdownMenuSeparator />
@@ -11523,7 +11537,7 @@ export default function SignInForm({ onSwitchToSignUp }: { onSwitchToSignUp: () 
                   onChange={(e) => field.handleChange(e.target.value)}
                 />
                 {field.state.meta.errors.map((error) => (
-                  <p key={error?.message} className="text-destructive">
+                  <p key={error?.message} className="text-red-500">
                     {error?.message}
                   </p>
                 ))}
@@ -11546,7 +11560,7 @@ export default function SignInForm({ onSwitchToSignUp }: { onSwitchToSignUp: () 
                   onChange={(e) => field.handleChange(e.target.value)}
                 />
                 {field.state.meta.errors.map((error) => (
-                  <p key={error?.message} className="text-destructive">
+                  <p key={error?.message} className="text-red-500">
                     {error?.message}
                   </p>
                 ))}
@@ -11572,6 +11586,7 @@ export default function SignInForm({ onSwitchToSignUp }: { onSwitchToSignUp: () 
         <Button
           variant="link"
           onClick={onSwitchToSignUp}
+          className="text-indigo-600 hover:text-indigo-800"
         >
           Need an account? Sign Up
         </Button>
@@ -11660,7 +11675,7 @@ export default function SignUpForm({ onSwitchToSignIn }: { onSwitchToSignIn: () 
                   onChange={(e) => field.handleChange(e.target.value)}
                 />
                 {field.state.meta.errors.map((error) => (
-                  <p key={error?.message} className="text-destructive">
+                  <p key={error?.message} className="text-red-500">
                     {error?.message}
                   </p>
                 ))}
@@ -11683,7 +11698,7 @@ export default function SignUpForm({ onSwitchToSignIn }: { onSwitchToSignIn: () 
                   onChange={(e) => field.handleChange(e.target.value)}
                 />
                 {field.state.meta.errors.map((error) => (
-                  <p key={error?.message} className="text-destructive">
+                  <p key={error?.message} className="text-red-500">
                     {error?.message}
                   </p>
                 ))}
@@ -11706,7 +11721,7 @@ export default function SignUpForm({ onSwitchToSignIn }: { onSwitchToSignIn: () 
                   onChange={(e) => field.handleChange(e.target.value)}
                 />
                 {field.state.meta.errors.map((error) => (
-                  <p key={error?.message} className="text-destructive">
+                  <p key={error?.message} className="text-red-500">
                     {error?.message}
                   </p>
                 ))}
@@ -11732,6 +11747,7 @@ export default function SignUpForm({ onSwitchToSignIn }: { onSwitchToSignIn: () 
         <Button
           variant="link"
           onClick={onSwitchToSignIn}
+          className="text-indigo-600 hover:text-indigo-800"
         >
           Already have an account? Sign In
         </Button>
@@ -11777,7 +11793,7 @@ export default function UserMenu() {
       <DropdownMenuTrigger render={<Button variant="outline" />}>
         {session.user.name}
       </DropdownMenuTrigger>
-      <DropdownMenuContent>
+      <DropdownMenuContent className="bg-card">
         <DropdownMenuGroup>
           <DropdownMenuLabel>My Account</DropdownMenuLabel>
           <DropdownMenuSeparator />
@@ -14490,12 +14506,8 @@ Use the Convex CLI to push your functions to a deployment. See everything
 the Convex CLI can do by running \`npx convex -h\` in your project root
 directory. To learn more, launch the docs with \`npx convex docs\`.
 `],
-  ["backend/convex/packages/backend/convex/schema.ts.hbs", `{{#if (includes examples "todo")}}
-import { defineSchema, defineTable } from "convex/server";
+  ["backend/convex/packages/backend/convex/schema.ts.hbs", `import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
-{{else}}
-import { defineSchema } from "convex/server";
-{{/if}}
 
 export default defineSchema({
 {{#if (includes examples "todo")}}
@@ -14823,12 +14835,12 @@ export default app;
 // Elysia's default export is not auto-served by Bun or Node, so start a local
 // server outside Vercel while still exporting the app for Vercel functions.
 if (!process.env.VERCEL) {
-	app.listen({{#if portless}}Number(process.env.PORT) || 3000{{else}}3000{{/if}}, () => {
+	app.listen(3000, () => {
 		console.log("Server is running on http://localhost:3000");
 	});
 }
 {{else}}
-	.listen({{#if portless}}Number(process.env.PORT) || 3000{{else}}3000{{/if}}, () => {
+	.listen(3000, () => {
 		console.log("Server is running on http://localhost:3000");
 	});
 {{/if}}
@@ -14983,7 +14995,7 @@ app.get("/", (_req, res) => {
 	res.status(200).send("OK");
 });
 
-app.listen({{#if portless}}Number(process.env.PORT) || 3000{{else}}3000{{/if}}, () => {
+app.listen(3000, () => {
 	console.log("Server is running on http://localhost:3000");
 });
 `],
@@ -15198,7 +15210,7 @@ fastify.get('/', async () => {
 	return 'OK';
 });
 
-fastify.listen({ port: {{#if portless}}Number(process.env.PORT) || 3000{{else}}3000{{/if}}{{#if (or (eq serverDeploy "docker") (eq serverDeploy "prisma"))}}, host: "0.0.0.0"{{/if}} }, (err) => {
+fastify.listen({ port: 3000{{#if (or (eq serverDeploy "docker") (eq serverDeploy "prisma"))}}, host: "0.0.0.0"{{/if}} }, (err) => {
 	if (err) {
 		fastify.log.error(err);
 		process.exit(1);
@@ -15411,7 +15423,7 @@ if (!process.env.VERCEL) {
 	serve(
 		{
 			fetch: app.fetch,
-			port: {{#if portless}}Number(process.env.PORT) || 3000{{else}}3000{{/if}},
+			port: 3000,
 		},
 		(info) => {
 			console.log(\`Server is running on http://localhost:\${info.port}\`);
@@ -15884,9 +15896,7 @@ export * from "./auth";
 {{#if (includes examples "todo")}}
 export * from "./todo";
 {{/if}}
-{{#unless (or (eq auth "better-auth") (includes examples "todo"))}}
-export {};
-{{/unless}}`],
+export {};`],
   ["db/drizzle/mysql/drizzle.config.ts.hbs", `import { defineConfig } from "drizzle-kit";
 import "varlock/auto-load";
 
@@ -21027,7 +21037,7 @@ export default function AIPage() {
         </header>
         <main className="min-h-0 flex-1">
               {(!messages || messages.length === 0) && !isLoading ? (
-                <Empty className="mx-auto h-full max-w-3xl">
+                <Empty className="mx-auto h-full max-w-3xl px-4">
                   <EmptyHeader>
                     <EmptyMedia variant="icon">
                       <MessageCircleDashedIcon />
@@ -21043,7 +21053,7 @@ export default function AIPage() {
                   <MessageScrollerViewport>
                     <MessageScrollerContent
                       aria-busy={isBusy}
-                      className="mx-auto w-full max-w-3xl"
+                      className="mx-auto w-full max-w-3xl px-4 py-6"
                     >
                       {messages.map((message) => {
                         const isUser = message.role === "user";
@@ -21081,8 +21091,8 @@ export default function AIPage() {
                           <Message align="start">
                             <MessageBody>
                               <Bubble variant="secondary">
-                                <BubbleContent className="flex items-center">
-                                  <Loader2 className="mr-2 size-3.5 animate-spin" />
+                                <BubbleContent className="flex items-center gap-2">
+                                  <Loader2 className="size-3.5 animate-spin" />
                                   <span className="shimmer">Thinking...</span>
                                 </BubbleContent>
                               </Bubble>
@@ -21113,7 +21123,7 @@ export default function AIPage() {
                     autoFocus
                     disabled={isBusy}
                   />
-                  <InputGroupAddon align="block-end">
+                  <InputGroupAddon align="block-end" className="pt-1">
                     <InputGroupButton
                       type="submit"
                       variant="default"
@@ -21265,7 +21275,7 @@ export default function AIPage() {
         </header>
         <main className="min-h-0 flex-1">
               {messages.length === 0 && !isSending ? (
-                <Empty className="mx-auto h-full max-w-3xl">
+                <Empty className="mx-auto h-full max-w-3xl px-4">
                   <EmptyHeader>
                     <EmptyMedia variant="icon">
                       <MessageCircleDashedIcon />
@@ -21281,7 +21291,7 @@ export default function AIPage() {
                   <MessageScrollerViewport>
                     <MessageScrollerContent
                       aria-busy={isSending}
-                      className="mx-auto w-full max-w-3xl"
+                      className="mx-auto w-full max-w-3xl px-4 py-6"
                     >
                       {messages.map((message) => {
                         const isUser = message.role === "user";
@@ -21326,8 +21336,8 @@ export default function AIPage() {
                           <Message align="start">
                             <MessageBody>
                               <Bubble variant="secondary">
-                                <BubbleContent className="flex items-center">
-                                  <Loader2 className="mr-2 size-3.5 animate-spin" />
+                                <BubbleContent className="flex items-center gap-2">
+                                  <Loader2 className="size-3.5 animate-spin" />
                                   <span className="shimmer">Thinking...</span>
                                 </BubbleContent>
                               </Bubble>
@@ -21358,7 +21368,7 @@ export default function AIPage() {
                     autoFocus
                     disabled={isSending}
                   />
-                  <InputGroupAddon align="block-end">
+                  <InputGroupAddon align="block-end" className="pt-1">
                     <InputGroupButton
                       type="submit"
                       variant="default"
@@ -21536,7 +21546,7 @@ export default function AI() {
         </header>
         <main className="min-h-0 flex-1">
               {(!messages || messages.length === 0) && !isLoading ? (
-                <Empty className="mx-auto h-full max-w-3xl">
+                <Empty className="mx-auto h-full max-w-3xl px-4">
                   <EmptyHeader>
                     <EmptyMedia variant="icon">
                       <MessageCircleDashedIcon />
@@ -21552,7 +21562,7 @@ export default function AI() {
                   <MessageScrollerViewport>
                     <MessageScrollerContent
                       aria-busy={isBusy}
-                      className="mx-auto w-full max-w-3xl"
+                      className="mx-auto w-full max-w-3xl px-4 py-6"
                     >
                       {messages.map((message) => {
                         const isUser = message.role === "user";
@@ -21590,8 +21600,8 @@ export default function AI() {
                           <Message align="start">
                             <MessageBody>
                               <Bubble variant="secondary">
-                                <BubbleContent className="flex items-center">
-                                  <Loader2 className="mr-2 size-3.5 animate-spin" />
+                                <BubbleContent className="flex items-center gap-2">
+                                  <Loader2 className="size-3.5 animate-spin" />
                                   <span className="shimmer">Thinking...</span>
                                 </BubbleContent>
                               </Bubble>
@@ -21622,7 +21632,7 @@ export default function AI() {
                     autoFocus
                     disabled={isBusy}
                   />
-                  <InputGroupAddon align="block-end">
+                  <InputGroupAddon align="block-end" className="pt-1">
                     <InputGroupButton
                       type="submit"
                       variant="default"
@@ -21756,7 +21766,7 @@ export default function AI() {
         </header>
         <main className="min-h-0 flex-1">
               {messages.length === 0 && !isSending ? (
-                <Empty className="mx-auto h-full max-w-3xl">
+                <Empty className="mx-auto h-full max-w-3xl px-4">
                   <EmptyHeader>
                     <EmptyMedia variant="icon">
                       <MessageCircleDashedIcon />
@@ -21772,7 +21782,7 @@ export default function AI() {
                   <MessageScrollerViewport>
                     <MessageScrollerContent
                       aria-busy={isSending}
-                      className="mx-auto w-full max-w-3xl"
+                      className="mx-auto w-full max-w-3xl px-4 py-6"
                     >
                       {messages.map((message) => {
                         const isUser = message.role === "user";
@@ -21817,8 +21827,8 @@ export default function AI() {
                           <Message align="start">
                             <MessageBody>
                               <Bubble variant="secondary">
-                                <BubbleContent className="flex items-center">
-                                  <Loader2 className="mr-2 size-3.5 animate-spin" />
+                                <BubbleContent className="flex items-center gap-2">
+                                  <Loader2 className="size-3.5 animate-spin" />
                                   <span className="shimmer">Thinking...</span>
                                 </BubbleContent>
                               </Bubble>
@@ -21849,7 +21859,7 @@ export default function AI() {
                     autoFocus
                     disabled={isSending}
                   />
-                  <InputGroupAddon align="block-end">
+                  <InputGroupAddon align="block-end" className="pt-1">
                     <InputGroupButton
                       type="submit"
                       variant="default"
@@ -22032,7 +22042,7 @@ function RouteComponent() {
         </header>
         <main className="min-h-0 flex-1">
               {(!messages || messages.length === 0) && !isLoading ? (
-                <Empty className="mx-auto h-full max-w-3xl">
+                <Empty className="mx-auto h-full max-w-3xl px-4">
                   <EmptyHeader>
                     <EmptyMedia variant="icon">
                       <MessageCircleDashedIcon />
@@ -22048,7 +22058,7 @@ function RouteComponent() {
                   <MessageScrollerViewport>
                     <MessageScrollerContent
                       aria-busy={isBusy}
-                      className="mx-auto w-full max-w-3xl"
+                      className="mx-auto w-full max-w-3xl px-4 py-6"
                     >
                       {messages.map((message) => {
                         const isUser = message.role === "user";
@@ -22086,8 +22096,8 @@ function RouteComponent() {
                           <Message align="start">
                             <MessageBody>
                               <Bubble variant="secondary">
-                                <BubbleContent className="flex items-center">
-                                  <Loader2 className="mr-2 size-3.5 animate-spin" />
+                                <BubbleContent className="flex items-center gap-2">
+                                  <Loader2 className="size-3.5 animate-spin" />
                                   <span className="shimmer">Thinking...</span>
                                 </BubbleContent>
                               </Bubble>
@@ -22118,7 +22128,7 @@ function RouteComponent() {
                     autoFocus
                     disabled={isBusy}
                   />
-                  <InputGroupAddon align="block-end">
+                  <InputGroupAddon align="block-end" className="pt-1">
                     <InputGroupButton
                       type="submit"
                       variant="default"
@@ -22259,7 +22269,7 @@ function RouteComponent() {
         </header>
         <main className="min-h-0 flex-1">
               {messages.length === 0 && !isSending ? (
-                <Empty className="mx-auto h-full max-w-3xl">
+                <Empty className="mx-auto h-full max-w-3xl px-4">
                   <EmptyHeader>
                     <EmptyMedia variant="icon">
                       <MessageCircleDashedIcon />
@@ -22275,7 +22285,7 @@ function RouteComponent() {
                   <MessageScrollerViewport>
                     <MessageScrollerContent
                       aria-busy={isSending}
-                      className="mx-auto w-full max-w-3xl"
+                      className="mx-auto w-full max-w-3xl px-4 py-6"
                     >
                       {messages.map((message) => {
                         const isUser = message.role === "user";
@@ -22320,8 +22330,8 @@ function RouteComponent() {
                           <Message align="start">
                             <MessageBody>
                               <Bubble variant="secondary">
-                                <BubbleContent className="flex items-center">
-                                  <Loader2 className="mr-2 size-3.5 animate-spin" />
+                                <BubbleContent className="flex items-center gap-2">
+                                  <Loader2 className="size-3.5 animate-spin" />
                                   <span className="shimmer">Thinking...</span>
                                 </BubbleContent>
                               </Bubble>
@@ -22352,7 +22362,7 @@ function RouteComponent() {
                     autoFocus
                     disabled={isSending}
                   />
-                  <InputGroupAddon align="block-end">
+                  <InputGroupAddon align="block-end" className="pt-1">
                     <InputGroupButton
                       type="submit"
                       variant="default"
@@ -22535,7 +22545,7 @@ function RouteComponent() {
         </header>
         <main className="min-h-0 flex-1">
               {(!messages || messages.length === 0) && !isLoading ? (
-                <Empty className="mx-auto h-full max-w-3xl">
+                <Empty className="mx-auto h-full max-w-3xl px-4">
                   <EmptyHeader>
                     <EmptyMedia variant="icon">
                       <MessageCircleDashedIcon />
@@ -22551,7 +22561,7 @@ function RouteComponent() {
                   <MessageScrollerViewport>
                     <MessageScrollerContent
                       aria-busy={isBusy}
-                      className="mx-auto w-full max-w-3xl"
+                      className="mx-auto w-full max-w-3xl px-4 py-6"
                     >
                       {messages.map((message) => {
                         const isUser = message.role === "user";
@@ -22589,8 +22599,8 @@ function RouteComponent() {
                           <Message align="start">
                             <MessageBody>
                               <Bubble variant="secondary">
-                                <BubbleContent className="flex items-center">
-                                  <Loader2 className="mr-2 size-3.5 animate-spin" />
+                                <BubbleContent className="flex items-center gap-2">
+                                  <Loader2 className="size-3.5 animate-spin" />
                                   <span className="shimmer">Thinking...</span>
                                 </BubbleContent>
                               </Bubble>
@@ -22621,7 +22631,7 @@ function RouteComponent() {
                     autoFocus
                     disabled={isBusy}
                   />
-                  <InputGroupAddon align="block-end">
+                  <InputGroupAddon align="block-end" className="pt-1">
                     <InputGroupButton
                       type="submit"
                       variant="default"
@@ -22762,7 +22772,7 @@ function RouteComponent() {
         </header>
         <main className="min-h-0 flex-1">
               {messages.length === 0 && !isSending ? (
-                <Empty className="mx-auto h-full max-w-3xl">
+                <Empty className="mx-auto h-full max-w-3xl px-4">
                   <EmptyHeader>
                     <EmptyMedia variant="icon">
                       <MessageCircleDashedIcon />
@@ -22778,7 +22788,7 @@ function RouteComponent() {
                   <MessageScrollerViewport>
                     <MessageScrollerContent
                       aria-busy={isSending}
-                      className="mx-auto w-full max-w-3xl"
+                      className="mx-auto w-full max-w-3xl px-4 py-6"
                     >
                       {messages.map((message) => {
                         const isUser = message.role === "user";
@@ -22823,8 +22833,8 @@ function RouteComponent() {
                           <Message align="start">
                             <MessageBody>
                               <Bubble variant="secondary">
-                                <BubbleContent className="flex items-center">
-                                  <Loader2 className="mr-2 size-3.5 animate-spin" />
+                                <BubbleContent className="flex items-center gap-2">
+                                  <Loader2 className="size-3.5 animate-spin" />
                                   <span className="shimmer">Thinking...</span>
                                 </BubbleContent>
                               </Bubble>
@@ -22855,7 +22865,7 @@ function RouteComponent() {
                     autoFocus
                     disabled={isSending}
                   />
-                  <InputGroupAddon align="block-end">
+                  <InputGroupAddon align="block-end" className="pt-1">
                     <InputGroupButton
                       type="submit"
                       variant="default"
@@ -30905,9 +30915,7 @@ export default defineNuxtConfig({
   },
 {{/if}}
   devServer: {
-{{#unless portless}}
     port: 3001
-{{/unless}}
   },
   {{#if (or (and (eq api "orpc") (ne backend "convex") (ne backend "none")) (and (eq webDeploy "cloudflare") (eq backend "self") (eq orm "prisma")) (and (eq backend "self") (eq database "sqlite") (ne dbSetup "d1") (ne webDeploy "cloudflare") (or (eq orm "drizzle") (eq orm "prisma"))))}}
   nitro: {
@@ -31065,7 +31073,7 @@ initOpenNextCloudflareForDev();
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev{{#unless portless}} --port 3001{{/unless}}",
+    "dev": "next dev --port 3001",
     "build": "{{#if (and (eq api "orpc") (ne backend "convex") (ne backend "none"))}}tsc -b ../../packages/api && {{/if}}next build",
     "check-types": "{{#if (and (eq api "orpc") (ne backend "convex") (ne backend "none"))}}tsc -b ../../packages/api && {{/if}}tsc --noEmit",
     "start": "next start"
@@ -31100,8 +31108,7 @@ export default config;
   ["frontend/react/next/src/app/layout.tsx.hbs", `import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "../index.css";
-{{#if shadcn.rtl}}import { DirectionProvider } from "@{{projectName}}/ui/components/direction";
-{{/if}}{{#if (eq auth "clerk")}}import { ClerkProvider } from "@clerk/nextjs";
+{{#if (eq auth "clerk")}}import { ClerkProvider } from "@clerk/nextjs";
 {{/if}}{{#if (and (eq backend "convex") (eq auth "better-auth"))}}
 import { getToken } from "@/lib/auth-server";
 {{/if}}
@@ -31131,18 +31138,16 @@ export default async function RootLayout({
 }>) {
   const token = await getToken();
   return (
-    <html lang="en" suppressHydrationWarning{{#if shadcn.rtl}} dir="rtl"{{/if}}>
+    <html lang="en" suppressHydrationWarning>
       <body
         className={\`\${geistSans.variable} \${geistMono.variable} antialiased\`}
       >
-        {{#if shadcn.rtl}}<DirectionProvider direction="rtl">
-        {{/if}}<Providers initialToken={token}>
+        <Providers initialToken={token}>
           <div className="grid grid-rows-[auto_1fr] h-svh">
             <Header />
             {children}
           </div>
-        </Providers>{{#if shadcn.rtl}}
-        </DirectionProvider>{{/if}}
+        </Providers>
       </body>
     </html>
   );
@@ -31154,12 +31159,11 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
 	return (
-		<html lang="en" suppressHydrationWarning{{#if shadcn.rtl}} dir="rtl"{{/if}}>
+		<html lang="en" suppressHydrationWarning>
 			<body
 				className={\`\${geistSans.variable} \${geistMono.variable} antialiased\`}
 			>
-				{{#if shadcn.rtl}}<DirectionProvider direction="rtl">
-				{{/if}}{{#if (eq auth "clerk")}}<ClerkProvider>
+				{{#if (eq auth "clerk")}}<ClerkProvider>
 					<Providers>
 						<div className="grid grid-rows-[auto_1fr] h-svh">
 							<Header />
@@ -31171,8 +31175,7 @@ export default function RootLayout({
 						<Header />
 						{children}
 					</div>
-				</Providers>{{/if}}{{#if shadcn.rtl}}
-				</DirectionProvider>{{/if}}
+				</Providers>{{/if}}
 			</body>
 		</html>
 	);
@@ -31228,7 +31231,7 @@ export default function Home() {
           {{#if (eq backend "convex")}}
           <div className="flex items-center gap-2">
             <div
-              className={\`h-2 w-2 rounded-full \${healthCheck === "OK" ? "bg-success" : healthCheck === undefined ? "bg-warning" : "bg-destructive"}\`}
+              className={\`h-2 w-2 rounded-full \${healthCheck === "OK" ? "bg-green-500" : healthCheck === undefined ? "bg-orange-400" : "bg-red-500"}\`}
             />
             <span className="text-sm text-muted-foreground">
               {healthCheck === undefined
@@ -31242,7 +31245,7 @@ export default function Home() {
             {{#unless (eq api "none")}}
             <div className="flex items-center gap-2">
               <div
-                className={\`h-2 w-2 rounded-full \${healthCheck.data ? "bg-success" : "bg-destructive"}\`}
+                className={\`h-2 w-2 rounded-full \${healthCheck.data ? "bg-green-500" : "bg-red-500"}\`}
               />
               <span className="text-sm text-muted-foreground">
                 {healthCheck.isLoading
@@ -31586,8 +31589,7 @@ import "./index.css";
 import Header from "./components/header";
 import { ThemeProvider } from "./components/theme-provider";
 import { Toaster } from "@{{projectName}}/ui/components/sonner";
-{{#if shadcn.rtl}}import { DirectionProvider } from "@{{projectName}}/ui/components/direction";
-{{/if}}{{#if (eq auth "clerk")}}
+{{#if (eq auth "clerk")}}
 import { ClerkProvider{{#if (or (eq backend "convex") (ne api "none"))}}, useAuth{{/if}} } from "@clerk/react-router";
 import { clerkMiddleware, rootAuthLoader } from "@clerk/react-router/server";
 {{/if}}
@@ -31655,7 +31657,7 @@ export const links: Route.LinksFunction = () => [
 
 export function Layout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en"{{#if shadcn.rtl}} dir="rtl"{{/if}} suppressHydrationWarning>
+    <html lang="en" suppressHydrationWarning>
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -31663,11 +31665,9 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <Links />
       </head>
       <body>
-        {{#if shadcn.rtl}}<DirectionProvider direction="rtl">
-        {{/if}}{children}
+        {children}
         <ScrollRestoration />
-        <Scripts />{{#if shadcn.rtl}}
-        </DirectionProvider>{{/if}}
+        <Scripts />
       </body>
     </html>
   );
@@ -31914,7 +31914,7 @@ const TITLE_TEXT = \`
     ╚═╝       ╚══════╝   ╚═╝   ╚═╝  ╚═╝ ╚═════╝╚═╝  ╚═╝
  \`;
 
-export function meta(_args: Route.MetaArgs) {
+export function meta({}: Route.MetaArgs) {
   return [{ title: "{{projectName}}" }, { name: "description", content: "{{projectName}} is a web application" }];
 }
 
@@ -31936,7 +31936,7 @@ export default function Home() {
           {{#if (eq backend "convex")}}
           <div className="flex items-center gap-2">
             <div
-              className={\`h-2 w-2 rounded-full \${healthCheck === "OK" ? "bg-success" : healthCheck === undefined ? "bg-warning" : "bg-destructive"}\`}
+              className={\`h-2 w-2 rounded-full \${healthCheck === "OK" ? "bg-green-500" : healthCheck === undefined ? "bg-orange-400" : "bg-red-500"}\`}
             />
             <span className="text-sm text-muted-foreground">
               {healthCheck === undefined
@@ -31951,7 +31951,7 @@ export default function Home() {
             <div className="flex items-center gap-2">
               <div
                 className={\`h-2 w-2 rounded-full \${
-                  healthCheck.data ? "bg-success" : "bg-destructive"
+                  healthCheck.data ? "bg-green-500" : "bg-red-500"
                 }\`}
               />
               <span className="text-sm text-muted-foreground">
@@ -32057,7 +32057,7 @@ export default defineConfig({{#if (and (or (eq webDeploy "vercel") (eq webDeploy
 }{{#if (and (or (eq webDeploy "vercel") (eq webDeploy "prisma")) (not (or (includes addons "tauri") (includes addons "electrobun"))))}}){{/if}});
 `],
   ["frontend/react/tanstack-router/index.html.hbs", `<!DOCTYPE html>
-<html lang="en"{{#if shadcn.rtl}} dir="rtl"{{/if}}>
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -32289,8 +32289,7 @@ if (!rootElement.innerHTML) {
   ["frontend/react/tanstack-router/src/routes/__root.tsx.hbs", `import Header from "@/components/header";
 import { ThemeProvider } from "@/components/theme-provider";
 import { Toaster } from "@{{projectName}}/ui/components/sonner";
-{{#if shadcn.rtl}}import { DirectionProvider } from "@{{projectName}}/ui/components/direction";
-{{/if}}{{#if (eq api "orpc")}}
+{{#if (eq api "orpc")}}
 import { link, orpc } from "@/utils/orpc";
 import type { QueryClient } from "@tanstack/react-query";
 import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
@@ -32354,8 +32353,7 @@ function RootComponent() {
   {{/if}}
 
   return (
-    {{#if shadcn.rtl}}<DirectionProvider direction="rtl">
-    {{/if}}<>
+    <>
       <HeadContent />
       {{#if (eq api "orpc")}}
         <ThemeProvider
@@ -32388,8 +32386,7 @@ function RootComponent() {
       {{#if (or (eq api "orpc") (eq api "trpc"))}}
       <ReactQueryDevtools position="bottom" buttonPosition="bottom-right" />
       {{/if}}
-    </>{{#if shadcn.rtl}}
-    </DirectionProvider>{{/if}}
+    </>
   );
 }
 `],
@@ -32447,7 +32444,7 @@ function HomeComponent() {
           {{#if (eq backend "convex")}}
           <div className="flex items-center gap-2">
             <div
-              className={\`h-2 w-2 rounded-full \${healthCheck === "OK" ? "bg-success" : healthCheck === undefined ? "bg-warning" : "bg-destructive"}\`}
+              className={\`h-2 w-2 rounded-full \${healthCheck === "OK" ? "bg-green-500" : healthCheck === undefined ? "bg-orange-400" : "bg-red-500"}\`}
             />
             <span className="text-sm text-muted-foreground">
               {healthCheck === undefined
@@ -32461,7 +32458,7 @@ function HomeComponent() {
             {{#unless (eq api "none")}}
             <div className="flex items-center gap-2">
               <div
-                className={\`h-2 w-2 rounded-full \${healthCheck.data ? "bg-success" : "bg-destructive"}\`}
+                className={\`h-2 w-2 rounded-full \${healthCheck.data ? "bg-green-500" : "bg-red-500"}\`}
               />
               <span className="text-sm text-muted-foreground">
                 {healthCheck.isLoading
@@ -32510,9 +32507,7 @@ import { defineConfig } from "{{#if (includes addons "vite-plus")}}vite-plus{{el
 
 export default defineConfig({
   server: {
-{{#unless portless}}
     port: 3001,
-{{/unless}}
   },
   resolve: {
     tsconfigPaths: true,
@@ -32741,8 +32736,7 @@ declare module "@tanstack/react-router" {
 }
 `],
   ["frontend/react/tanstack-start/src/routes/__root.tsx.hbs", `import { Toaster } from "@{{projectName}}/ui/components/sonner";
-{{#if shadcn.rtl}}import { DirectionProvider } from "@{{projectName}}/ui/components/direction";
-{{/if}}{{#unless (eq backend "convex")}} {{#unless (eq api "none")}}
+{{#unless (eq backend "convex")}} {{#unless (eq api "none")}}
 import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
 {{/unless}} {{/unless}}
 import {
@@ -32888,20 +32882,18 @@ function RootDocument() {
   return (
     <ClerkProvider>
       <ConvexProviderWithClerk client={context.convexQueryClient.convexClient} useAuth={useAuth}>
-        <html lang="en" className="dark"{{#if shadcn.rtl}} dir="rtl"{{/if}}>
+        <html lang="en" className="dark">
           <head>
             <HeadContent />
           </head>
           <body>
-            {{#if shadcn.rtl}}<DirectionProvider direction="rtl">
-            {{/if}}<div className="grid h-svh grid-rows-[auto_1fr]">
+            <div className="grid h-svh grid-rows-[auto_1fr]">
               <Header />
               <Outlet />
             </div>
             <Toaster richColors />
             <TanStackRouterDevtools position="bottom-left" />
-            <Scripts />{{#if shadcn.rtl}}
-            </DirectionProvider>{{/if}}
+            <Scripts />
           </body>
         </html>
       </ConvexProviderWithClerk>
@@ -32915,20 +32907,18 @@ function RootDocument() {
       authClient={authClient}
       initialToken={context.token}
     >
-      <html lang="en" className="dark"{{#if shadcn.rtl}} dir="rtl"{{/if}}>
+      <html lang="en" className="dark">
         <head>
           <HeadContent />
         </head>
         <body>
-          {{#if shadcn.rtl}}<DirectionProvider direction="rtl">
-          {{/if}}<div className="grid h-svh grid-rows-[auto_1fr]">
+          <div className="grid h-svh grid-rows-[auto_1fr]">
             <Header />
             <Outlet />
           </div>
           <Toaster richColors />
           <TanStackRouterDevtools position="bottom-left" />
-          <Scripts />{{#if shadcn.rtl}}
-          </DirectionProvider>{{/if}}
+          <Scripts />
         </body>
       </html>
     </ConvexBetterAuthProvider>
@@ -32939,13 +32929,12 @@ function RootDocument() {
       {{#unless (eq api "none")}}
       <ClerkApiAuthBridge />
       {{/unless}}
-      <html lang="en" className="dark"{{#if shadcn.rtl}} dir="rtl"{{/if}}>
+      <html lang="en" className="dark">
         <head>
           <HeadContent />
         </head>
         <body>
-          {{#if shadcn.rtl}}<DirectionProvider direction="rtl">
-          {{/if}}<div className="grid h-svh grid-rows-[auto_1fr]">
+          <div className="grid h-svh grid-rows-[auto_1fr]">
             <Header />
             <Outlet />
           </div>
@@ -32954,8 +32943,7 @@ function RootDocument() {
           {{#unless (eq api "none")}}
           <ReactQueryDevtools position="bottom" buttonPosition="bottom-right" />
           {{/unless}}
-          <Scripts />{{#if shadcn.rtl}}
-          </DirectionProvider>{{/if}}
+          <Scripts />
         </body>
       </html>
     </ClerkProvider>
@@ -32964,33 +32952,30 @@ function RootDocument() {
   const { convexQueryClient } = Route.useRouteContext();
   return (
     <ConvexProvider client={convexQueryClient.convexClient}>
-      <html lang="en" className="dark"{{#if shadcn.rtl}} dir="rtl"{{/if}}>
+      <html lang="en" className="dark">
         <head>
           <HeadContent />
         </head>
         <body>
-          {{#if shadcn.rtl}}<DirectionProvider direction="rtl">
-          {{/if}}<div className="grid h-svh grid-rows-[auto_1fr]">
+          <div className="grid h-svh grid-rows-[auto_1fr]">
             <Header />
             <Outlet />
           </div>
           <Toaster richColors />
           <TanStackRouterDevtools position="bottom-left" />
-          <Scripts />{{#if shadcn.rtl}}
-          </DirectionProvider>{{/if}}
+          <Scripts />
         </body>
       </html>
     </ConvexProvider>
   );
   {{else}}
   return (
-    <html lang="en" className="dark"{{#if shadcn.rtl}} dir="rtl"{{/if}}>
+    <html lang="en" className="dark">
       <head>
         <HeadContent />
       </head>
       <body>
-        {{#if shadcn.rtl}}<DirectionProvider direction="rtl">
-        {{/if}}<div className="grid h-svh grid-rows-[auto_1fr]">
+        <div className="grid h-svh grid-rows-[auto_1fr]">
           <Header />
           <Outlet />
         </div>
@@ -32999,8 +32984,7 @@ function RootDocument() {
         {{#unless (eq api "none")}}
         <ReactQueryDevtools position="bottom" buttonPosition="bottom-right" />
         {{/unless}}
-        <Scripts />{{#if shadcn.rtl}}
-        </DirectionProvider>{{/if}}
+        <Scripts />
       </body>
     </html>
   );
@@ -33061,7 +33045,7 @@ function HomeComponent() {
           {{#if (eq backend "convex")}}
           <div className="flex items-center gap-2">
             <div
-              className={\`h-2 w-2 rounded-full \${healthCheck.data === "OK" ? "bg-success" : healthCheck.isLoading ? "bg-warning" : "bg-destructive"}\`}
+              className={\`h-2 w-2 rounded-full \${healthCheck.data === "OK" ? "bg-green-500" : healthCheck.isLoading ? "bg-orange-400" : "bg-red-500"}\`}
             />
             <span className="text-muted-foreground text-sm">
               {healthCheck.isLoading
@@ -33075,7 +33059,7 @@ function HomeComponent() {
             {{#unless (eq api "none")}}
             <div className="flex items-center gap-2">
               <div
-                className={\`h-2 w-2 rounded-full \${healthCheck.data ? "bg-success" : "bg-destructive"}\`}
+                className={\`h-2 w-2 rounded-full \${healthCheck.data ? "bg-green-500" : "bg-red-500"}\`}
               />
               <span className="text-muted-foreground text-sm">
                 {healthCheck.isLoading
@@ -33145,9 +33129,7 @@ const prismaWasm =
 
 export default defineConfig({
   server: {
-{{#unless portless}}
     port: 3001,
-{{/unless}}
   },
 {{#if (and (eq backend "self") (or (eq webDeploy "cloudflare") (eq payments "polar")))}}
   build: {
@@ -33714,9 +33696,7 @@ export default defineConfig({
     tailwindcss(),
   ],
   server: {
-{{#unless portless}}
     port: 3001,
-{{/unless}}
   },
 {{#if (or (eq webDeploy "cloudflare") (and (eq payments "polar") (eq backend "self")))}}
   build: {
@@ -34160,6 +34140,606 @@ export default defineConfig({
     ]
   }
 }`],
+  ["packages/email/base/src/index.ts.hbs", `{{#if (eq emailRenderer "react-email")}}
+export * from "./render";
+{{/if}}
+{{#if (ne emailDeploy "none")}}
+export * from "./send";
+{{/if}}
+`],
+  ["packages/email/deploy/cloudflare/src/send.ts.hbs", `export type EmailAddress = string | string[];
+
+export type EmailMessage = {
+  from: string;
+  to: EmailAddress;
+  subject: string;
+  html?: string;
+  text?: string;
+  cc?: EmailAddress;
+  bcc?: EmailAddress;
+  replyTo?: string;
+};
+
+export type CloudflareEmailBinding = {
+  send(message: EmailMessage): Promise<unknown>;
+};
+
+export type CloudflareEmailEnv = {
+  EMAIL: CloudflareEmailBinding;
+};
+
+export type CloudflareEmailSender = {
+  send(message: EmailMessage): Promise<void>;
+};
+
+export function createCloudflareEmailSender(env: CloudflareEmailEnv): CloudflareEmailSender {
+  return {
+    async send(message: EmailMessage): Promise<void> {
+      await env.EMAIL.send(message);
+    },
+  };
+}
+`],
+  ["packages/email/deploy/ses/src/send.ts.hbs", `import { SendEmailCommand, SESv2Client } from "@aws-sdk/client-sesv2";
+
+export type EmailAddress = string | string[];
+
+export type SesEmailMessage = {
+  from?: string;
+  to: EmailAddress;
+  subject: string;
+  html?: string;
+  text?: string;
+  cc?: EmailAddress;
+  bcc?: EmailAddress;
+  replyTo?: string;
+};
+
+export type SesEmailSenderConfig = {
+  region?: string;
+  from?: string;
+  client?: SESv2Client;
+};
+
+export type SesEmailSender = {
+  send(message: SesEmailMessage): Promise<void>;
+};
+
+function readEnv(key: string): string | undefined {
+  const runtime = globalThis as { process?: { env?: Record<string, string | undefined> } };
+  return runtime.process?.env?.[key];
+}
+
+function toAddressList(value: EmailAddress | undefined): string[] | undefined {
+  if (!value) return undefined;
+  return Array.isArray(value) ? value : [value];
+}
+
+export function createSesEmailSender(config: SesEmailSenderConfig = {}): SesEmailSender {
+  const region = config.region ?? readEnv("AWS_REGION");
+  const defaultFrom = config.from ?? readEnv("EMAIL_FROM");
+  const client = config.client ?? new SESv2Client({ region });
+
+  return {
+    async send(message: SesEmailMessage): Promise<void> {
+      const from = message.from ?? defaultFrom;
+      if (!from) {
+        throw new Error("EMAIL_FROM is required to send email through SES");
+      }
+
+      const to = toAddressList(message.to);
+      if (!to || to.length === 0) {
+        throw new Error("At least one recipient is required to send email through SES");
+      }
+
+      await client.send(
+        new SendEmailCommand({
+          FromEmailAddress: from,
+          Destination: {
+            ToAddresses: to,
+            CcAddresses: toAddressList(message.cc),
+            BccAddresses: toAddressList(message.bcc),
+          },
+          ReplyToAddresses: message.replyTo ? [message.replyTo] : undefined,
+          Content: {
+            Simple: {
+              Subject: { Data: message.subject },
+              Body: {
+                Html: message.html ? { Data: message.html } : undefined,
+                Text: message.text ? { Data: message.text } : undefined,
+              },
+            },
+          },
+        }),
+      );
+    },
+  };
+}
+`],
+  ["packages/email/package.json.hbs", `{
+  "name": "@{{projectName}}/email",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"{{#if (eq emailRenderer "react-email")}},
+    "./render": "./src/render.ts",
+    "./templates/*": "./src/templates/*.tsx",
+    "./components/*": "./src/components/*.tsx"{{/if}}{{#if (ne emailDeploy "none")}},
+    "./send": "./src/send.ts"{{/if}}
+  },
+  "dependencies": {
+{{#if (eq emailRenderer "react-email")}}
+    "react-email": "^6.11.0",
+    "react": "^19.2.8",
+    "react-dom": "^19.2.8"{{#if (eq emailDeploy "ses")}},{{/if}}
+{{/if}}{{#if (eq emailDeploy "ses")}}
+    "@aws-sdk/client-sesv2": "^3.910.0"
+{{/if}}
+  },
+  "devDependencies": {
+{{#if (eq emailRenderer "react-email")}}
+    "@types/react": "^19.2.18",
+    "@types/react-dom": "^19.2.7",
+{{/if}}
+    "typescript": "^6.0.3"
+  },
+  "scripts": {
+    "check-types": "tsc --noEmit"
+  }
+}
+`],
+  ["packages/email/render/src/components/button.tsx.hbs", `import { Button as EmailButton } from "react-email";
+import type { CSSProperties, ReactNode } from "react";
+
+export type ButtonVariant = "default" | "secondary" | "outline" | "ghost" | "destructive" | "link";
+export type ButtonSize = "default" | "sm" | "lg";
+
+const baseStyle: CSSProperties = {
+  display: "inline-block",
+  borderRadius: "6px",
+  fontSize: "14px",
+  fontWeight: 600,
+  lineHeight: "1",
+  textDecoration: "none",
+  textAlign: "center",
+};
+
+const variantStyles = {
+  default: { backgroundColor: "#18181b", color: "#fafafa" },
+  secondary: { backgroundColor: "#f4f4f5", color: "#18181b" },
+  outline: { backgroundColor: "transparent", color: "#18181b", border: "1px solid #d4d4d8" },
+  ghost: { backgroundColor: "transparent", color: "#18181b" },
+  destructive: { backgroundColor: "#dc2626", color: "#fafafa" },
+  link: { backgroundColor: "transparent", color: "#2563eb", textDecoration: "underline" },
+} satisfies Record<ButtonVariant, CSSProperties>;
+
+const sizeStyles = {
+  default: { paddingTop: "10px", paddingBottom: "10px", paddingLeft: "20px", paddingRight: "20px" },
+  sm: {
+    paddingTop: "8px",
+    paddingBottom: "8px",
+    paddingLeft: "14px",
+    paddingRight: "14px",
+    fontSize: "13px",
+  },
+  lg: {
+    paddingTop: "12px",
+    paddingBottom: "12px",
+    paddingLeft: "24px",
+    paddingRight: "24px",
+    fontSize: "15px",
+  },
+} satisfies Record<ButtonSize, CSSProperties>;
+
+export type ButtonProps = {
+  children: ReactNode;
+  href?: string;
+  variant?: ButtonVariant;
+  size?: ButtonSize;
+  style?: CSSProperties;
+};
+
+export function Button({
+  children,
+  href,
+  variant = "default",
+  size = "default",
+  style,
+}: ButtonProps) {
+  const computedStyle = {
+    ...baseStyle,
+    ...variantStyles[variant],
+    ...sizeStyles[size],
+    ...style,
+  };
+
+  return (
+    <EmailButton href={href} style={computedStyle}>
+      {children}
+    </EmailButton>
+  );
+}
+`],
+  ["packages/email/render/src/components/card.tsx.hbs", `import { Heading, Section, Text } from "react-email";
+import type { CSSProperties, ReactNode } from "react";
+
+export type CardProps = {
+  children: ReactNode;
+  style?: CSSProperties;
+};
+
+export function Card({ children, style }: CardProps) {
+  const cardStyle = {
+    backgroundColor: "#ffffff",
+    border: "1px solid #e4e4e7",
+    borderRadius: "8px",
+    paddingTop: "24px",
+    paddingBottom: "24px",
+    paddingLeft: "24px",
+    paddingRight: "24px",
+    ...style,
+  };
+
+  return <Section style={cardStyle}>{children}</Section>;
+}
+
+export function CardHeader({ children, style }: CardProps) {
+  return (
+    <Section style=\\{{ marginBottom: "16px", ...style }}>{children}</Section>
+  );
+}
+
+export function CardTitle({ children, style }: CardProps) {
+  return (
+    <Heading
+      as="h2"
+      style=\\{{ margin: "0 0 4px", fontSize: "18px", fontWeight: 600, color: "#18181b", ...style }}
+    >
+      {children}
+    </Heading>
+  );
+}
+
+export function CardDescription({ children, style }: CardProps) {
+  return (
+    <Text style=\\{{ margin: 0, fontSize: "14px", lineHeight: "20px", color: "#71717a", ...style }}>
+      {children}
+    </Text>
+  );
+}
+
+export function CardContent({ children, style }: CardProps) {
+  return <Section style=\\{{ margin: "16px 0", ...style }}>{children}</Section>;
+}
+
+export function CardFooter({ children, style }: CardProps) {
+  return (
+    <Section style=\\{{ borderTop: "1px solid #e4e4e7", paddingTop: "16px", ...style }}>
+      {children}
+    </Section>
+  );
+}
+`],
+  ["packages/email/render/src/components/index.ts.hbs", `export * from "./button";
+export * from "./card";
+export * from "./input";
+export * from "./label";
+export * from "./textarea";
+`],
+  ["packages/email/render/src/components/input.tsx.hbs", `import { Section, Text } from "react-email";
+import type { CSSProperties } from "react";
+
+export type InputProps = {
+  value?: string;
+  placeholder?: string;
+  style?: CSSProperties;
+};
+
+export function Input({ value, placeholder, style }: InputProps) {
+  const inputStyle = {
+    border: "1px solid #d4d4d8",
+    borderRadius: "6px",
+    paddingTop: "10px",
+    paddingBottom: "10px",
+    paddingLeft: "12px",
+    paddingRight: "12px",
+    ...style,
+  };
+
+  return (
+    <Section style={inputStyle}>
+      <Text style=\\{{ margin: 0, fontSize: "14px", color: value ? "#18181b" : "#a1a1aa" }}>
+        {value || placeholder || ""}
+      </Text>
+    </Section>
+  );
+}
+`],
+  ["packages/email/render/src/components/label.tsx.hbs", `import { Text } from "react-email";
+import type { CSSProperties, ReactNode } from "react";
+
+export type LabelProps = {
+  children: ReactNode;
+  style?: CSSProperties;
+};
+
+export function Label({ children, style }: LabelProps) {
+  const labelStyle = {
+    margin: "0 0 6px",
+    fontSize: "12px",
+    fontWeight: 600,
+    color: "#3f3f46",
+    ...style,
+  };
+
+  return <Text style={labelStyle}>{children}</Text>;
+}
+`],
+  ["packages/email/render/src/components/textarea.tsx.hbs", `import { Section, Text } from "react-email";
+import type { CSSProperties } from "react";
+
+export type TextareaProps = {
+  value?: string;
+  placeholder?: string;
+  rows?: number;
+  style?: CSSProperties;
+};
+
+export function Textarea({ value, placeholder, rows = 4, style }: TextareaProps) {
+  const textareaStyle = {
+    border: "1px solid #d4d4d8",
+    borderRadius: "6px",
+    paddingTop: "10px",
+    paddingBottom: "10px",
+    paddingLeft: "12px",
+    paddingRight: "12px",
+    ...style,
+  };
+
+  return (
+    <Section style={textareaStyle}>
+      <Text
+        style=\\{{ margin: 0, fontSize: "14px", lineHeight: "20px", minHeight: \`\${rows * 20}px\`, color: value ? "#18181b" : "#a1a1aa" }}
+      >
+        {value || placeholder || ""}
+      </Text>
+    </Section>
+  );
+}
+`],
+  ["packages/email/render/src/render.ts.hbs", `import { render, toPlainText } from "react-email";
+import type { ReactElement } from "react";
+
+import { ResetPasswordEmail } from "./templates/reset-password";
+import { VerifyEmail } from "./templates/verify-email";
+import { WelcomeEmail } from "./templates/welcome";
+
+export { render, toPlainText };
+
+export type RenderedEmail = {
+  html: string;
+  text: string;
+};
+
+export async function renderEmail(element: ReactElement): Promise<RenderedEmail> {
+  const html = await render(element);
+  const text = await render(element, { plainText: true });
+  return { html, text };
+}
+
+export function renderHtml(element: ReactElement): Promise<string> {
+  return render(element);
+}
+
+export function renderText(element: ReactElement): Promise<string> {
+  return render(element, { plainText: true });
+}
+
+export const emailTemplates = [
+  { id: "welcome", name: "Welcome", component: WelcomeEmail },
+  { id: "verify-email", name: "Verify email", component: VerifyEmail },
+  { id: "reset-password", name: "Reset password", component: ResetPasswordEmail },
+] as const;
+
+export type EmailTemplate = (typeof emailTemplates)[number];
+export type EmailTemplateId = EmailTemplate["id"];
+`],
+  ["packages/email/render/src/templates/index.ts.hbs", `export * from "./reset-password";
+export * from "./verify-email";
+export * from "./welcome";
+`],
+  ["packages/email/render/src/templates/reset-password.tsx.hbs", `import { Body, Container, Head, Hr, Html, Preview, Text } from "react-email";
+
+import { Button } from "../components/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from "../components/card";
+
+export type ResetPasswordEmailProps = {
+  name: string;
+  url: string;
+  expiresIn?: string;
+};
+
+export function ResetPasswordEmail({
+  name,
+  url,
+  expiresIn = "1 hour",
+}: ResetPasswordEmailProps) {
+  return (
+    <Html>
+      <Head />
+      <Preview>Reset your password</Preview>
+      <Body
+        style=\\{{ backgroundColor: "#f4f4f5", margin: 0, padding: "24px 0", fontFamily: "Arial, Helvetica, sans-serif" }}
+      >
+        <Container style=\\{{ maxWidth: "560px", margin: "0 auto" }}>
+          <Card>
+            <CardHeader>
+              <CardTitle>Reset your password</CardTitle>
+              <CardDescription>Hi {name}, we received a request to reset your password.</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <Text style=\\{{ margin: 0, fontSize: "14px", lineHeight: "22px", color: "#3f3f46" }}>
+                This link expires in {expiresIn}. If you did not request a reset, no action is
+                needed.
+              </Text>
+            </CardContent>
+            <CardFooter>
+              <Button href={url}>Reset password</Button>
+            </CardFooter>
+          </Card>
+          <Hr style=\\{{ borderColor: "#e4e4e7", margin: "24px 0" }} />
+          <Text style=\\{{ margin: 0, fontSize: "12px", color: "#71717a", textAlign: "center" }}>
+            For your security, never share this link with anyone.
+          </Text>
+        </Container>
+      </Body>
+    </Html>
+  );
+}
+
+export default ResetPasswordEmail;
+`],
+  ["packages/email/render/src/templates/verify-email.tsx.hbs", `import { Body, Container, Head, Heading, Hr, Html, Preview, Section, Text } from "react-email";
+
+import { Button } from "../components/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from "../components/card";
+
+export type VerifyEmailProps = {
+  name: string;
+  url: string;
+  otp?: string;
+  expiresIn?: string;
+};
+
+export function VerifyEmail({ name, url, otp, expiresIn = "10 minutes" }: VerifyEmailProps) {
+  return (
+    <Html>
+      <Head />
+      <Preview>Verify your email address</Preview>
+      <Body
+        style=\\{{ backgroundColor: "#f4f4f5", margin: 0, padding: "24px 0", fontFamily: "Arial, Helvetica, sans-serif" }}
+      >
+        <Container style=\\{{ maxWidth: "560px", margin: "0 auto" }}>
+          <Card>
+            <CardHeader>
+              <CardTitle>Verify your email</CardTitle>
+              <CardDescription>Hi {name}, confirm your email address to continue.</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <Text style=\\{{ margin: 0, fontSize: "14px", lineHeight: "22px", color: "#3f3f46" }}>
+                This link expires in {expiresIn}.
+              </Text>
+              {otp ? (
+                <Section
+                  style=\\{{ marginTop: "16px", backgroundColor: "#f4f4f5", borderRadius: "6px", paddingTop: "16px", paddingBottom: "16px", textAlign: "center" }}
+                >
+                  <Heading
+                    as="h2"
+                    style=\\{{ margin: 0, fontSize: "24px", letterSpacing: "6px", color: "#18181b" }}
+                  >
+                    {otp}
+                  </Heading>
+                </Section>
+              ) : null}
+            </CardContent>
+            <CardFooter>
+              <Button href={url}>Verify email</Button>
+            </CardFooter>
+          </Card>
+          <Hr style=\\{{ borderColor: "#e4e4e7", margin: "24px 0" }} />
+          <Text style=\\{{ margin: 0, fontSize: "12px", color: "#71717a", textAlign: "center" }}>
+            If you did not request this, you can safely ignore this email.
+          </Text>
+        </Container>
+      </Body>
+    </Html>
+  );
+}
+
+export default VerifyEmail;
+`],
+  ["packages/email/render/src/templates/welcome.tsx.hbs", `import { Body, Container, Head, Hr, Html, Preview, Text } from "react-email";
+
+import { Button } from "../components/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from "../components/card";
+
+export type WelcomeEmailProps = {
+  name: string;
+  url: string;
+  productName?: string;
+};
+
+export function WelcomeEmail({ name, url, productName = "Better T Stack" }: WelcomeEmailProps) {
+  return (
+    <Html>
+      <Head />
+      <Preview>Welcome to {productName}</Preview>
+      <Body
+        style=\\{{ backgroundColor: "#f4f4f5", margin: 0, padding: "24px 0", fontFamily: "Arial, Helvetica, sans-serif" }}
+      >
+        <Container style=\\{{ maxWidth: "560px", margin: "0 auto" }}>
+          <Card>
+            <CardHeader>
+              <CardTitle>Welcome, {name}</CardTitle>
+              <CardDescription>Your account is ready to go.</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <Text style=\\{{ margin: 0, fontSize: "14px", lineHeight: "22px", color: "#3f3f46" }}>
+                Thanks for signing up for {productName}. Use the button below to get started.
+              </Text>
+            </CardContent>
+            <CardFooter>
+              <Button href={url}>Get started</Button>
+            </CardFooter>
+          </Card>
+          <Hr style=\\{{ borderColor: "#e4e4e7", margin: "24px 0" }} />
+          <Text style=\\{{ margin: 0, fontSize: "12px", color: "#71717a", textAlign: "center" }}>
+            If you did not create an account, you can safely ignore this email.
+          </Text>
+        </Container>
+      </Body>
+    </Html>
+  );
+}
+
+export default WelcomeEmail;
+`],
+  ["packages/email/tsconfig.json.hbs", `{
+  "extends": "@{{projectName}}/config/tsconfig.base.json",
+  "compilerOptions": {
+    "jsx": "react-jsx",
+    "lib": ["ESNext", "DOM", "DOM.Iterable"],
+    "types": [],
+    "paths": {
+      "@{{projectName}}/email/*": ["./src/*"]
+    }
+  },
+  "include": ["src/**/*.ts", "src/**/*.tsx"],
+  "exclude": ["node_modules"]
+}
+`],
   ["packages/infra/package.json.hbs", `{
   "name": "@{{projectName}}/infra",
   "private": true,
@@ -35834,8 +36414,6 @@ export { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider }
   --accent: oklch(0.97 0 0);
   --accent-foreground: oklch(0.205 0 0);
   --destructive: oklch(0.58 0.22 27);
-  --success: oklch(0.723 0.192 149.579);
-  --warning: oklch(0.75 0.183 55.934);
   --border: oklch(0.922 0 0);
   --input: oklch(0.922 0 0);
   --ring: oklch(0.708 0 0);
@@ -35871,8 +36449,6 @@ export { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider }
   --accent: oklch(0.371 0 0);
   --accent-foreground: oklch(0.985 0 0);
   --destructive: oklch(0.704 0.191 22.216);
-  --success: oklch(0.792 0.209 151.711);
-  --warning: oklch(0.828 0.189 84.429);
   --border: oklch(1 0 0 / 10%);
   --input: oklch(1 0 0 / 15%);
   --ring: oklch(0.556 0 0);
@@ -35910,8 +36486,6 @@ export { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider }
   --color-input: var(--input);
   --color-border: var(--border);
   --color-destructive: var(--destructive);
-  --color-success: var(--success);
-  --color-warning: var(--warning);
   --color-accent-foreground: var(--accent-foreground);
   --color-accent: var(--accent);
   --color-muted-foreground: var(--muted-foreground);
@@ -36163,4 +36737,4 @@ export default function Success() {
 `]
 ]);
 
-export const TEMPLATE_COUNT = 544;
+export const TEMPLATE_COUNT = 560;
