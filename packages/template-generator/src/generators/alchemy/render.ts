@@ -1,12 +1,7 @@
 import type { ProjectConfig } from "@better-t-stack/types";
 
 import type { VirtualFileSystem } from "../../core/virtual-fs";
-import {
-  hasAddonRenderers,
-  writeAddonImports,
-  writeAddonResources,
-  writeAddonStackResources,
-} from "./addons";
+import { writeAddonImports, writeAddonResources, writeAddonStackResources } from "./addons";
 import { writeAwsNetworkResources } from "./aws";
 import { writeDatabaseResources } from "./database";
 import { writeEmailResources } from "./email";
@@ -254,6 +249,7 @@ export function generateAlchemyRun(config: ProjectConfig): string {
   }
   writeObservabilityResources(writer, plan);
   if (plan.hasAxiom) writer.blankLine();
+  if (writeAddonResources(writer, plan)) writer.blankLine();
   writeAddonResources(writer, plan);
   if (hasAddonRenderers(plan)) writer.blankLine();
   writeTurnstileResources(writer, plan);
