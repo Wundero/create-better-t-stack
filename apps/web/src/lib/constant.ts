@@ -835,6 +835,10 @@ export const PRESET_TEMPLATES: {
       serverDeploy: "none",
       yolo: "false",
       portless: "false",
+      shadcnPreset: "",
+      shadcnBase: "baseui",
+      shadcnRtl: false,
+      shadcnPointer: false,
     },
   },
   {
@@ -861,7 +865,6 @@ export const PRESET_TEMPLATES: {
       webDeploy: "none",
       serverDeploy: "none",
       yolo: "false",
-      portless: "false",
     },
   },
   {
@@ -888,7 +891,6 @@ export const PRESET_TEMPLATES: {
       webDeploy: "none",
       serverDeploy: "none",
       yolo: "false",
-      portless: "false",
     },
   },
   {
@@ -915,7 +917,6 @@ export const PRESET_TEMPLATES: {
       webDeploy: "none",
       serverDeploy: "none",
       yolo: "false",
-      portless: "false",
     },
   },
 ];
@@ -941,6 +942,10 @@ export const DEFAULT_STACK: StackState = {
   serverDeploy: "none",
   yolo: "false",
   portless: "false",
+  shadcnPreset: "",
+  shadcnBase: "baseui",
+  shadcnRtl: false,
+  shadcnPointer: false,
 };
 
 export const isStackDefault = <K extends keyof StackState>(
