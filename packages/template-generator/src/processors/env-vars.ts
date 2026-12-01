@@ -138,6 +138,7 @@ function buildClientVars(
   auth: ProjectConfig["auth"],
   webDeploy: ProjectConfig["webDeploy"],
   serverDeploy: ProjectConfig["serverDeploy"],
+  addons: ProjectConfig["addons"],
 ): EnvVariable[] {
   const hasNextJs = frontend.includes("next");
   const hasReactRouter = frontend.includes("react-router");
@@ -200,6 +201,21 @@ function buildClientVars(
         condition: true,
       });
     }
+  }
+
+  if (addons.includes("turnstile")) {
+    const sitekeyPrefix = hasNextJs
+      ? "NEXT_PUBLIC_"
+      : frontend.includes("nuxt")
+        ? "NUXT_PUBLIC_"
+        : frontend.includes("svelte") || frontend.includes("astro")
+          ? "PUBLIC_"
+          : "VITE_";
+    vars.push({
+      key: `${sitekeyPrefix}TURNSTILE_SITE_KEY`,
+      value: "1x00000000000000000000AA",
+      condition: true,
+    });
   }
 
   return vars;
@@ -442,6 +458,7 @@ function buildServerVars(
   payments: ProjectConfig["payments"],
   examples: ProjectConfig["examples"],
   emailDeploy: ProjectConfig["emailDeploy"],
+  addons: ProjectConfig["addons"],
 ): EnvVariable[] {
   const hasReactRouter = frontend.includes("react-router");
   const hasSvelte = frontend.includes("svelte");
@@ -590,6 +607,16 @@ function buildServerVars(
       value: databaseUrl,
       condition: database !== "none" && dbSetup === "none",
     },
+    {
+      key: "TURNSTILE_DOMAINS",
+      value: "localhost,127.0.0.1",
+      condition: addons.includes("turnstile"),
+    },
+    {
+      key: "TURNSTILE_SECRET_KEY",
+      value: "1x0000000000000000000000000000000AA",
+      condition: addons.includes("turnstile"),
+    },
   ];
 }
 
@@ -607,6 +634,7 @@ export function processEnvVariables(vfs: VirtualFileSystem, config: ProjectConfi
     serverDeploy,
     runtime,
     payments,
+    addons,
   } = config;
 
   const hasReactRouter = frontend.includes("react-router");
@@ -632,7 +660,7 @@ export function processEnvVariables(vfs: VirtualFileSystem, config: ProjectConfi
     const clientDir = "apps/web";
     if (vfs.directoryExists(clientDir)) {
       const envPath = `${clientDir}/.env`;
-      const clientVars = buildClientVars(frontend, backend, auth, webDeploy, serverDeploy);
+      const clientVars = buildClientVars(frontend, backend, auth, webDeploy, serverDeploy, addons);
       writeEnvFile(vfs, envPath, clientVars);
     }
   }
@@ -731,6 +759,7 @@ export function processEnvVariables(vfs: VirtualFileSystem, config: ProjectConfi
     payments,
     examples,
     config.emailDeploy,
+    addons,
   );
 
   if (backend === "self") {

@@ -21,6 +21,7 @@ export async function processDeployTemplates(
     ["cloudflare", "prisma"].includes(config.serverDeploy) ||
     config.addons.includes("axiom") ||
     config.emailDeploy === "ses"
+    config.addons.includes("turnstile")
   ) {
     processTemplatesFromPrefix(vfs, templates, "packages/infra", "packages/infra", config);
     processAlchemyRun(vfs, config);
