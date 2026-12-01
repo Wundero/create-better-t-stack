@@ -2,6 +2,181 @@
 // Run 'bun run generate-templates' to regenerate
 
 export const EMBEDDED_TEMPLATES: Map<string, string> = new Map([
+  ["addons/aws-bedrock/apps/server/src/aws/bedrock.ts", `import { createAmazonBedrock } from "@ai-sdk/amazon-bedrock";
+import { generateText } from "ai";
+
+const bedrock = createAmazonBedrock({
+  region: process.env.AWS_REGION ?? "us-east-1",
+});
+
+export function askBedrock(prompt: string) {
+  return generateText({
+    model: bedrock(process.env.BEDROCK_MODEL_ID ?? "us.amazon.nova-lite-v1:0"),
+    prompt,
+  });
+}
+`],
+  ["addons/aws-cloudfront/apps/server/src/aws/cloudfront.ts.hbs", `{{#unless (includes addons "aws-s3")}}
+import { PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
+
+const client = new S3Client({});
+
+export function uploadAsset(key: string, body: string) {
+  return client.send(
+    new PutObjectCommand({
+      Bucket: process.env.CLOUDFRONT_BUCKET_NAME!,
+      Key: key,
+      Body: body,
+    }),
+  );
+}
+{{/unless}}
+
+export const cdn = {
+  distributionId: process.env.CLOUDFRONT_DISTRIBUTION_ID!,
+  url: process.env.CLOUDFRONT_URL!,
+};
+`],
+  ["addons/aws-elasticache/apps/server/src/aws/elasticache.ts", `import Redis from "ioredis";
+
+export function createCacheClient() {
+  return new Redis({
+    host: process.env.ELASTICACHE_HOST!,
+    port: Number(process.env.ELASTICACHE_PORT ?? 6379),
+    tls: process.env.ELASTICACHE_TLS === "true" ? {} : undefined,
+    maxRetriesPerRequest: 2,
+  });
+}
+`],
+  ["addons/aws-eventbridge/apps/server/src/aws/eventbridge.ts.hbs", `import { EventBridgeClient, PutEventsCommand } from "@aws-sdk/client-eventbridge";
+
+type JsonValue = string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue };
+
+const client = new EventBridgeClient({});
+
+export function emitEvent(detailType: string, detail: JsonValue) {
+  return client.send(
+    new PutEventsCommand({
+      Entries: [
+        {
+          EventBusName: process.env.EVENT_BUS_NAME!,
+          Source: "{{projectName}}.app",
+          DetailType: detailType,
+          Detail: JSON.stringify(detail),
+        },
+      ],
+    }),
+  );
+}
+`],
+  ["addons/aws-kinesis/apps/server/src/aws/kinesis.ts", `import { KinesisClient, PutRecordCommand } from "@aws-sdk/client-kinesis";
+
+type JsonValue = string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue };
+
+const client = new KinesisClient({});
+const encoder = new TextEncoder();
+
+export function putRecord(partitionKey: string, data: JsonValue) {
+  return client.send(
+    new PutRecordCommand({
+      StreamName: process.env.KINESIS_STREAM_NAME!,
+      PartitionKey: partitionKey,
+      Data: encoder.encode(JSON.stringify(data)),
+    }),
+  );
+}
+`],
+  ["addons/aws-lambda-microvm/apps/server/src/aws/microvm.ts", `import { LambdaMicrovmsClient, RunMicrovmCommand } from "@aws-sdk/client-lambda-microvms";
+
+const client = new LambdaMicrovmsClient({});
+
+export function runSandbox() {
+  return client.send(
+    new RunMicrovmCommand({
+      imageIdentifier: process.env.MICROVM_IMAGE_ARN!,
+      idlePolicy: {
+        maxIdleDurationSeconds: 900,
+        suspendedDurationSeconds: 300,
+        autoResumeEnabled: true,
+      },
+    }),
+  );
+}
+`],
+  ["addons/aws-lambda-microvm/apps/server/src/aws/microvm/Dockerfile", `FROM public.ecr.aws/lambda/microvms:al2023-minimal
+
+RUN dnf install -y nodejs && dnf clean all
+
+WORKDIR /app
+COPY server.mjs /app/server.mjs
+
+ENV PORT=8080
+EXPOSE 8080
+CMD ["node", "/app/server.mjs"]
+`],
+  ["addons/aws-lambda-microvm/apps/server/src/aws/microvm/server.mjs", `import { createServer } from "node:http";
+
+const port = Number(process.env.PORT ?? 8080);
+
+createServer((request, response) => {
+  response.setHeader("content-type", "application/json");
+  response.end(JSON.stringify({ ok: true, path: request.url }));
+}).listen(port, () => {
+  console.log(\`microvm listening on \${port}\`);
+});
+`],
+  ["addons/aws-s3/apps/server/src/aws/s3.ts", `import { PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
+
+const client = new S3Client({});
+
+export function putAsset(key: string, value: string) {
+  return client.send(
+    new PutObjectCommand({
+      Bucket: process.env.S3_BUCKET_NAME!,
+      Key: key,
+      Body: value,
+    }),
+  );
+}
+`],
+  ["addons/aws-scheduler/apps/server/src/aws/scheduler.ts", `import { GetScheduleCommand, SchedulerClient } from "@aws-sdk/client-scheduler";
+
+const client = new SchedulerClient({});
+
+export function getSchedule() {
+  return client.send(
+    new GetScheduleCommand({
+      Name: process.env.SCHEDULER_SCHEDULE_NAME!,
+    }),
+  );
+}
+`],
+  ["addons/aws-sns/apps/server/src/aws/sns.ts", `import { PublishCommand, SNSClient } from "@aws-sdk/client-sns";
+
+const client = new SNSClient({});
+
+export function publishNotification(message: string) {
+  return client.send(
+    new PublishCommand({
+      TopicArn: process.env.SNS_TOPIC_ARN!,
+      Message: message,
+    }),
+  );
+}
+`],
+  ["addons/aws-sqs/apps/server/src/aws/sqs.ts", `import { SendMessageCommand, SQSClient } from "@aws-sdk/client-sqs";
+
+const client = new SQSClient({});
+
+export function enqueueJob(job: string) {
+  return client.send(
+    new SendMessageCommand({
+      QueueUrl: process.env.SQS_QUEUE_URL!,
+      MessageBody: job,
+    }),
+  );
+}
+`],
   ["addons/biome/biome.json.hbs", `{
     "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
 	"vcs": {
@@ -95,6 +270,104 @@ export const EMBEDDED_TEMPLATES: Map<string, string> = new Map([
 		}
 	]
 	{{/if}}
+}
+`],
+  ["addons/cloudflare-ai-search/apps/server/src/cloudflare/ai-search.ts", `import { ENV } from "../env.server";
+
+export function askSearch(query: string) {
+  return ENV.AI_SEARCH.chatCompletions({ messages: [{ role: "user", content: query }] });
+}
+`],
+  ["addons/cloudflare-containers/apps/server/src/cloudflare/app-container.ts", `import { Container } from "@cloudflare/containers";
+
+export class AppContainer extends Container<Env> {
+  defaultPort = 80;
+}
+`],
+  ["addons/cloudflare-durable-objects/apps/server/src/cloudflare/counter.ts", `import { DurableObject } from "cloudflare:workers";
+
+export class Counter extends DurableObject<Env> {
+  async increment(): Promise<number> {
+    const value = ((await this.ctx.storage.get<number>("value")) ?? 0) + 1;
+    await this.ctx.storage.put("value", value);
+    return value;
+  }
+}
+`],
+  ["addons/cloudflare-flagship/apps/server/src/cloudflare/flagship.ts", `import { ENV } from "../env.server";
+
+export function isNewCheckoutEnabled(userId: string) {
+  return ENV.FEATURE_FLAGS.getBooleanValue("new-checkout", false, { userId });
+}
+`],
+  ["addons/cloudflare-kv/apps/server/src/cloudflare/kv.ts", `import { ENV } from "../env.server";
+
+export function readValue(key: string) {
+  return ENV.KV_NAMESPACE.get(key);
+}
+`],
+  ["addons/cloudflare-pipelines/apps/server/src/cloudflare/pipelines.ts", `import { ENV } from "../env.server";
+
+export function sendEvent(event: string) {
+  return ENV.PIPELINES.send([{ event, at: new Date().toISOString() }]);
+}
+`],
+  ["addons/cloudflare-queues/apps/server/src/cloudflare/queue.ts", `import { ENV } from "../env.server";
+
+type QueueMessage = {
+  body: unknown;
+  ack(): void;
+  retry(): void;
+};
+
+type QueueBatch = {
+  messages: QueueMessage[];
+};
+
+export function enqueueJob(job: string) {
+  return ENV.JOB_QUEUE.send(job);
+}
+
+export async function handleQueue(batch: QueueBatch): Promise<void> {
+  for (const message of batch.messages) {
+    console.log("Processing job", message.body);
+    message.ack();
+  }
+}
+`],
+  ["addons/cloudflare-r2/apps/server/src/cloudflare/r2.ts", `import { ENV } from "../env.server";
+
+export function putAsset(key: string, value: string) {
+  return ENV.R2_BUCKET.put(key, value);
+}
+`],
+  ["addons/cloudflare-realtime-kit/apps/server/src/cloudflare/realtime-kit.ts", `import { ENV } from "../env.server";
+
+export const realtimeKitAppId = ENV.REALTIME_KIT_APP_ID;
+`],
+  ["addons/cloudflare-sandboxes/apps/server/src/cloudflare/sandbox.ts", `import { getSandbox, type Sandbox } from "@cloudflare/sandbox";
+
+import { ENV } from "../env.server";
+
+export { Sandbox } from "@cloudflare/sandbox";
+
+export function getAppSandbox(id = "default") {
+  return getSandbox(ENV.SANDBOX as DurableObjectNamespace<Sandbox>, id);
+}
+`],
+  ["addons/cloudflare-stream/apps/server/src/cloudflare/stream.ts", `import { ENV } from "../env.server";
+
+export const stream = ENV.STREAM;
+export const liveInputId = ENV.STREAM_LIVE_INPUT_ID;
+`],
+  ["addons/cloudflare-workers-ai/apps/server/src/cloudflare/workers-ai.ts", `import { generateText } from "ai";
+import { createWorkersAI } from "workers-ai-provider";
+
+import { ENV } from "../env.server";
+
+export function askWorkersAI(prompt: string) {
+  const workersai = createWorkersAI({ binding: ENV.AI });
+  return generateText({ model: workersai("@cf/meta/llama-3.1-8b-instruct"), prompt });
 }
 `],
   ["addons/electrobun/apps/desktop/.gitignore", `.hutch/
@@ -204,6 +477,88 @@ console.log("Electrobun desktop shell started.");
   "include": ["src/**/*.ts", "electrobun.config.ts"]
 }
 `],
+  ["addons/eslint/.prettierignore", `**/node_modules
+**/.next
+**/dist
+**/.turbo
+**/.nx
+**/dev-dist
+**/.zed
+**/.vscode
+**/routeTree.gen.ts
+**/src-tauri
+**/.nuxt
+**/bts.jsonc
+**/.expo
+**/.wrangler
+**/.alchemy
+**/.svelte-kit
+**/wrangler.jsonc
+**/.source
+**/convex/_generated
+**/.wxt
+`],
+  ["addons/eslint/.prettierrc", `{
+  "$schema": "https://json.schemastore.org/prettierrc",
+  "semi": true,
+  "singleQuote": false,
+  "tabWidth": 2,
+  "trailingComma": "all"
+}
+`],
+  ["addons/eslint/eslint.config.js", `import js from "@eslint/js";
+import eslintConfigPrettier from "eslint-config-prettier";
+import globals from "globals";
+import tseslint from "typescript-eslint";
+
+export default tseslint.config(
+  {
+    ignores: [
+      "**/.next/**",
+      "**/dist/**",
+      "**/.turbo/**",
+      "**/.nx/**",
+      "**/dev-dist/**",
+      "**/.zed/**",
+      "**/.vscode/**",
+      "**/routeTree.gen.ts",
+      "**/src-tauri/**",
+      "**/.nuxt/**",
+      "bts.jsonc",
+      "**/.expo/**",
+      "**/.wrangler/**",
+      "**/.alchemy/**",
+      "**/.svelte-kit/**",
+      "**/wrangler.jsonc",
+      "**/.source/**",
+      "**/convex/_generated/**",
+      "**/.wxt/**",
+      "**/*.vue",
+      "**/*.svelte",
+      "**/*.astro",
+    ],
+  },
+  js.configs.recommended,
+  ...tseslint.configs.recommended,
+  {
+    languageOptions: {
+      globals: {
+        ...globals.browser,
+        ...globals.node,
+      },
+    },
+  },
+  {
+    rules: {
+      "@typescript-eslint/ban-ts-comment": ["error", { "ts-nocheck": false, "ts-ignore": false }],
+      "@typescript-eslint/no-empty-object-type": ["error", { allowInterfaces: "always" }],
+      "@typescript-eslint/no-require-imports": "off",
+      "@typescript-eslint/no-unused-vars": "warn",
+    },
+  },
+  eslintConfigPrettier,
+);
+`],
   ["addons/husky/.husky/pre-commit", `lint-staged
 `],
   ["addons/lefthook/lefthook.yml.hbs", `# Lefthook configuration
@@ -224,6 +579,14 @@ pre-commit:
     - name: oxfmt
       run: {{packageManager}} oxfmt --write {staged_files}
       stage_fixed: true
+{{else if (includes addons "eslint")}}
+    - name: eslint
+      glob: "*.{js,jsx,ts,tsx,mjs,cjs,mts,cts,json,jsonc,css,scss,md,mdx,yml,yaml,html,vue,svelte,astro}"
+      run: {{packageManager}} eslint --fix {staged_files}
+      stage_fixed: true
+    - name: prettier
+      run: {{packageManager}} prettier --write {staged_files}
+      stage_fixed: true
 {{else if (includes addons "vite-plus")}}
     - name: vite-plus
       run: {{packageManager}} vp staged
@@ -234,6 +597,39 @@ pre-commit:
     # - name: lint
     #   run: {{packageManagerRunCmd}} lint
 {{/if}}
+`],
+  ["addons/neon-ai-gateway/apps/server/src/neon/ai-gateway.ts", `import { createNeon } from "@neon/ai-sdk-provider";
+import { generateText } from "ai";
+
+const neon = createNeon({
+  baseURL: process.env.NEON_AI_GATEWAY_BASE_URL,
+  apiKey: process.env.NEON_AI_GATEWAY_TOKEN,
+});
+
+export function askNeonAI(prompt: string) {
+  return generateText({ model: neon("gpt-5-mini"), prompt });
+}
+`],
+  ["addons/neon-buckets/apps/server/src/neon/buckets.ts", `import { PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
+
+const client = new S3Client({
+  endpoint: process.env.AWS_ENDPOINT_URL_S3,
+  region: process.env.AWS_REGION,
+  credentials: {
+    accessKeyId: process.env.AWS_ACCESS_KEY_ID!,
+    secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY!,
+  },
+});
+
+export function putAsset(key: string, value: string) {
+  return client.send(
+    new PutObjectCommand({
+      Bucket: process.env.S3_BUCKET_NAME!,
+      Key: key,
+      Body: value,
+    }),
+  );
+}
 `],
   ["addons/pwa/apps/web/next/public/favicon/apple-touch-icon.png", `[Binary file]`],
   ["addons/pwa/apps/web/next/public/favicon/favicon-96x96.png", `[Binary file]`],
@@ -421,6 +817,758 @@ export default defineConfig({
   preset,
   images: ["public/logo.png"],
 });
+`],
+  ["addons/turnstile/astro/apps/web/src/components/Turnstile.astro.hbs", `{{#if (includes addons "turnstile")}}
+---
+interface Props {
+  action?: string;
+}
+
+const { action } = Astro.props;
+---
+
+<div class="cf-turnstile-container" data-action={action}></div>
+
+<script>
+{{#if (and i18n (ne i18n "none"))}}
+  import { LOCALE_COOKIE, negotiateLocale } from "@{{projectName}}/i18n/config";
+  import { getTurnstileLanguage } from "@{{projectName}}/i18n/integrations/turnstile";
+
+{{/if}}
+  type TurnstileWidgetId = string;
+
+  interface TurnstileRenderOptions {
+    sitekey: string;
+    action?: string;
+{{#if (and i18n (ne i18n "none"))}}
+    language?: string;
+{{/if}}
+    callback: (token: string) => void;
+    "expired-callback": () => void;
+    "error-callback": () => void;
+  }
+
+  interface TurnstileApi {
+    render: (container: HTMLElement, options: TurnstileRenderOptions) => TurnstileWidgetId;
+    remove: (widgetId: TurnstileWidgetId) => void;
+    reset: (widgetId: TurnstileWidgetId) => void;
+    getResponse: (widgetId?: TurnstileWidgetId) => string | undefined;
+  }
+
+  declare global {
+    interface Window {
+      turnstile?: TurnstileApi;
+      __resetTurnstile?: () => void;
+    }
+  }
+
+  const TURNSTILE_SCRIPT_SRC =
+    "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+
+  let turnstileScriptPromise: Promise<void> | null = null;
+
+  function loadTurnstileScript(): Promise<void> {
+    if (window.turnstile) {
+      return Promise.resolve();
+    }
+
+    if (turnstileScriptPromise) {
+      return turnstileScriptPromise;
+    }
+
+    turnstileScriptPromise = new Promise<void>((resolve, reject) => {
+      const existingScript = document.querySelector<HTMLScriptElement>(
+        \`script[src="\${TURNSTILE_SCRIPT_SRC}"]\`,
+      );
+
+      if (existingScript) {
+        existingScript.addEventListener("load", () => resolve());
+        existingScript.addEventListener("error", () => {
+          turnstileScriptPromise = null;
+          reject(new Error("Failed to load the Turnstile script"));
+        });
+        return;
+      }
+
+      const script = document.createElement("script");
+      script.src = TURNSTILE_SCRIPT_SRC;
+      script.async = true;
+      script.defer = true;
+      script.addEventListener("load", () => resolve());
+      script.addEventListener("error", () => {
+        turnstileScriptPromise = null;
+        reject(new Error("Failed to load the Turnstile script"));
+      });
+      document.head.appendChild(script);
+    });
+
+    return turnstileScriptPromise;
+  }
+
+{{#if (and i18n (ne i18n "none"))}}
+  function turnstileLanguage(): string {
+    if (typeof window === "undefined") {
+      return "auto";
+    }
+    return getTurnstileLanguage(
+      negotiateLocale({
+        pathname: window.location.pathname,
+        host: window.location.host,
+        stored: window.localStorage.getItem(LOCALE_COOKIE) ?? undefined,
+        system: navigator.language,
+      }),
+    );
+  }
+
+{{/if}}
+  function renderWidget(container: HTMLElement): void {
+    if (container.dataset.turnstileRendered === "true") {
+      return;
+    }
+
+    container.dataset.turnstileRendered = "true";
+
+    void loadTurnstileScript()
+      .then(() => {
+        if (!window.turnstile) {
+          return;
+        }
+
+        const widgetId = window.turnstile.render(container, {
+          sitekey: import.meta.env.PUBLIC_TURNSTILE_SITE_KEY,
+          action: container.dataset.action,
+{{#if (and i18n (ne i18n "none"))}}
+          language: turnstileLanguage(),
+{{/if}}
+          callback: (token) => {
+            document.dispatchEvent(
+              new CustomEvent("turnstile-token", { detail: { token } }),
+            );
+          },
+          "expired-callback": () => {
+            document.dispatchEvent(
+              new CustomEvent("turnstile-token", { detail: { token: null } }),
+            );
+          },
+          "error-callback": () => {
+            document.dispatchEvent(
+              new CustomEvent("turnstile-token", { detail: { token: null } }),
+            );
+          },
+        });
+
+        container.dataset.turnstileWidgetId = widgetId;
+        window.__resetTurnstile = () => {
+          window.turnstile?.reset(widgetId);
+        };
+      })
+      .catch((error) => {
+        container.dataset.turnstileRendered = "false";
+        console.error(error);
+      });
+  }
+
+  function initTurnstileWidgets(): void {
+    document
+      .querySelectorAll<HTMLElement>(".cf-turnstile-container")
+      .forEach(renderWidget);
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", initTurnstileWidgets);
+  } else {
+    initTurnstileWidgets();
+  }
+
+  document.addEventListener("astro:page-load", initTurnstileWidgets);
+</script>
+{{/if}}
+`],
+  ["addons/turnstile/nuxt/apps/web/app/components/Turnstile.client.vue.hbs", `{{#if (includes addons "turnstile")}}
+<script setup lang="ts">
+{{#if (and i18n (ne i18n "none"))}}
+import { LOCALE_COOKIE, negotiateLocale } from "@{{projectName}}/i18n/config"
+import { getTurnstileLanguage } from "@{{projectName}}/i18n/integrations/turnstile"
+{{/if}}
+
+const props = withDefaults(
+  defineProps<{
+    siteKey: string
+    action?: string
+    resetKey?: number
+  }>(),
+  {
+    resetKey: 0,
+  },
+)
+
+const emit = defineEmits<{
+  "update:token": [token: string | null]
+}>()
+
+type TurnstileWidgetId = string
+
+interface TurnstileRenderOptions {
+  sitekey: string
+  action?: string
+{{#if (and i18n (ne i18n "none"))}}
+  language?: string
+{{/if}}
+  callback: (token: string) => void
+  "expired-callback": () => void
+  "error-callback": () => void
+}
+
+interface TurnstileApi {
+  render: (container: HTMLElement, options: TurnstileRenderOptions) => TurnstileWidgetId
+  remove: (widgetId: TurnstileWidgetId) => void
+  reset: (widgetId: TurnstileWidgetId) => void
+}
+
+const TURNSTILE_SCRIPT_SRC = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"
+
+let turnstileScriptPromise: Promise<void> | null = null
+
+function getTurnstile(): TurnstileApi | undefined {
+  if (typeof window === "undefined") {
+    return undefined
+  }
+
+  return (window as Window & { turnstile?: TurnstileApi }).turnstile
+}
+
+function loadTurnstileScript(): Promise<void> {
+  if (typeof window === "undefined") {
+    return Promise.reject(new Error("Turnstile can only load in the browser"))
+  }
+
+  if (getTurnstile()) {
+    return Promise.resolve()
+  }
+
+  if (turnstileScriptPromise) {
+    return turnstileScriptPromise
+  }
+
+  turnstileScriptPromise = new Promise<void>((resolve, reject) => {
+    const existingScript = document.querySelector<HTMLScriptElement>(
+      \`script[src="\${TURNSTILE_SCRIPT_SRC}"]\`,
+    )
+
+    if (existingScript) {
+      existingScript.addEventListener("load", () => resolve())
+      existingScript.addEventListener("error", () => {
+        turnstileScriptPromise = null
+        reject(new Error("Failed to load the Turnstile script"))
+      })
+      return
+    }
+
+    const script = document.createElement("script")
+    script.src = TURNSTILE_SCRIPT_SRC
+    script.async = true
+    script.defer = true
+    script.addEventListener("load", () => resolve())
+    script.addEventListener("error", () => {
+      turnstileScriptPromise = null
+      reject(new Error("Failed to load the Turnstile script"))
+    })
+    document.head.appendChild(script)
+  })
+
+  return turnstileScriptPromise
+}
+
+{{#if (and i18n (ne i18n "none"))}}
+function turnstileLanguage(): string {
+  if (typeof window === "undefined") {
+    return "auto"
+  }
+  return getTurnstileLanguage(
+    negotiateLocale({
+      pathname: window.location.pathname,
+      host: window.location.host,
+      stored: window.localStorage.getItem(LOCALE_COOKIE) ?? undefined,
+      system: navigator.language,
+    }),
+  )
+}
+{{/if}}
+
+const container = ref<HTMLDivElement | null>(null)
+let widgetId: TurnstileWidgetId | null = null
+
+onMounted(() => {
+  if (!container.value) {
+    return
+  }
+
+  void loadTurnstileScript()
+    .then(() => {
+      const turnstile = getTurnstile()
+
+      if (!turnstile || !container.value) {
+        return
+      }
+
+      widgetId = turnstile.render(container.value, {
+        sitekey: props.siteKey,
+        action: props.action,
+{{#if (and i18n (ne i18n "none"))}}
+        language: turnstileLanguage(),
+{{/if}}
+        callback: (token) => emit("update:token", token),
+        "expired-callback": () => emit("update:token", null),
+        "error-callback": () => emit("update:token", null),
+      })
+    })
+    .catch(() => {
+      emit("update:token", null)
+    })
+})
+
+onBeforeUnmount(() => {
+  const turnstile = getTurnstile()
+
+  if (widgetId !== null && turnstile) {
+    turnstile.remove(widgetId)
+  }
+
+  widgetId = null
+})
+
+watch(
+  () => props.resetKey,
+  () => {
+    emit("update:token", null)
+
+    const turnstile = getTurnstile()
+
+    if (widgetId !== null && turnstile) {
+      turnstile.reset(widgetId)
+    }
+  },
+)
+</script>
+
+<template>
+  <div ref="container"></div>
+</template>
+{{/if}}
+`],
+  ["addons/turnstile/react/apps/web/src/components/turnstile-widget.tsx.hbs", `"use client";
+
+import { useEffect, useRef } from "react";
+{{#if (and i18n (ne i18n "none"))}}
+import { LOCALE_COOKIE, negotiateLocale } from "@{{projectName}}/i18n/config";
+import { getTurnstileLanguage } from "@{{projectName}}/i18n/integrations/turnstile";
+{{/if}}
+
+const TURNSTILE_SCRIPT_SRC =
+  "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+
+type TurnstileWidgetId = string;
+
+interface TurnstileRenderOptions {
+  sitekey: string;
+  action?: string;
+{{#if (and i18n (ne i18n "none"))}}
+  language?: string;
+{{/if}}
+  callback: (token: string) => void;
+  "expired-callback": () => void;
+  "error-callback": () => void;
+}
+
+interface TurnstileApi {
+  render: (container: HTMLElement, options: TurnstileRenderOptions) => TurnstileWidgetId;
+  remove: (widgetId: TurnstileWidgetId) => void;
+  reset: (widgetId: TurnstileWidgetId) => void;
+}
+
+declare global {
+  interface Window {
+    turnstile?: TurnstileApi;
+  }
+}
+
+interface TurnstileWidgetProps {
+  siteKey: string;
+  action?: string;
+  onToken: (token: string | null) => void;
+  resetKey?: number;
+}
+
+let turnstileScriptPromise: Promise<void> | null = null;
+
+function loadTurnstileScript(): Promise<void> {
+  if (typeof window === "undefined") {
+    return Promise.resolve();
+  }
+
+  if (window.turnstile) {
+    return Promise.resolve();
+  }
+
+  if (turnstileScriptPromise) {
+    return turnstileScriptPromise;
+  }
+
+  turnstileScriptPromise = new Promise<void>((resolve, reject) => {
+    const existingScript = document.querySelector<HTMLScriptElement>(
+      \`script[src="\${TURNSTILE_SCRIPT_SRC}"]\`,
+    );
+
+    if (existingScript) {
+      existingScript.addEventListener("load", () => resolve());
+      existingScript.addEventListener("error", () => {
+        turnstileScriptPromise = null;
+        reject(new Error("Failed to load the Turnstile script"));
+      });
+      return;
+    }
+
+    const script = document.createElement("script");
+    script.src = TURNSTILE_SCRIPT_SRC;
+    script.async = true;
+    script.defer = true;
+    script.addEventListener("load", () => resolve());
+    script.addEventListener("error", () => {
+      turnstileScriptPromise = null;
+      reject(new Error("Failed to load the Turnstile script"));
+    });
+    document.head.appendChild(script);
+  });
+
+  return turnstileScriptPromise;
+}
+
+{{#if (and i18n (ne i18n "none"))}}
+function turnstileLanguage(): string {
+  if (typeof window === "undefined") {
+    return "auto";
+  }
+  return getTurnstileLanguage(
+    negotiateLocale({
+      pathname: window.location.pathname,
+      host: window.location.host,
+      stored: window.localStorage.getItem(LOCALE_COOKIE) ?? undefined,
+      system: navigator.language,
+    }),
+  );
+}
+{{/if}}
+
+export function TurnstileWidget({ siteKey, action, onToken, resetKey }: TurnstileWidgetProps) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const widgetIdRef = useRef<TurnstileWidgetId | null>(null);
+  const onTokenRef = useRef(onToken);
+  const previousResetKeyRef = useRef(resetKey);
+
+  useEffect(() => {
+    onTokenRef.current = onToken;
+  }, [onToken]);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    if (typeof window === "undefined") {
+      return;
+    }
+
+    loadTurnstileScript()
+      .then(() => {
+        if (cancelled || !containerRef.current || !window.turnstile) {
+          return;
+        }
+
+        widgetIdRef.current = window.turnstile.render(containerRef.current, {
+          sitekey: siteKey,
+          action,
+{{#if (and i18n (ne i18n "none"))}}
+          language: turnstileLanguage(),
+{{/if}}
+          callback: (token) => onTokenRef.current(token),
+          "expired-callback": () => onTokenRef.current(null),
+          "error-callback": () => onTokenRef.current(null),
+        });
+      })
+      .catch(() => {
+        onTokenRef.current(null);
+      });
+
+    return () => {
+      cancelled = true;
+      if (widgetIdRef.current !== null && window.turnstile) {
+        window.turnstile.remove(widgetIdRef.current);
+      }
+      widgetIdRef.current = null;
+    };
+  }, [siteKey, action]);
+
+  useEffect(() => {
+    if (previousResetKeyRef.current === resetKey) {
+      return;
+    }
+
+    previousResetKeyRef.current = resetKey;
+    onTokenRef.current(null);
+
+    if (widgetIdRef.current !== null && window.turnstile) {
+      window.turnstile.reset(widgetIdRef.current);
+    }
+  }, [resetKey]);
+
+  return <div ref={containerRef} />;
+}
+`],
+  ["addons/turnstile/solid/apps/web/src/components/Turnstile.tsx.hbs", `import { createEffect, on, onCleanup, onMount } from "solid-js";
+{{#if (and i18n (ne i18n "none"))}}
+import { LOCALE_COOKIE, negotiateLocale } from "@{{projectName}}/i18n/config";
+import { getTurnstileLanguage } from "@{{projectName}}/i18n/integrations/turnstile";
+{{/if}}
+
+type TurnstileWidgetOptions = {
+  sitekey: string;
+  action?: string;
+{{#if (and i18n (ne i18n "none"))}}
+  language?: string;
+{{/if}}
+  callback?: (token: string) => void;
+  "expired-callback"?: () => void;
+  "error-callback"?: () => void;
+};
+
+type TurnstileApi = {
+  render: (container: HTMLElement, options: TurnstileWidgetOptions) => string;
+  reset: (widgetId?: string) => void;
+  remove: (widgetId?: string) => void;
+};
+
+declare global {
+  interface Window {
+    turnstile?: TurnstileApi;
+  }
+}
+
+const SCRIPT_URL = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+
+// Module-level singleton so multiple widgets share one script load.
+let scriptPromise: Promise<void> | null = null;
+
+function loadScript(): Promise<void> {
+  if (typeof window === "undefined") return Promise.resolve();
+  if (window.turnstile) return Promise.resolve();
+  if (scriptPromise) return scriptPromise;
+
+  scriptPromise = new Promise<void>((resolve, reject) => {
+    const existing = document.querySelector<HTMLScriptElement>(\`script[src="\${SCRIPT_URL}"]\`);
+    if (existing) {
+      existing.addEventListener("load", () => resolve(), { once: true });
+      return;
+    }
+
+    const script = document.createElement("script");
+    script.src = SCRIPT_URL;
+    script.async = true;
+    script.defer = true;
+    script.addEventListener("load", () => resolve(), { once: true });
+    script.addEventListener("error", () => reject(new Error("Failed to load Turnstile")), {
+      once: true,
+    });
+    document.head.appendChild(script);
+  });
+
+  return scriptPromise;
+}
+
+{{#if (and i18n (ne i18n "none"))}}
+function turnstileLanguage(): string {
+  if (typeof window === "undefined") return "auto";
+  return getTurnstileLanguage(
+    negotiateLocale({
+      pathname: window.location.pathname,
+      host: window.location.host,
+      stored: window.localStorage.getItem(LOCALE_COOKIE) ?? undefined,
+      system: navigator.language,
+    }),
+  );
+}
+{{/if}}
+
+export default function Turnstile(props: {
+  siteKey: string;
+  action?: string;
+  onToken: (token: string | null) => void;
+  resetKey?: number;
+}) {
+  let container: HTMLDivElement | undefined;
+  let widgetId: string | undefined;
+  let disposed = false;
+
+  onMount(() => {
+    loadScript()
+      .then(() => {
+        if (disposed || !container || typeof window === "undefined" || !window.turnstile) {
+          return;
+        }
+        widgetId = window.turnstile.render(container, {
+          sitekey: props.siteKey,
+          action: props.action,
+{{#if (and i18n (ne i18n "none"))}}
+          language: turnstileLanguage(),
+{{/if}}
+          callback: (token) => props.onToken(token),
+          "expired-callback": () => props.onToken(null),
+          "error-callback": () => props.onToken(null),
+        });
+      })
+      .catch(() => props.onToken(null));
+  });
+
+  onCleanup(() => {
+    disposed = true;
+    if (widgetId && typeof window !== "undefined" && window.turnstile) {
+      window.turnstile.remove(widgetId);
+    }
+  });
+
+  createEffect(
+    on(
+      () => props.resetKey,
+      () => {
+        if (!widgetId || typeof window === "undefined" || !window.turnstile) return;
+        props.onToken(null);
+        window.turnstile.reset(widgetId);
+      },
+      { defer: true },
+    ),
+  );
+
+  return <div ref={container} />;
+}
+`],
+  ["addons/turnstile/svelte/apps/web/src/components/Turnstile.svelte.hbs", `<script lang="ts">
+	import { onDestroy, onMount } from 'svelte';
+{{#if (and i18n (ne i18n "none"))}}
+	import { LOCALE_COOKIE, negotiateLocale } from '@{{projectName}}/i18n/config';
+	import { getTurnstileLanguage } from '@{{projectName}}/i18n/integrations/turnstile';
+{{/if}}
+
+	export let siteKey: string;
+	export let action: string | undefined = undefined;
+	export let resetKey = 0;
+	export let onToken: (token: string | null) => void = () => {};
+
+	type TurnstileWidgetOptions = {
+		sitekey: string;
+		action?: string;
+{{#if (and i18n (ne i18n "none"))}}
+		language?: string;
+{{/if}}
+		callback?: (token: string) => void;
+		'expired-callback'?: () => void;
+		'error-callback'?: () => void;
+	};
+
+	type TurnstileApi = {
+		render: (container: HTMLElement, options: TurnstileWidgetOptions) => string;
+		reset: (widgetId?: string) => void;
+		remove: (widgetId?: string) => void;
+	};
+
+	declare global {
+		interface Window {
+			turnstile?: TurnstileApi;
+		}
+	}
+
+	const SCRIPT_URL = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+
+	let scriptPromise: Promise<void> | null = null;
+
+	let container: HTMLDivElement | undefined = undefined;
+	let widgetId: string | undefined = undefined;
+
+	function loadScript(): Promise<void> {
+		if (typeof window === 'undefined') return Promise.resolve();
+		if (window.turnstile) return Promise.resolve();
+		if (scriptPromise) return scriptPromise;
+
+		scriptPromise = new Promise<void>((resolve, reject) => {
+			const existing = document.querySelector<HTMLScriptElement>(\`script[src="\${SCRIPT_URL}"]\`);
+			if (existing) {
+				existing.addEventListener('load', () => resolve(), { once: true });
+				return;
+			}
+
+			const script = document.createElement('script');
+			script.src = SCRIPT_URL;
+			script.async = true;
+			script.defer = true;
+			script.addEventListener('load', () => resolve(), { once: true });
+			script.addEventListener('error', () => reject(new Error('Failed to load Turnstile')), {
+				once: true,
+			});
+			document.head.appendChild(script);
+		});
+
+		return scriptPromise;
+	}
+
+{{#if (and i18n (ne i18n "none"))}}
+	function turnstileLanguage(): string {
+		if (typeof window === 'undefined') return 'auto';
+		return getTurnstileLanguage(
+			negotiateLocale({
+				pathname: window.location.pathname,
+				host: window.location.host,
+				stored: window.localStorage.getItem(LOCALE_COOKIE) ?? undefined,
+				system: navigator.language,
+			}),
+		);
+	}
+{{/if}}
+
+	onMount(() => {
+		let cancelled = false;
+
+		loadScript()
+			.then(() => {
+				if (cancelled || !container || typeof window === 'undefined' || !window.turnstile) {
+					return;
+				}
+				widgetId = window.turnstile.render(container, {
+					sitekey: siteKey,
+					action,
+{{#if (and i18n (ne i18n "none"))}}
+					language: turnstileLanguage(),
+{{/if}}
+					callback: (token) => onToken(token),
+					'expired-callback': () => onToken(null),
+					'error-callback': () => onToken(null),
+				});
+			})
+			.catch(() => onToken(null));
+
+		return () => {
+			cancelled = true;
+		};
+	});
+
+	onDestroy(() => {
+		if (widgetId && typeof window !== 'undefined' && window.turnstile) {
+			window.turnstile.remove(widgetId);
+		}
+	});
+
+	$: if (resetKey > 0 && widgetId && typeof window !== 'undefined' && window.turnstile) {
+		onToken(null);
+		window.turnstile.reset(widgetId);
+	}
+</script>
+
+<div bind:this={container}></div>
 `],
   ["api/orpc/context.ts.hbs", `import type { Context as ApiContext } from "@{{projectName}}/api/context";
 {{#if (ne database "none")}}
@@ -3042,11 +4190,41 @@ export const trpc = createTRPCOptionsProxy<AppRouter>({
 {{#if (eq payments "polar")}}
 import { polarClient } from "@polar-sh/better-auth/client";
 {{/if}}
+{{#if (eq payments "stripe")}}
+import { stripeClient } from "@better-auth/stripe/client";
+{{/if}}
+{{#if (eq payments "dodo")}}
+import { dodopaymentsClient } from "@dodopayments/better-auth/client";
+{{/if}}
+{{#if (eq payments "creem")}}
+import { creemClient } from "@creem_io/better-auth/client";
+{{/if}}
+{{#if (eq payments "chargebee")}}
+import { chargebeeClient } from "@chargebee/better-auth/client";
+{{/if}}
+{{#if (eq payments "commet")}}
+import { commetClient } from "@commet/better-auth/client";
+{{/if}}
 
 type ClientOptions = {
   baseURL?: string;
 {{#if (eq payments "polar")}}
   plugins: ReturnType<typeof polarClient>[];
+{{/if}}
+{{#if (eq payments "stripe")}}
+  plugins: ReturnType<typeof stripeClient>[];
+{{/if}}
+{{#if (eq payments "dodo")}}
+  plugins: ReturnType<typeof dodopaymentsClient>[];
+{{/if}}
+{{#if (eq payments "creem")}}
+  plugins: ReturnType<typeof creemClient>[];
+{{/if}}
+{{#if (eq payments "chargebee")}}
+  plugins: ReturnType<typeof chargebeeClient>[];
+{{/if}}
+{{#if (eq payments "commet")}}
+  plugins: ReturnType<typeof commetClient>[];
 {{/if}}
 };
 
@@ -3055,6 +4233,21 @@ export function createClient(baseURL?: string): ReturnType<typeof createAuthClie
     baseURL,
 {{#if (eq payments "polar")}}
     plugins: [polarClient()],
+{{/if}}
+{{#if (eq payments "stripe")}}
+    plugins: [stripeClient({ subscription: true })],
+{{/if}}
+{{#if (eq payments "dodo")}}
+    plugins: [dodopaymentsClient()],
+{{/if}}
+{{#if (eq payments "creem")}}
+    plugins: [creemClient()],
+{{/if}}
+{{#if (eq payments "chargebee")}}
+    plugins: [chargebeeClient({ subscription: true })],
+{{/if}}
+{{#if (eq payments "commet")}}
+    plugins: [commetClient()],
 {{/if}}
   });
 }
@@ -4678,7 +5871,7 @@ export default function SignInForm({
 									onChange={(e) => field.handleChange(e.target.value)}
 								/>
 								{field.state.meta.errors.map((error) => (
-									<p key={error?.message} className="text-red-500">
+									<p key={error?.message} className="text-destructive">
 										{error?.message}
 									</p>
 								))}
@@ -4701,7 +5894,7 @@ export default function SignInForm({
 									onChange={(e) => field.handleChange(e.target.value)}
 								/>
 								{field.state.meta.errors.map((error) => (
-									<p key={error?.message} className="text-red-500">
+									<p key={error?.message} className="text-destructive">
 										{error?.message}
 									</p>
 								))}
@@ -4727,7 +5920,6 @@ export default function SignInForm({
 				<Button
 					variant="link"
 					onClick={onSwitchToSignUp}
-					className="text-indigo-600 hover:text-indigo-800"
 				>
 					Need an account? Sign Up
 				</Button>
@@ -4810,7 +6002,7 @@ export default function SignUpForm({
 									onChange={(e) => field.handleChange(e.target.value)}
 								/>
 								{field.state.meta.errors.map((error) => (
-									<p key={error?.message} className="text-red-500">
+									<p key={error?.message} className="text-destructive">
 										{error?.message}
 									</p>
 								))}
@@ -4833,7 +6025,7 @@ export default function SignUpForm({
 									onChange={(e) => field.handleChange(e.target.value)}
 								/>
 								{field.state.meta.errors.map((error) => (
-									<p key={error?.message} className="text-red-500">
+									<p key={error?.message} className="text-destructive">
 										{error?.message}
 									</p>
 								))}
@@ -4856,7 +6048,7 @@ export default function SignUpForm({
 									onChange={(e) => field.handleChange(e.target.value)}
 								/>
 								{field.state.meta.errors.map((error) => (
-									<p key={error?.message} className="text-red-500">
+									<p key={error?.message} className="text-destructive">
 										{error?.message}
 									</p>
 								))}
@@ -4882,7 +6074,6 @@ export default function SignUpForm({
 				<Button
 					variant="link"
 					onClick={onSwitchToSignIn}
-					className="text-indigo-600 hover:text-indigo-800"
 				>
 					Already have an account? Sign In
 				</Button>
@@ -4915,7 +6106,7 @@ export default function UserMenu() {
 			<DropdownMenuTrigger render={<Button variant="outline" />}>
 				{user?.name}
 			</DropdownMenuTrigger>
-			<DropdownMenuContent className="bg-card">
+			<DropdownMenuContent>
 				<DropdownMenuGroup>
 					<DropdownMenuLabel>My Account</DropdownMenuLabel>
 					<DropdownMenuSeparator />
@@ -5035,7 +6226,7 @@ export default function SignInForm({
                   onChange={(e) => field.handleChange(e.target.value)}
                 />
                 {field.state.meta.errors.map((error, index) => (
-                  <p key={\`\${field.name}-error-\${index}\`} className="text-red-500">
+                  <p key={\`\${field.name}-error-\${index}\`} className="text-destructive">
                     {error?.message}
                   </p>
                 ))}
@@ -5058,7 +6249,7 @@ export default function SignInForm({
                   onChange={(e) => field.handleChange(e.target.value)}
                 />
                 {field.state.meta.errors.map((error, index) => (
-                  <p key={\`\${field.name}-error-\${index}\`} className="text-red-500">
+                  <p key={\`\${field.name}-error-\${index}\`} className="text-destructive">
                     {error?.message}
                   </p>
                 ))}
@@ -5085,7 +6276,6 @@ export default function SignInForm({
         <Button
           variant="link"
           onClick={onSwitchToSignUp}
-          className="text-indigo-600 hover:text-indigo-800"
         >
           Need an account? Sign Up
         </Button>
@@ -5168,7 +6358,7 @@ export default function SignUpForm({
                   onChange={(e) => field.handleChange(e.target.value)}
                 />
                 {field.state.meta.errors.map((error, index) => (
-                  <p key={\`\${field.name}-error-\${index}\`} className="text-red-500">
+                  <p key={\`\${field.name}-error-\${index}\`} className="text-destructive">
                     {error?.message}
                   </p>
                 ))}
@@ -5191,7 +6381,7 @@ export default function SignUpForm({
                   onChange={(e) => field.handleChange(e.target.value)}
                 />
                 {field.state.meta.errors.map((error, index) => (
-                  <p key={\`\${field.name}-error-\${index}\`} className="text-red-500">
+                  <p key={\`\${field.name}-error-\${index}\`} className="text-destructive">
                     {error?.message}
                   </p>
                 ))}
@@ -5214,7 +6404,7 @@ export default function SignUpForm({
                   onChange={(e) => field.handleChange(e.target.value)}
                 />
                 {field.state.meta.errors.map((error, index) => (
-                  <p key={\`\${field.name}-error-\${index}\`} className="text-red-500">
+                  <p key={\`\${field.name}-error-\${index}\`} className="text-destructive">
                     {error?.message}
                   </p>
                 ))}
@@ -5241,7 +6431,6 @@ export default function SignUpForm({
         <Button
           variant="link"
           onClick={onSwitchToSignIn}
-          className="text-indigo-600 hover:text-indigo-800"
         >
           Already have an account? Sign In
         </Button>
@@ -5276,7 +6465,7 @@ export default function UserMenu() {
       <DropdownMenuTrigger render={<Button variant="outline" />}>
         {user?.name}
       </DropdownMenuTrigger>
-      <DropdownMenuContent className="bg-card">
+      <DropdownMenuContent>
         <DropdownMenuGroup>
           <DropdownMenuLabel>My Account</DropdownMenuLabel>
           <DropdownMenuSeparator />
@@ -5472,7 +6661,7 @@ export default function SignInForm({
                                     onChange={(e) => field.handleChange(e.target.value)}
                                 />
                                 {field.state.meta.errors.map((error, index) => (
-                                    <p key={\`\${field.name}-error-\${index}\`} className="text-red-500">
+                                    <p key={\`\${field.name}-error-\${index}\`} className="text-destructive">
                                         {error?.message}
                                     </p>
                                 ))}
@@ -5495,7 +6684,7 @@ export default function SignInForm({
                                     onChange={(e) => field.handleChange(e.target.value)}
                                 />
                                 {field.state.meta.errors.map((error, index) => (
-                                    <p key={\`\${field.name}-error-\${index}\`} className="text-red-500">
+                                    <p key={\`\${field.name}-error-\${index}\`} className="text-destructive">
                                         {error?.message}
                                     </p>
                                 ))}
@@ -5521,7 +6710,6 @@ export default function SignInForm({
                 <Button
                     variant="link"
                     onClick={onSwitchToSignUp}
-                    className="text-indigo-600 hover:text-indigo-800"
                 >
                     Need an account? Sign Up
                 </Button>
@@ -5608,7 +6796,7 @@ export default function SignUpForm({
                                     onChange={(e) => field.handleChange(e.target.value)}
                                 />
                                 {field.state.meta.errors.map((error, index) => (
-                                    <p key={\`\${field.name}-error-\${index}\`} className="text-red-500">
+                                    <p key={\`\${field.name}-error-\${index}\`} className="text-destructive">
                                         {error?.message}
                                     </p>
                                 ))}
@@ -5631,7 +6819,7 @@ export default function SignUpForm({
                                     onChange={(e) => field.handleChange(e.target.value)}
                                 />
                                 {field.state.meta.errors.map((error, index) => (
-                                    <p key={\`\${field.name}-error-\${index}\`} className="text-red-500">
+                                    <p key={\`\${field.name}-error-\${index}\`} className="text-destructive">
                                         {error?.message}
                                     </p>
                                 ))}
@@ -5654,7 +6842,7 @@ export default function SignUpForm({
                                     onChange={(e) => field.handleChange(e.target.value)}
                                 />
                                 {field.state.meta.errors.map((error, index) => (
-                                    <p key={\`\${field.name}-error-\${index}\`} className="text-red-500">
+                                    <p key={\`\${field.name}-error-\${index}\`} className="text-destructive">
                                         {error?.message}
                                     </p>
                                 ))}
@@ -5680,7 +6868,6 @@ export default function SignUpForm({
                 <Button
                     variant="link"
                     onClick={onSwitchToSignIn}
-                    className="text-indigo-600 hover:text-indigo-800"
                 >
                     Already have an account? Sign In
                 </Button>
@@ -5715,7 +6902,7 @@ export default function UserMenu() {
             <DropdownMenuTrigger render={<Button variant="outline" />}>
                 {user?.name}
             </DropdownMenuTrigger>
-            <DropdownMenuContent className="bg-card">
+            <DropdownMenuContent>
                 <DropdownMenuGroup>
                     <DropdownMenuLabel>My Account</DropdownMenuLabel>
                     <DropdownMenuSeparator />
@@ -5920,7 +7107,7 @@ export default function SignInForm({
                                     onChange={(e) => field.handleChange(e.target.value)}
                                 />
                                 {field.state.meta.errors.map((error) => (
-                                    <p key={error?.message} className="text-red-500">
+                                    <p key={error?.message} className="text-destructive">
                                         {error?.message}
                                     </p>
                                 ))}
@@ -5943,7 +7130,7 @@ export default function SignInForm({
                                     onChange={(e) => field.handleChange(e.target.value)}
                                 />
                                 {field.state.meta.errors.map((error) => (
-                                    <p key={error?.message} className="text-red-500">
+                                    <p key={error?.message} className="text-destructive">
                                         {error?.message}
                                     </p>
                                 ))}
@@ -5969,7 +7156,6 @@ export default function SignInForm({
                 <Button
                     variant="link"
                     onClick={onSwitchToSignUp}
-                    className="text-indigo-600 hover:text-indigo-800"
                 >
                     Need an account? Sign Up
                 </Button>
@@ -6056,7 +7242,7 @@ export default function SignUpForm({
                                     onChange={(e) => field.handleChange(e.target.value)}
                                 />
                                 {field.state.meta.errors.map((error) => (
-                                    <p key={error?.message} className="text-red-500">
+                                    <p key={error?.message} className="text-destructive">
                                         {error?.message}
                                     </p>
                                 ))}
@@ -6079,7 +7265,7 @@ export default function SignUpForm({
                                     onChange={(e) => field.handleChange(e.target.value)}
                                 />
                                 {field.state.meta.errors.map((error) => (
-                                    <p key={error?.message} className="text-red-500">
+                                    <p key={error?.message} className="text-destructive">
                                         {error?.message}
                                     </p>
                                 ))}
@@ -6102,7 +7288,7 @@ export default function SignUpForm({
                                     onChange={(e) => field.handleChange(e.target.value)}
                                 />
                                 {field.state.meta.errors.map((error) => (
-                                    <p key={error?.message} className="text-red-500">
+                                    <p key={error?.message} className="text-destructive">
                                         {error?.message}
                                     </p>
                                 ))}
@@ -6128,7 +7314,6 @@ export default function SignUpForm({
                 <Button
                     variant="link"
                     onClick={onSwitchToSignIn}
-                    className="text-indigo-600 hover:text-indigo-800"
                 >
                     Already have an account? Sign In
                 </Button>
@@ -6160,7 +7345,7 @@ export default function UserMenu() {
             <DropdownMenuTrigger render={<Button variant="outline" />}>
                 {user?.name}
             </DropdownMenuTrigger>
-            <DropdownMenuContent className="bg-card">
+            <DropdownMenuContent>
                 <DropdownMenuGroup>
                     <DropdownMenuLabel>My Account</DropdownMenuLabel>
                     <DropdownMenuSeparator />
@@ -8653,6 +9838,9 @@ report.[0-9]_.[0-9]_.[0-9]_.[0-9]_.json
   "devDependencies": {}
 }`],
   ["auth/better-auth/server/base/src/index.ts.hbs", `import { betterAuth } from "better-auth";
+{{#if (includes addons "turnstile")}}
+import { captcha } from "better-auth/plugins";
+{{/if}}
 {{#if (eq orm "prisma")}}
 import { prismaAdapter } from "better-auth/adapters/prisma";
 {{else if (eq orm "drizzle")}}
@@ -8668,6 +9856,28 @@ import type { Database } from "@{{projectName}}/db";
 import { polar, checkout, portal } from "@polar-sh/better-auth";
 import { createPolarClient } from "./lib/payments";
 {{/if}}
+{{#if (eq payments "stripe")}}
+import { stripe } from "@better-auth/stripe";
+import Stripe from "stripe";
+{{/if}}
+{{#if (eq payments "autumn")}}
+import { autumn } from "autumn-js/better-auth";
+{{/if}}
+{{#if (eq payments "dodo")}}
+import { dodopayments, checkout, portal, webhooks } from "@dodopayments/better-auth";
+import DodoPayments from "dodopayments";
+{{/if}}
+{{#if (eq payments "creem")}}
+import { creem } from "@creem_io/better-auth";
+{{/if}}
+{{#if (eq payments "chargebee")}}
+import { chargebee } from "@chargebee/better-auth";
+import Chargebee from "chargebee";
+{{/if}}
+{{#if (eq payments "commet")}}
+import { commet, portal, subscriptions, features, usage, seats } from "@commet/better-auth";
+import { Commet } from "@commet/node";
+{{/if}}
 
 export type AuthConfig = {
   BETTER_AUTH_URL: string;
@@ -8679,9 +9889,57 @@ export type AuthConfig = {
   POLAR_ACCESS_TOKEN: string;
   POLAR_SUCCESS_URL: string;
 {{/if}}
+{{#if (eq payments "stripe")}}
+  STRIPE_SECRET_KEY: string;
+  STRIPE_WEBHOOK_SECRET: string;
+{{/if}}
+{{#if (eq payments "autumn")}}
+  AUTUMN_SECRET_KEY: string;
+{{/if}}
+{{#if (eq payments "dodo")}}
+  DODO_PAYMENTS_API_KEY: string;
+  DODO_PAYMENTS_WEBHOOK_SECRET: string;
+{{/if}}
+{{#if (eq payments "creem")}}
+  CREEM_API_KEY: string;
+  CREEM_WEBHOOK_SECRET: string;
+{{/if}}
+{{#if (eq payments "chargebee")}}
+  CHARGEBEE_API_KEY: string;
+  CHARGEBEE_SITE: string;
+  CHARGEBEE_WEBHOOK_USERNAME: string;
+  CHARGEBEE_WEBHOOK_PASSWORD: string;
+{{/if}}
+{{#if (eq payments "commet")}}
+  COMMET_API_KEY: string;
+  COMMET_WEBHOOK_SECRET: string;
+{{/if}}
+{{#if (includes addons "turnstile")}}
+  TURNSTILE_SECRET_KEY: string;
+{{/if}}
 };
 
 export function createAuth(env: AuthConfig{{#if (ne database "none")}}, database: Database{{/if}}{{#if (ne backend "self")}}, desktopOrigins: readonly string[] = []{{/if}}) {
+{{#if (eq payments "stripe")}}
+  const stripeClient = new Stripe(env.STRIPE_SECRET_KEY, {
+    apiVersion: "2026-08-26.dahlia",
+  });
+{{/if}}
+{{#if (eq payments "dodo")}}
+  const dodoPayments = new DodoPayments({
+    bearerToken: env.DODO_PAYMENTS_API_KEY,
+    environment: "test_mode",
+  });
+{{/if}}
+{{#if (eq payments "chargebee")}}
+  const chargebeeClient = new Chargebee({
+    apiKey: env.CHARGEBEE_API_KEY,
+    site: env.CHARGEBEE_SITE,
+  });
+{{/if}}
+{{#if (eq payments "commet")}}
+  const commetClient = new Commet({ apiKey: env.COMMET_API_KEY });
+{{/if}}
   return betterAuth({
 {{#if (eq orm "prisma")}}
     database: prismaAdapter(database, {
@@ -8717,6 +9975,13 @@ export function createAuth(env: AuthConfig{{#if (ne database "none")}}, database
     },
 {{/if}}
     plugins: [
+{{#if (includes addons "turnstile")}}
+      captcha({
+        provider: "cloudflare-turnstile",
+        secretKey: env.TURNSTILE_SECRET_KEY,
+        endpoints: ["/sign-in/email", "/sign-up/email"],
+      }),
+{{/if}}
 {{#if (eq payments "polar")}}
       polar({
         client: createPolarClient(env),
@@ -8728,6 +9993,78 @@ export function createAuth(env: AuthConfig{{#if (ne database "none")}}, database
             authenticatedUsersOnly: true,
           }),
           portal(),
+        ],
+      }),
+{{/if}}
+{{#if (eq payments "stripe")}}
+      stripe({
+        stripeClient,
+        stripeWebhookSecret: env.STRIPE_WEBHOOK_SECRET,
+        createCustomerOnSignUp: true,
+        subscription: {
+          enabled: true,
+          plans: [
+            {
+              name: "pro",
+              priceId: "price_...",
+              annualDiscountPriceId: "price_...",
+            },
+          ],
+        },
+      }),
+{{/if}}
+{{#if (eq payments "autumn")}}
+      autumn(),
+{{/if}}
+{{#if (eq payments "dodo")}}
+      dodopayments({
+        client: dodoPayments,
+        createCustomerOnSignUp: true,
+        use: [
+          checkout({
+            products: [{ productId: "pdt_...", slug: "pro" }],
+            successUrl: "/success",
+            authenticatedUsersOnly: true,
+          }),
+          portal(),
+          webhooks({
+            webhookKey: env.DODO_PAYMENTS_WEBHOOK_SECRET,
+          }),
+        ],
+      }),
+{{/if}}
+{{#if (eq payments "creem")}}
+      creem({
+        apiKey: env.CREEM_API_KEY,
+        webhookSecret: env.CREEM_WEBHOOK_SECRET,
+        testMode: true,
+        defaultSuccessUrl: "/success",
+        persistSubscriptions: true,
+      }),
+{{/if}}
+{{#if (eq payments "chargebee")}}
+      chargebee({
+        chargebeeClient,
+        webhookUsername: env.CHARGEBEE_WEBHOOK_USERNAME,
+        webhookPassword: env.CHARGEBEE_WEBHOOK_PASSWORD,
+        subscription: {
+          enabled: true,
+          plans: [{ name: "pro", itemPriceId: "pro-USD-Monthly", type: "plan" }],
+        },
+      }),
+{{/if}}
+{{#if (eq payments "commet")}}
+      commet({
+        client: commetClient,
+        createCustomerOnSignUp: true,
+        use: [
+          portal({ returnUrl: "/dashboard" }),
+          subscriptions({
+            plans: [{ planId: "pln_...", slug: "pro" }],
+          }),
+          features(),
+          usage(),
+          seats(),
         ],
       }),
 {{/if}}
@@ -9414,6 +10751,9 @@ model Verification {
 `],
   ["auth/better-auth/web/astro/src/components/SignInForm.astro.hbs", `---
 import { authClient } from "../lib/auth-client";
+{{#if (includes addons "turnstile")}}
+import Turnstile from "./Turnstile.astro";
+{{/if}}
 ---
 
 <div class="mx-auto mt-10 w-full max-w-md p-6">
@@ -9445,6 +10785,9 @@ import { authClient } from "../lib/auth-client";
       />
       <p id="password-error" class="text-sm text-red-500 hidden"></p>
     </div>
+    {{#if (includes addons "turnstile")}}
+    <Turnstile action="sign-in" />
+    {{/if}}
 
     <p id="form-error" class="text-sm text-red-500 hidden"></p>
 
@@ -9471,6 +10814,14 @@ import { authClient } from "../lib/auth-client";
   const passwordInput = document.getElementById("password") as HTMLInputElement;
   const formError = document.getElementById("form-error") as HTMLParagraphElement;
   const submitButton = form.querySelector('button[type="submit"]') as HTMLButtonElement;
+{{#if (includes addons "turnstile")}}
+  const getTurnstileToken = () => window.turnstile?.getResponse?.() ?? null;
+  submitButton.disabled = !getTurnstileToken();
+  document.addEventListener("turnstile-token", (event) => {
+    const token = (event as CustomEvent<{ token: string | null }>).detail?.token ?? null;
+    submitButton.disabled = !token;
+  });
+{{/if}}
 
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -9480,10 +10831,16 @@ import { authClient } from "../lib/auth-client";
     submitButton.textContent = "Signing in...";
 
     try {
+{{#if (includes addons "turnstile")}}
+      const token = getTurnstileToken();
+{{/if}}
       await authClient.signIn.email(
         {
           email: emailInput.value,
           password: passwordInput.value,
+{{#if (includes addons "turnstile")}}
+          fetchOptions: { headers: token ? { "x-captcha-response": token } : undefined },
+{{/if}}
         },
         {
           onSuccess: () => {
@@ -9492,6 +10849,9 @@ import { authClient } from "../lib/auth-client";
           onError: (ctx) => {
             formError.textContent = ctx.error.message || "Sign in failed. Please try again.";
             formError.classList.remove("hidden");
+{{#if (includes addons "turnstile")}}
+            window.__resetTurnstile?.();
+{{/if}}
           },
         }
       );
@@ -9499,7 +10859,11 @@ import { authClient } from "../lib/auth-client";
       formError.textContent = "An unexpected error occurred.";
       formError.classList.remove("hidden");
     } finally {
+{{#if (includes addons "turnstile")}}
+      submitButton.disabled = !getTurnstileToken();
+{{else}}
       submitButton.disabled = false;
+{{/if}}
       submitButton.textContent = "Sign In";
     }
   });
@@ -9507,6 +10871,9 @@ import { authClient } from "../lib/auth-client";
 `],
   ["auth/better-auth/web/astro/src/components/SignUpForm.astro.hbs", `---
 import { authClient } from "../lib/auth-client";
+{{#if (includes addons "turnstile")}}
+import Turnstile from "./Turnstile.astro";
+{{/if}}
 ---
 
 <div class="mx-auto mt-10 w-full max-w-md p-6">
@@ -9550,6 +10917,9 @@ import { authClient } from "../lib/auth-client";
       />
       <p class="text-xs text-neutral-500">Must be at least 8 characters</p>
     </div>
+    {{#if (includes addons "turnstile")}}
+    <Turnstile action="sign-up" />
+    {{/if}}
 
     <p id="form-error" class="text-sm text-red-500 hidden"></p>
 
@@ -9577,6 +10947,14 @@ import { authClient } from "../lib/auth-client";
   const passwordInput = document.getElementById("password") as HTMLInputElement;
   const formError = document.getElementById("form-error") as HTMLParagraphElement;
   const submitButton = form.querySelector('button[type="submit"]') as HTMLButtonElement;
+{{#if (includes addons "turnstile")}}
+  const getTurnstileToken = () => window.turnstile?.getResponse?.() ?? null;
+  submitButton.disabled = !getTurnstileToken();
+  document.addEventListener("turnstile-token", (event) => {
+    const token = (event as CustomEvent<{ token: string | null }>).detail?.token ?? null;
+    submitButton.disabled = !token;
+  });
+{{/if}}
 
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -9586,11 +10964,17 @@ import { authClient } from "../lib/auth-client";
     submitButton.textContent = "Creating account...";
 
     try {
+{{#if (includes addons "turnstile")}}
+      const token = getTurnstileToken();
+{{/if}}
       await authClient.signUp.email(
         {
           name: nameInput.value,
           email: emailInput.value,
           password: passwordInput.value,
+{{#if (includes addons "turnstile")}}
+          fetchOptions: { headers: token ? { "x-captcha-response": token } : undefined },
+{{/if}}
         },
         {
           onSuccess: () => {
@@ -9599,6 +10983,9 @@ import { authClient } from "../lib/auth-client";
           onError: (ctx) => {
             formError.textContent = ctx.error.message || "Sign up failed. Please try again.";
             formError.classList.remove("hidden");
+{{#if (includes addons "turnstile")}}
+            window.__resetTurnstile?.();
+{{/if}}
           },
         }
       );
@@ -9606,7 +10993,11 @@ import { authClient } from "../lib/auth-client";
       formError.textContent = "An unexpected error occurred.";
       formError.classList.remove("hidden");
     } finally {
+{{#if (includes addons "turnstile")}}
+      submitButton.disabled = !getTurnstileToken();
+{{else}}
       submitButton.disabled = false;
+{{/if}}
       submitButton.textContent = "Sign Up";
     }
   });
@@ -9618,6 +11009,21 @@ import { localeFetch } from "@{{projectName}}/i18n/client";
 {{/if}}
 {{#if (eq payments "polar")}}
 import { polarClient } from "@polar-sh/better-auth/client";
+{{/if}}
+{{#if (eq payments "stripe")}}
+import { stripeClient } from "@better-auth/stripe/client";
+{{/if}}
+{{#if (eq payments "dodo")}}
+import { dodopaymentsClient } from "@dodopayments/better-auth/client";
+{{/if}}
+{{#if (eq payments "creem")}}
+import { creemClient } from "@creem_io/better-auth/client";
+{{/if}}
+{{#if (eq payments "chargebee")}}
+import { chargebeeClient } from "@chargebee/better-auth/client";
+{{/if}}
+{{#if (eq payments "commet")}}
+import { commetClient } from "@commet/better-auth/client";
 {{/if}}
 {{#if (ne backend "self")}}
 import { ENV } from "../env{{#if (eq webDeploy "cloudflare")}}.public{{/if}}";
@@ -9643,10 +11049,28 @@ export const authClient = createAuthClient({
 {{#if (eq payments "polar")}}
   plugins: [polarClient()],
 {{/if}}
+{{#if (eq payments "stripe")}}
+  plugins: [stripeClient({ subscription: true })],
+{{/if}}
+{{#if (eq payments "dodo")}}
+  plugins: [dodopaymentsClient()],
+{{/if}}
+{{#if (eq payments "creem")}}
+  plugins: [creemClient()],
+{{/if}}
+{{#if (eq payments "chargebee")}}
+  plugins: [chargebeeClient({ subscription: true })],
+{{/if}}
+{{#if (eq payments "commet")}}
+  plugins: [commetClient()],
+{{/if}}
 });
 `],
   ["auth/better-auth/web/astro/src/pages/dashboard.astro.hbs", `---
 import Layout from "../layouts/Layout.astro";
+{{#if (and (ne payments "none") (ne payments "polar"))}}
+import PaymentActions from "../components/PaymentActions.astro";
+{{/if}}
 ---
 
 <Layout title="Dashboard - {{projectName}}">
@@ -9680,6 +11104,11 @@ import Layout from "../layouts/Layout.astro";
               <p class="text-white">Loading...</p>
             </div>
           </div>
+          {{else if (and (ne payments "none") (ne payments "polar"))}}
+          <div class="rounded-lg bg-neutral-800/50 p-4">
+            <p class="text-sm text-neutral-400 mb-2">Subscription</p>
+            <PaymentActions />
+          </div>
           {{/if}}
         </div>
       </div>
@@ -9699,6 +11128,9 @@ import Layout from "../layouts/Layout.astro";
   import { authClient } from "../lib/auth-client";
   {{#if (eq api "orpc")}}
   import { orpc } from "../lib/orpc";
+  {{/if}}
+  {{#if (and (ne payments "none") (ne payments "polar"))}}
+  import { checkout, getPaymentState, portal } from "../lib/payments";
   {{/if}}
 
   const dashboardContent = document.getElementById("dashboard-content")!;
@@ -9767,6 +11199,30 @@ import Layout from "../layouts/Layout.astro";
       } catch (e) {
         console.error("Failed to load subscription info", e);
       }
+      {{else if (and (ne payments "none") (ne payments "polar"))}}
+      try {
+        const paymentState = await getPaymentState();
+        const planLabel = document.getElementById("payment-plan-label");
+        const checkoutButton = document.getElementById("payment-checkout");
+        const portalButton = document.getElementById("payment-portal");
+        if (planLabel) {
+          planLabel.textContent = \`Plan: \${paymentState.planLabel}\`;
+        }
+        if (checkoutButton) {
+          checkoutButton.hidden = paymentState.isActive;
+          checkoutButton.addEventListener("click", () => {
+            void checkout();
+          });
+        }
+        if (portalButton) {
+          portalButton.hidden = !paymentState.isActive;
+          portalButton.addEventListener("click", () => {
+            void portal();
+          });
+        }
+      } catch (e) {
+        console.error("Failed to load payment info", e);
+      }
       {{/if}}
 
       loading.classList.add("hidden");
@@ -9813,6 +11269,11 @@ const emit = defineEmits(['switchToSignUp'])
 
 const toast = useToast()
 const loading = ref(false)
+{{#if (includes addons "turnstile")}}
+const turnstileToken = ref<string | null>(null)
+const turnstileResetKey = ref(0)
+const turnstileSiteKey = useRuntimeConfig().public.turnstileSiteKey
+{{/if}}
 
 const fields: AuthFormField[] = [
   {
@@ -9847,6 +11308,11 @@ async function onSubmit(event: FormSubmitEvent<Schema>) {
       {
         email: event.data.email,
         password: event.data.password,
+{{#if (includes addons "turnstile")}}
+        fetchOptions: turnstileToken.value
+          ? { headers: { "x-captcha-response": turnstileToken.value } }
+          : undefined,
+{{/if}}
       },
       {
         onSuccess: () => {
@@ -9855,6 +11321,10 @@ async function onSubmit(event: FormSubmitEvent<Schema>) {
         },
         onError: (error) => {
           toast.add({ title: 'Sign in failed', description: error.error.message })
+{{#if (includes addons "turnstile")}}
+          turnstileToken.value = null
+          turnstileResetKey.value += 1
+{{/if}}
         },
       },
     )
@@ -9874,7 +11344,7 @@ async function onSubmit(event: FormSubmitEvent<Schema>) {
         :fields="fields"
         title="Welcome Back"
         icon="i-lucide-log-in"
-        :submit="{ label: 'Sign In', loading }"
+        :submit="{ label: 'Sign In', loading{{#if (includes addons "turnstile")}}, disabled: !turnstileToken{{/if}} }"
         @submit="onSubmit"
       >
         <template #description>
@@ -9883,6 +11353,16 @@ async function onSubmit(event: FormSubmitEvent<Schema>) {
             Sign Up
           </ULink>
         </template>
+{{#if (includes addons "turnstile")}}
+        <template #footer>
+          <Turnstile
+            :site-key="turnstileSiteKey"
+            action="sign-in"
+            @update:token="(t) => (turnstileToken = t)"
+            :reset-key="turnstileResetKey"
+          />
+        </template>
+{{/if}}
       </UAuthForm>
     </UPageCard>
   </div>
@@ -9898,6 +11378,11 @@ const emit = defineEmits(['switchToSignIn'])
 
 const toast = useToast()
 const loading = ref(false)
+{{#if (includes addons "turnstile")}}
+const turnstileToken = ref<string | null>(null)
+const turnstileResetKey = ref(0)
+const turnstileSiteKey = useRuntimeConfig().public.turnstileSiteKey
+{{/if}}
 
 const fields: AuthFormField[] = [
   {
@@ -9942,6 +11427,11 @@ async function onSubmit(event: FormSubmitEvent<Schema>) {
         name: event.data.name,
         email: event.data.email,
         password: event.data.password,
+{{#if (includes addons "turnstile")}}
+        fetchOptions: turnstileToken.value
+          ? { headers: { "x-captcha-response": turnstileToken.value } }
+          : undefined,
+{{/if}}
       },
       {
         onSuccess: () => {
@@ -9950,6 +11440,10 @@ async function onSubmit(event: FormSubmitEvent<Schema>) {
         },
         onError: (error) => {
           toast.add({ title: 'Sign up failed', description: error.error.message })
+{{#if (includes addons "turnstile")}}
+          turnstileToken.value = null
+          turnstileResetKey.value += 1
+{{/if}}
         },
       },
     )
@@ -9969,7 +11463,7 @@ async function onSubmit(event: FormSubmitEvent<Schema>) {
         :fields="fields"
         title="Create Account"
         icon="i-lucide-user-plus"
-        :submit="{ label: 'Sign Up', loading }"
+        :submit="{ label: 'Sign Up', loading{{#if (includes addons "turnstile")}}, disabled: !turnstileToken{{/if}} }"
         @submit="onSubmit"
       >
         <template #description>
@@ -9978,6 +11472,16 @@ async function onSubmit(event: FormSubmitEvent<Schema>) {
             Sign In
           </ULink>
         </template>
+{{#if (includes addons "turnstile")}}
+        <template #footer>
+          <Turnstile
+            :site-key="turnstileSiteKey"
+            action="sign-up"
+            @update:token="(t) => (turnstileToken = t)"
+            :reset-key="turnstileResetKey"
+          />
+        </template>
+{{/if}}
       </UAuthForm>
     </UPageCard>
   </div>
@@ -10041,6 +11545,9 @@ const handleSignOut = async () => {
   ["auth/better-auth/web/nuxt/app/pages/dashboard.vue.hbs", `<script setup lang="ts">
 {{#if (eq payments "polar")}}
 import type { models } from "@polar-sh/sdk/2026-10";
+{{else if (and (ne payments "none") (ne payments "polar"))}}
+import PaymentActions from "~/components/PaymentActions.vue";
+import { usePayment } from "~/lib/payments";
 {{/if}}
 
 {{#if (eq api "orpc")}}
@@ -10057,6 +11564,8 @@ const { data: session } = await useAuthSession()
 
 {{#if (eq payments "polar")}}
 const customerState = ref<models.CustomerState | null>(null)
+{{else if (and (ne payments "none") (ne payments "polar"))}}
+const { state, isLoading, checkout, portal } = usePayment()
 {{/if}}
 
 {{#if (eq api "orpc")}}
@@ -10141,6 +11650,20 @@ const hasProSubscription = computed(() =>
           </UButton>
         </div>
       </UCard>
+      {{else if (and (ne payments "none") (ne payments "polar"))}}
+      <UCard>
+        <template #header>
+          <div class="font-medium">Subscription</div>
+        </template>
+
+        <PaymentActions
+          :is-active="state.isActive"
+          :plan-label="state.planLabel"
+          :pending="isLoading"
+          @checkout="checkout"
+          @portal="portal"
+        />
+      </UCard>
       {{/if}}
     </div>
   </UContainer>
@@ -10178,6 +11701,21 @@ import { localeFetch, localeHeader } from "@{{projectName}}/i18n/client";
 {{#if (eq payments "polar")}}
 import { polarClient } from "@polar-sh/better-auth/client";
 {{/if}}
+{{#if (eq payments "stripe")}}
+import { stripeClient } from "@better-auth/stripe/client";
+{{/if}}
+{{#if (eq payments "dodo")}}
+import { dodopaymentsClient } from "@dodopayments/better-auth/client";
+{{/if}}
+{{#if (eq payments "creem")}}
+import { creemClient } from "@creem_io/better-auth/client";
+{{/if}}
+{{#if (eq payments "chargebee")}}
+import { chargebeeClient } from "@chargebee/better-auth/client";
+{{/if}}
+{{#if (eq payments "commet")}}
+import { commetClient } from "@commet/better-auth/client";
+{{/if}}
 
 {{> getServerUrlSpaces}}
 
@@ -10212,6 +11750,21 @@ export default defineNuxtPlugin(() => {
     {{#if (eq payments "polar")}}
     plugins: [polarClient()],
     {{/if}}
+    {{#if (eq payments "stripe")}}
+    plugins: [stripeClient({ subscription: true })],
+    {{/if}}
+    {{#if (eq payments "dodo")}}
+    plugins: [dodopaymentsClient()],
+    {{/if}}
+    {{#if (eq payments "creem")}}
+    plugins: [creemClient()],
+    {{/if}}
+    {{#if (eq payments "chargebee")}}
+    plugins: [chargebeeClient({ subscription: true })],
+    {{/if}}
+    {{#if (eq payments "commet")}}
+    plugins: [commetClient()],
+    {{/if}}
   });
 
   return {
@@ -10227,6 +11780,21 @@ import { localeFetch } from "@{{projectName}}/i18n/client";
 {{/if}}
 {{#if (eq payments "polar")}}
 import { polarClient } from "@polar-sh/better-auth/client";
+{{/if}}
+{{#if (eq payments "stripe")}}
+import { stripeClient } from "@better-auth/stripe/client";
+{{/if}}
+{{#if (eq payments "dodo")}}
+import { dodopaymentsClient } from "@dodopayments/better-auth/client";
+{{/if}}
+{{#if (eq payments "creem")}}
+import { creemClient } from "@creem_io/better-auth/client";
+{{/if}}
+{{#if (eq payments "chargebee")}}
+import { chargebeeClient } from "@chargebee/better-auth/client";
+{{/if}}
+{{#if (eq payments "commet")}}
+import { commetClient } from "@commet/better-auth/client";
 {{/if}}
 {{#unless (eq backend "self")}}
 {{#unless (includes frontend "next")}}
@@ -10250,6 +11818,21 @@ export const authClient = createAuthClient({
 {{#if (eq payments "polar")}}
 	plugins: [polarClient()]
 {{/if}}
+{{#if (eq payments "stripe")}}
+	plugins: [stripeClient({ subscription: true })]
+{{/if}}
+{{#if (eq payments "dodo")}}
+	plugins: [dodopaymentsClient()]
+{{/if}}
+{{#if (eq payments "creem")}}
+	plugins: [creemClient()]
+{{/if}}
+{{#if (eq payments "chargebee")}}
+	plugins: [chargebeeClient({ subscription: true })]
+{{/if}}
+{{#if (eq payments "commet")}}
+	plugins: [commetClient()]
+{{/if}}
 });
 `],
   ["auth/better-auth/web/react/next/src/app/dashboard/dashboard.tsx.hbs", `"use client";
@@ -10259,6 +11842,9 @@ import type { models } from "@polar-sh/sdk/2026-10";
 
 {{#if (eq payments "polar")}}
 import { Button } from "@{{projectName}}/ui/components/button";
+{{else if (and (ne payments "none") (ne payments "polar"))}}
+import { PaymentActions } from "@/components/payment-actions";
+import { usePayment } from "@/lib/payments";
 {{/if}}
 import { authClient } from "@/lib/auth-client";
 {{#if (eq api "orpc")}}
@@ -10274,7 +11860,7 @@ export default function Dashboard({
 	{{#if (eq payments "polar")}}
 	customerState,
 	{{/if}}
-	session
+	session: _session
 }: {
 	{{#if (eq payments "polar")}}
 	customerState: models.CustomerState | null | undefined;
@@ -10291,6 +11877,8 @@ export default function Dashboard({
 
 	{{#if (eq payments "polar")}}
 	const hasProSubscription = (customerState?.active_subscriptions?.length ?? 0) > 0;
+	{{else if (and (ne payments "none") (ne payments "polar"))}}
+	const { state, isLoading, checkout, portal } = usePayment();
 	{{/if}}
 
 	return (
@@ -10312,6 +11900,14 @@ export default function Dashboard({
 					Upgrade to Pro
 				</Button>
 			)}
+			{{else if (and (ne payments "none") (ne payments "polar"))}}
+			<PaymentActions
+				isActive={state.isActive}
+				planLabel={state.planLabel}
+				pending={isLoading}
+				onCheckout={checkout}
+				onPortal={portal}
+			/>
 			{{/if}}
 		</>
 	);
@@ -10338,6 +11934,8 @@ export default function DashboardPage() {
 		queryFn: async () => (await authClient.customer.state()).data,
 		enabled: Boolean(session?.user),
 	});
+{{else if (and (ne payments "none") (ne payments "polar"))}}
+	// Payment state is resolved inside the client dashboard component.
 {{/if}}
 
 	useEffect(() => {
@@ -10397,6 +11995,8 @@ export default async function DashboardPage() {
 			headers: await headers(),
 		},
 	});
+	{{else if (and (ne payments "none") (ne payments "polar"))}}
+	// Payment state is resolved inside the client dashboard component.
 	{{/if}}
 
 	return (
@@ -10435,6 +12035,10 @@ import { Button } from "@{{projectName}}/ui/components/button";
 import { Input } from "@{{projectName}}/ui/components/input";
 import { Label } from "@{{projectName}}/ui/components/label";
 import { useRouter } from "next/navigation";
+{{#if (includes addons "turnstile")}}
+import { useState } from "react";
+import { TurnstileWidget } from "./turnstile-widget";
+{{/if}}
 
 export default function SignInForm({
   onSwitchToSignUp,
@@ -10443,6 +12047,10 @@ export default function SignInForm({
 }) {
   const router = useRouter()
   const { isPending } = authClient.useSession();
+{{#if (includes addons "turnstile")}}
+  const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
+  const [turnstileResetKey, setTurnstileResetKey] = useState(0);
+{{/if}}
 
   const form = useForm({
     defaultValues: {
@@ -10454,6 +12062,9 @@ export default function SignInForm({
         {
           email: value.email,
           password: value.password,
+{{#if (includes addons "turnstile")}}
+          fetchOptions: turnstileToken ? { headers: { "x-captcha-response": turnstileToken } } : undefined,
+{{/if}}
         },
         {
           onSuccess: () => {
@@ -10462,6 +12073,10 @@ export default function SignInForm({
           },
           onError: (error) => {
             toast.error(error.error.message || error.error.statusText);
+{{#if (includes addons "turnstile")}}
+            setTurnstileToken(null);
+            setTurnstileResetKey((key) => key + 1);
+{{/if}}
           },
         },
       );
@@ -10504,7 +12119,7 @@ export default function SignInForm({
                   onChange={(e) => field.handleChange(e.target.value)}
                 />
                 {field.state.meta.errors.map((error) => (
-                  <p key={error?.message} className="text-red-500">
+                  <p key={error?.message} className="text-destructive">
                     {error?.message}
                   </p>
                 ))}
@@ -10527,7 +12142,7 @@ export default function SignInForm({
                   onChange={(e) => field.handleChange(e.target.value)}
                 />
                 {field.state.meta.errors.map((error) => (
-                  <p key={error?.message} className="text-red-500">
+                  <p key={error?.message} className="text-destructive">
                     {error?.message}
                   </p>
                 ))}
@@ -10536,12 +12151,24 @@ export default function SignInForm({
           </form.Field>
         </div>
 
+{{#if (includes addons "turnstile")}}
+        <TurnstileWidget
+          siteKey={process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY!}
+          action="sign-in"
+          onToken={setTurnstileToken}
+          resetKey={turnstileResetKey}
+        />
+{{/if}}
         <form.Subscribe selector={(state) => ({ canSubmit: state.canSubmit, isSubmitting: state.isSubmitting })}>
           {({ canSubmit, isSubmitting }) => (
             <Button
               type="submit"
               className="w-full"
+{{#if (includes addons "turnstile")}}
+              disabled={!canSubmit || isSubmitting || !turnstileToken}
+{{else}}
               disabled={!canSubmit || isSubmitting}
+{{/if}}
             >
               {isSubmitting ? "Submitting..." : "Sign In"}
             </Button>
@@ -10553,7 +12180,6 @@ export default function SignInForm({
         <Button
           variant="link"
           onClick={onSwitchToSignUp}
-          className="text-indigo-600 hover:text-indigo-800"
         >
           Need an account? Sign Up
         </Button>
@@ -10571,6 +12197,10 @@ import { Button } from "@{{projectName}}/ui/components/button";
 import { Input } from "@{{projectName}}/ui/components/input";
 import { Label } from "@{{projectName}}/ui/components/label";
 import { useRouter } from "next/navigation";
+{{#if (includes addons "turnstile")}}
+import { useState } from "react";
+import { TurnstileWidget } from "./turnstile-widget";
+{{/if}}
 
 export default function SignUpForm({
   onSwitchToSignIn,
@@ -10579,6 +12209,10 @@ export default function SignUpForm({
 }) {
   const router = useRouter();
   const { isPending } = authClient.useSession();
+{{#if (includes addons "turnstile")}}
+  const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
+  const [turnstileResetKey, setTurnstileResetKey] = useState(0);
+{{/if}}
 
   const form = useForm({
     defaultValues: {
@@ -10592,6 +12226,9 @@ export default function SignUpForm({
           email: value.email,
           password: value.password,
           name: value.name,
+{{#if (includes addons "turnstile")}}
+          fetchOptions: turnstileToken ? { headers: { "x-captcha-response": turnstileToken } } : undefined,
+{{/if}}
         },
         {
           onSuccess: () => {
@@ -10600,6 +12237,10 @@ export default function SignUpForm({
           },
           onError: (error) => {
             toast.error(error.error.message || error.error.statusText);
+{{#if (includes addons "turnstile")}}
+            setTurnstileToken(null);
+            setTurnstileResetKey((key) => key + 1);
+{{/if}}
           },
         },
       );
@@ -10642,7 +12283,7 @@ export default function SignUpForm({
                   onChange={(e) => field.handleChange(e.target.value)}
                 />
                 {field.state.meta.errors.map((error) => (
-                  <p key={error?.message} className="text-red-500">
+                  <p key={error?.message} className="text-destructive">
                     {error?.message}
                   </p>
                 ))}
@@ -10665,7 +12306,7 @@ export default function SignUpForm({
                   onChange={(e) => field.handleChange(e.target.value)}
                 />
                 {field.state.meta.errors.map((error) => (
-                  <p key={error?.message} className="text-red-500">
+                  <p key={error?.message} className="text-destructive">
                     {error?.message}
                   </p>
                 ))}
@@ -10688,7 +12329,7 @@ export default function SignUpForm({
                   onChange={(e) => field.handleChange(e.target.value)}
                 />
                 {field.state.meta.errors.map((error) => (
-                  <p key={error?.message} className="text-red-500">
+                  <p key={error?.message} className="text-destructive">
                     {error?.message}
                   </p>
                 ))}
@@ -10697,12 +12338,24 @@ export default function SignUpForm({
           </form.Field>
         </div>
 
+{{#if (includes addons "turnstile")}}
+        <TurnstileWidget
+          siteKey={process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY!}
+          action="sign-up"
+          onToken={setTurnstileToken}
+          resetKey={turnstileResetKey}
+        />
+{{/if}}
         <form.Subscribe selector={(state) => ({ canSubmit: state.canSubmit, isSubmitting: state.isSubmitting })}>
           {({ canSubmit, isSubmitting }) => (
             <Button
               type="submit"
               className="w-full"
+{{#if (includes addons "turnstile")}}
+              disabled={!canSubmit || isSubmitting || !turnstileToken}
+{{else}}
               disabled={!canSubmit || isSubmitting}
+{{/if}}
             >
               {isSubmitting ? "Submitting..." : "Sign Up"}
             </Button>
@@ -10714,7 +12367,6 @@ export default function SignUpForm({
         <Button
           variant="link"
           onClick={onSwitchToSignIn}
-          className="text-indigo-600 hover:text-indigo-800"
         >
           Already have an account? Sign In
         </Button>
@@ -10761,7 +12413,7 @@ export default function UserMenu() {
       <DropdownMenuTrigger render={<Button variant="outline" />}>
         {session.user.name}
       </DropdownMenuTrigger>
-      <DropdownMenuContent className="bg-card">
+      <DropdownMenuContent>
         <DropdownMenuGroup>
           <DropdownMenuLabel>My Account</DropdownMenuLabel>
           <DropdownMenuSeparator />
@@ -10795,6 +12447,10 @@ import Loader from "./loader";
 import { Button } from "@{{projectName}}/ui/components/button";
 import { Input } from "@{{projectName}}/ui/components/input";
 import { Label } from "@{{projectName}}/ui/components/label";
+{{#if (includes addons "turnstile")}}
+import { useState } from "react";
+import { TurnstileWidget } from "./turnstile-widget";
+{{/if}}
 
 export default function SignInForm({
   onSwitchToSignUp,
@@ -10803,6 +12459,10 @@ export default function SignInForm({
 }) {
   const navigate = useNavigate();
   const { isPending, refetch } = authClient.useSession();
+{{#if (includes addons "turnstile")}}
+  const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
+  const [turnstileResetKey, setTurnstileResetKey] = useState(0);
+{{/if}}
 
   const form = useForm({
     defaultValues: {
@@ -10814,6 +12474,9 @@ export default function SignInForm({
         {
           email: value.email,
           password: value.password,
+{{#if (includes addons "turnstile")}}
+          fetchOptions: turnstileToken ? { headers: { "x-captcha-response": turnstileToken } } : undefined,
+{{/if}}
         },
         {
           onSuccess: async () => {
@@ -10823,6 +12486,10 @@ export default function SignInForm({
           },
           onError: (error) => {
             toast.error(error.error.message || error.error.statusText);
+{{#if (includes addons "turnstile")}}
+            setTurnstileToken(null);
+            setTurnstileResetKey((key) => key + 1);
+{{/if}}
           },
         }
       );
@@ -10865,7 +12532,7 @@ export default function SignInForm({
                   onChange={(e) => field.handleChange(e.target.value)}
                 />
                 {field.state.meta.errors.map((error) => (
-                  <p key={error?.message} className="text-red-500">
+                  <p key={error?.message} className="text-destructive">
                     {error?.message}
                   </p>
                 ))}
@@ -10888,7 +12555,7 @@ export default function SignInForm({
                   onChange={(e) => field.handleChange(e.target.value)}
                 />
                 {field.state.meta.errors.map((error) => (
-                  <p key={error?.message} className="text-red-500">
+                  <p key={error?.message} className="text-destructive">
                     {error?.message}
                   </p>
                 ))}
@@ -10897,12 +12564,24 @@ export default function SignInForm({
           </form.Field>
         </div>
 
+{{#if (includes addons "turnstile")}}
+        <TurnstileWidget
+          siteKey={import.meta.env.VITE_TURNSTILE_SITE_KEY}
+          action="sign-in"
+          onToken={setTurnstileToken}
+          resetKey={turnstileResetKey}
+        />
+{{/if}}
         <form.Subscribe selector={(state) => ({ canSubmit: state.canSubmit, isSubmitting: state.isSubmitting })}>
           {({ canSubmit, isSubmitting }) => (
             <Button
               type="submit"
               className="w-full"
+{{#if (includes addons "turnstile")}}
+              disabled={!canSubmit || isSubmitting || !turnstileToken}
+{{else}}
               disabled={!canSubmit || isSubmitting}
+{{/if}}
             >
               {isSubmitting ? "Submitting..." : "Sign In"}
             </Button>
@@ -10914,7 +12593,6 @@ export default function SignInForm({
         <Button
           variant="link"
           onClick={onSwitchToSignUp}
-          className="text-indigo-600 hover:text-indigo-800"
         >
           Need an account? Sign Up
         </Button>
@@ -10932,6 +12610,10 @@ import Loader from "./loader";
 import { Button } from "@{{projectName}}/ui/components/button";
 import { Input } from "@{{projectName}}/ui/components/input";
 import { Label } from "@{{projectName}}/ui/components/label";
+{{#if (includes addons "turnstile")}}
+import { useState } from "react";
+import { TurnstileWidget } from "./turnstile-widget";
+{{/if}}
 
 export default function SignUpForm({
   onSwitchToSignIn,
@@ -10940,6 +12622,10 @@ export default function SignUpForm({
 }) {
   const navigate = useNavigate();
   const { isPending, refetch } = authClient.useSession();
+{{#if (includes addons "turnstile")}}
+  const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
+  const [turnstileResetKey, setTurnstileResetKey] = useState(0);
+{{/if}}
 
   const form = useForm({
     defaultValues: {
@@ -10953,6 +12639,9 @@ export default function SignUpForm({
           email: value.email,
           password: value.password,
           name: value.name,
+{{#if (includes addons "turnstile")}}
+          fetchOptions: turnstileToken ? { headers: { "x-captcha-response": turnstileToken } } : undefined,
+{{/if}}
         },
         {
           onSuccess: async () => {
@@ -10962,6 +12651,10 @@ export default function SignUpForm({
           },
           onError: (error) => {
             toast.error(error.error.message || error.error.statusText);
+{{#if (includes addons "turnstile")}}
+            setTurnstileToken(null);
+            setTurnstileResetKey((key) => key + 1);
+{{/if}}
           },
         }
       );
@@ -11004,7 +12697,7 @@ export default function SignUpForm({
                   onChange={(e) => field.handleChange(e.target.value)}
                 />
                 {field.state.meta.errors.map((error) => (
-                  <p key={error?.message} className="text-red-500">
+                  <p key={error?.message} className="text-destructive">
                     {error?.message}
                   </p>
                 ))}
@@ -11027,7 +12720,7 @@ export default function SignUpForm({
                   onChange={(e) => field.handleChange(e.target.value)}
                 />
                 {field.state.meta.errors.map((error) => (
-                  <p key={error?.message} className="text-red-500">
+                  <p key={error?.message} className="text-destructive">
                     {error?.message}
                   </p>
                 ))}
@@ -11050,7 +12743,7 @@ export default function SignUpForm({
                   onChange={(e) => field.handleChange(e.target.value)}
                 />
                 {field.state.meta.errors.map((error) => (
-                  <p key={error?.message} className="text-red-500">
+                  <p key={error?.message} className="text-destructive">
                     {error?.message}
                   </p>
                 ))}
@@ -11059,12 +12752,24 @@ export default function SignUpForm({
           </form.Field>
         </div>
 
+{{#if (includes addons "turnstile")}}
+        <TurnstileWidget
+          siteKey={import.meta.env.VITE_TURNSTILE_SITE_KEY}
+          action="sign-up"
+          onToken={setTurnstileToken}
+          resetKey={turnstileResetKey}
+        />
+{{/if}}
         <form.Subscribe selector={(state) => ({ canSubmit: state.canSubmit, isSubmitting: state.isSubmitting })}>
           {({ canSubmit, isSubmitting }) => (
             <Button
               type="submit"
               className="w-full"
+{{#if (includes addons "turnstile")}}
+              disabled={!canSubmit || isSubmitting || !turnstileToken}
+{{else}}
               disabled={!canSubmit || isSubmitting}
+{{/if}}
             >
               {isSubmitting ? "Submitting..." : "Sign Up"}
             </Button>
@@ -11076,7 +12781,6 @@ export default function SignUpForm({
         <Button
           variant="link"
           onClick={onSwitchToSignIn}
-          className="text-indigo-600 hover:text-indigo-800"
         >
           Already have an account? Sign In
         </Button>
@@ -11122,7 +12826,7 @@ export default function UserMenu() {
       <DropdownMenuTrigger render={<Button variant="outline" />}>
         {session.user.name}
       </DropdownMenuTrigger>
-      <DropdownMenuContent className="bg-card">
+      <DropdownMenuContent>
         <DropdownMenuGroup>
           <DropdownMenuLabel>My Account</DropdownMenuLabel>
           <DropdownMenuSeparator />
@@ -11149,6 +12853,9 @@ export default function UserMenu() {
 `],
   ["auth/better-auth/web/react/react-router/src/routes/dashboard.tsx.hbs", `{{#if (eq payments "polar")}}
 import { Button } from "@{{projectName}}/ui/components/button";
+{{else if (and (ne payments "none") (ne payments "polar"))}}
+import { PaymentActions } from "@/components/payment-actions";
+import { usePayment } from "@/lib/payments";
 {{/if}}
 import { authClient } from "@/lib/auth-client";
 {{#if (eq api "orpc")}}
@@ -11192,6 +12899,11 @@ export function HydrateFallback() {
 {{/unless}}
 export default function Dashboard({ loaderData }: Route.ComponentProps) {
   const { user{{#if (eq payments "polar")}}, customerState{{/if}} } = loaderData;
+{{#if (eq payments "polar")}}
+  const hasProSubscription = (customerState?.activeSubscriptions?.length ?? 0) > 0;
+{{else if (and (ne payments "none") (ne payments "polar"))}}
+  const { state, isLoading, checkout, portal } = usePayment();
+{{/if}}
 {{#if (eq api "orpc")}}
   const privateData = useQuery(orpc.privateData.queryOptions());
 {{/if}}
@@ -11221,6 +12933,14 @@ export default function Dashboard({ loaderData }: Route.ComponentProps) {
           Upgrade to Pro
         </Button>
       )}
+      {{else if (and (ne payments "none") (ne payments "polar"))}}
+      <PaymentActions
+        isActive={state.isActive}
+        planLabel={state.planLabel}
+        pending={isLoading}
+        onCheckout={checkout}
+        onPortal={portal}
+      />
       {{/if}}
     </div>
   );
@@ -11249,12 +12969,20 @@ import Loader from "./loader";
 import { Button } from "@{{projectName}}/ui/components/button";
 import { Input } from "@{{projectName}}/ui/components/input";
 import { Label } from "@{{projectName}}/ui/components/label";
+{{#if (includes addons "turnstile")}}
+import { useState } from "react";
+import { TurnstileWidget } from "./turnstile-widget";
+{{/if}}
 
 export default function SignInForm({ onSwitchToSignUp }: { onSwitchToSignUp: () => void }) {
   const navigate = useNavigate({
     from: "/",
   });
   const { isPending } = authClient.useSession();
+{{#if (includes addons "turnstile")}}
+  const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
+  const [turnstileResetKey, setTurnstileResetKey] = useState(0);
+{{/if}}
 
   const form = useForm({
     defaultValues: {
@@ -11266,6 +12994,9 @@ export default function SignInForm({ onSwitchToSignUp }: { onSwitchToSignUp: () 
         {
           email: value.email,
           password: value.password,
+{{#if (includes addons "turnstile")}}
+          fetchOptions: turnstileToken ? { headers: { "x-captcha-response": turnstileToken } } : undefined,
+{{/if}}
         },
         {
           onSuccess: () => {
@@ -11276,6 +13007,10 @@ export default function SignInForm({ onSwitchToSignUp }: { onSwitchToSignUp: () 
           },
           onError: (error) => {
             toast.error(error.error.message || error.error.statusText);
+{{#if (includes addons "turnstile")}}
+            setTurnstileToken(null);
+            setTurnstileResetKey((key) => key + 1);
+{{/if}}
           },
         },
       );
@@ -11318,7 +13053,7 @@ export default function SignInForm({ onSwitchToSignUp }: { onSwitchToSignUp: () 
                   onChange={(e) => field.handleChange(e.target.value)}
                 />
                 {field.state.meta.errors.map((error) => (
-                  <p key={error?.message} className="text-red-500">
+                  <p key={error?.message} className="text-destructive">
                     {error?.message}
                   </p>
                 ))}
@@ -11341,7 +13076,7 @@ export default function SignInForm({ onSwitchToSignUp }: { onSwitchToSignUp: () 
                   onChange={(e) => field.handleChange(e.target.value)}
                 />
                 {field.state.meta.errors.map((error) => (
-                  <p key={error?.message} className="text-red-500">
+                  <p key={error?.message} className="text-destructive">
                     {error?.message}
                   </p>
                 ))}
@@ -11350,12 +13085,24 @@ export default function SignInForm({ onSwitchToSignUp }: { onSwitchToSignUp: () 
           </form.Field>
         </div>
 
+{{#if (includes addons "turnstile")}}
+        <TurnstileWidget
+          siteKey={import.meta.env.VITE_TURNSTILE_SITE_KEY}
+          action="sign-in"
+          onToken={setTurnstileToken}
+          resetKey={turnstileResetKey}
+        />
+{{/if}}
         <form.Subscribe selector={(state) => ({ canSubmit: state.canSubmit, isSubmitting: state.isSubmitting })}>
           {({ canSubmit, isSubmitting }) => (
             <Button
               type="submit"
               className="w-full"
+{{#if (includes addons "turnstile")}}
+              disabled={!canSubmit || isSubmitting || !turnstileToken}
+{{else}}
               disabled={!canSubmit || isSubmitting}
+{{/if}}
             >
               {isSubmitting ? "Submitting..." : "Sign In"}
             </Button>
@@ -11367,7 +13114,6 @@ export default function SignInForm({ onSwitchToSignUp }: { onSwitchToSignUp: () 
         <Button
           variant="link"
           onClick={onSwitchToSignUp}
-          className="text-indigo-600 hover:text-indigo-800"
         >
           Need an account? Sign Up
         </Button>
@@ -11385,12 +13131,20 @@ import Loader from "./loader";
 import { Button } from "@{{projectName}}/ui/components/button";
 import { Input } from "@{{projectName}}/ui/components/input";
 import { Label } from "@{{projectName}}/ui/components/label";
+{{#if (includes addons "turnstile")}}
+import { useState } from "react";
+import { TurnstileWidget } from "./turnstile-widget";
+{{/if}}
 
 export default function SignUpForm({ onSwitchToSignIn }: { onSwitchToSignIn: () => void }) {
   const navigate = useNavigate({
     from: "/",
   });
   const { isPending } = authClient.useSession();
+{{#if (includes addons "turnstile")}}
+  const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
+  const [turnstileResetKey, setTurnstileResetKey] = useState(0);
+{{/if}}
 
   const form = useForm({
     defaultValues: {
@@ -11404,6 +13158,9 @@ export default function SignUpForm({ onSwitchToSignIn }: { onSwitchToSignIn: () 
           email: value.email,
           password: value.password,
           name: value.name,
+{{#if (includes addons "turnstile")}}
+          fetchOptions: turnstileToken ? { headers: { "x-captcha-response": turnstileToken } } : undefined,
+{{/if}}
         },
         {
           onSuccess: () => {
@@ -11414,6 +13171,10 @@ export default function SignUpForm({ onSwitchToSignIn }: { onSwitchToSignIn: () 
           },
           onError: (error) => {
             toast.error(error.error.message || error.error.statusText);
+{{#if (includes addons "turnstile")}}
+            setTurnstileToken(null);
+            setTurnstileResetKey((key) => key + 1);
+{{/if}}
           },
         },
       );
@@ -11456,7 +13217,7 @@ export default function SignUpForm({ onSwitchToSignIn }: { onSwitchToSignIn: () 
                   onChange={(e) => field.handleChange(e.target.value)}
                 />
                 {field.state.meta.errors.map((error) => (
-                  <p key={error?.message} className="text-red-500">
+                  <p key={error?.message} className="text-destructive">
                     {error?.message}
                   </p>
                 ))}
@@ -11479,7 +13240,7 @@ export default function SignUpForm({ onSwitchToSignIn }: { onSwitchToSignIn: () 
                   onChange={(e) => field.handleChange(e.target.value)}
                 />
                 {field.state.meta.errors.map((error) => (
-                  <p key={error?.message} className="text-red-500">
+                  <p key={error?.message} className="text-destructive">
                     {error?.message}
                   </p>
                 ))}
@@ -11502,7 +13263,7 @@ export default function SignUpForm({ onSwitchToSignIn }: { onSwitchToSignIn: () 
                   onChange={(e) => field.handleChange(e.target.value)}
                 />
                 {field.state.meta.errors.map((error) => (
-                  <p key={error?.message} className="text-red-500">
+                  <p key={error?.message} className="text-destructive">
                     {error?.message}
                   </p>
                 ))}
@@ -11511,12 +13272,24 @@ export default function SignUpForm({ onSwitchToSignIn }: { onSwitchToSignIn: () 
           </form.Field>
         </div>
 
+{{#if (includes addons "turnstile")}}
+        <TurnstileWidget
+          siteKey={import.meta.env.VITE_TURNSTILE_SITE_KEY}
+          action="sign-up"
+          onToken={setTurnstileToken}
+          resetKey={turnstileResetKey}
+        />
+{{/if}}
         <form.Subscribe selector={(state) => ({ canSubmit: state.canSubmit, isSubmitting: state.isSubmitting })}>
           {({ canSubmit, isSubmitting }) => (
             <Button
               type="submit"
               className="w-full"
+{{#if (includes addons "turnstile")}}
+              disabled={!canSubmit || isSubmitting || !turnstileToken}
+{{else}}
               disabled={!canSubmit || isSubmitting}
+{{/if}}
             >
               {isSubmitting ? "Submitting..." : "Sign Up"}
             </Button>
@@ -11528,7 +13301,6 @@ export default function SignUpForm({ onSwitchToSignIn }: { onSwitchToSignIn: () 
         <Button
           variant="link"
           onClick={onSwitchToSignIn}
-          className="text-indigo-600 hover:text-indigo-800"
         >
           Already have an account? Sign In
         </Button>
@@ -11574,7 +13346,7 @@ export default function UserMenu() {
       <DropdownMenuTrigger render={<Button variant="outline" />}>
         {session.user.name}
       </DropdownMenuTrigger>
-      <DropdownMenuContent className="bg-card">
+      <DropdownMenuContent>
         <DropdownMenuGroup>
           <DropdownMenuLabel>My Account</DropdownMenuLabel>
           <DropdownMenuSeparator />
@@ -11604,6 +13376,9 @@ export default function UserMenu() {
   ["auth/better-auth/web/react/tanstack-router/src/routes/_auth/dashboard.tsx.hbs", `{{#if (eq payments "polar")}}
 import { Button } from "@{{projectName}}/ui/components/button";
 import { authClient } from "@/lib/auth-client";
+{{else if (and (ne payments "none") (ne payments "polar"))}}
+import { PaymentActions } from "@/components/payment-actions";
+import { usePayment } from "@/lib/payments";
 {{/if}}
 {{#if (eq api "orpc")}}
 import { orpc } from "@/utils/orpc";
@@ -11632,6 +13407,8 @@ function RouteComponent() {
 
 	{{#if (eq payments "polar")}}
 	const hasProSubscription = (customerState?.active_subscriptions?.length ?? 0) > 0;
+	{{else if (and (ne payments "none") (ne payments "polar"))}}
+	const { state, isLoading, checkout, portal } = usePayment();
 	{{/if}}
 
 	return (
@@ -11652,6 +13429,14 @@ function RouteComponent() {
 					Upgrade to Pro
 				</Button>
 			)}
+			{{else if (and (ne payments "none") (ne payments "polar"))}}
+			<PaymentActions
+				isActive={state.isActive}
+				planLabel={state.planLabel}
+				pending={isLoading}
+				onCheckout={checkout}
+				onPortal={portal}
+			/>
 			{{/if}}
 		</div>
 	);
@@ -11672,6 +13457,8 @@ export const Route = createFileRoute("/_auth")({
 		{{#if (eq payments "polar")}}
 		const { data: customerState } = await authClient.customer.state();
 		return { session, customerState };
+		{{else if (and (ne payments "none") (ne payments "polar"))}}
+		return { session };
 		{{else}}
 		return { session };
 		{{/if}}
@@ -11710,12 +13497,20 @@ import Loader from "./loader";
 import { Button } from "@{{projectName}}/ui/components/button";
 import { Input } from "@{{projectName}}/ui/components/input";
 import { Label } from "@{{projectName}}/ui/components/label";
+{{#if (includes addons "turnstile")}}
+import { useState } from "react";
+import { TurnstileWidget } from "./turnstile-widget";
+{{/if}}
 
 export default function SignInForm({ onSwitchToSignUp }: { onSwitchToSignUp: () => void }) {
   const navigate = useNavigate({
     from: "/",
   });
   const { isPending } = authClient.useSession();
+{{#if (includes addons "turnstile")}}
+  const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
+  const [turnstileResetKey, setTurnstileResetKey] = useState(0);
+{{/if}}
 
   const form = useForm({
     defaultValues: {
@@ -11727,6 +13522,9 @@ export default function SignInForm({ onSwitchToSignUp }: { onSwitchToSignUp: () 
         {
           email: value.email,
           password: value.password,
+{{#if (includes addons "turnstile")}}
+          fetchOptions: turnstileToken ? { headers: { "x-captcha-response": turnstileToken } } : undefined,
+{{/if}}
         },
         {
           onSuccess: () => {
@@ -11737,6 +13535,10 @@ export default function SignInForm({ onSwitchToSignUp }: { onSwitchToSignUp: () 
           },
           onError: (error) => {
             toast.error(error.error.message || error.error.statusText);
+{{#if (includes addons "turnstile")}}
+            setTurnstileToken(null);
+            setTurnstileResetKey((key) => key + 1);
+{{/if}}
           },
         },
       );
@@ -11779,7 +13581,7 @@ export default function SignInForm({ onSwitchToSignUp }: { onSwitchToSignUp: () 
                   onChange={(e) => field.handleChange(e.target.value)}
                 />
                 {field.state.meta.errors.map((error) => (
-                  <p key={error?.message} className="text-red-500">
+                  <p key={error?.message} className="text-destructive">
                     {error?.message}
                   </p>
                 ))}
@@ -11802,7 +13604,7 @@ export default function SignInForm({ onSwitchToSignUp }: { onSwitchToSignUp: () 
                   onChange={(e) => field.handleChange(e.target.value)}
                 />
                 {field.state.meta.errors.map((error) => (
-                  <p key={error?.message} className="text-red-500">
+                  <p key={error?.message} className="text-destructive">
                     {error?.message}
                   </p>
                 ))}
@@ -11811,12 +13613,24 @@ export default function SignInForm({ onSwitchToSignUp }: { onSwitchToSignUp: () 
           </form.Field>
         </div>
 
+{{#if (includes addons "turnstile")}}
+        <TurnstileWidget
+          siteKey={import.meta.env.VITE_TURNSTILE_SITE_KEY}
+          action="sign-in"
+          onToken={setTurnstileToken}
+          resetKey={turnstileResetKey}
+        />
+{{/if}}
         <form.Subscribe selector={(state) => ({ canSubmit: state.canSubmit, isSubmitting: state.isSubmitting })}>
           {({ canSubmit, isSubmitting }) => (
             <Button
               type="submit"
               className="w-full"
+{{#if (includes addons "turnstile")}}
+              disabled={!canSubmit || isSubmitting || !turnstileToken}
+{{else}}
               disabled={!canSubmit || isSubmitting}
+{{/if}}
             >
               {isSubmitting ? "Submitting..." : "Sign In"}
             </Button>
@@ -11828,7 +13642,6 @@ export default function SignInForm({ onSwitchToSignUp }: { onSwitchToSignUp: () 
         <Button
           variant="link"
           onClick={onSwitchToSignUp}
-          className="text-indigo-600 hover:text-indigo-800"
         >
           Need an account? Sign Up
         </Button>
@@ -11846,12 +13659,20 @@ import Loader from "./loader";
 import { Button } from "@{{projectName}}/ui/components/button";
 import { Input } from "@{{projectName}}/ui/components/input";
 import { Label } from "@{{projectName}}/ui/components/label";
+{{#if (includes addons "turnstile")}}
+import { useState } from "react";
+import { TurnstileWidget } from "./turnstile-widget";
+{{/if}}
 
 export default function SignUpForm({ onSwitchToSignIn }: { onSwitchToSignIn: () => void }) {
   const navigate = useNavigate({
     from: "/",
   });
   const { isPending } = authClient.useSession();
+{{#if (includes addons "turnstile")}}
+  const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
+  const [turnstileResetKey, setTurnstileResetKey] = useState(0);
+{{/if}}
 
   const form = useForm({
     defaultValues: {
@@ -11865,6 +13686,9 @@ export default function SignUpForm({ onSwitchToSignIn }: { onSwitchToSignIn: () 
           email: value.email,
           password: value.password,
           name: value.name,
+{{#if (includes addons "turnstile")}}
+          fetchOptions: turnstileToken ? { headers: { "x-captcha-response": turnstileToken } } : undefined,
+{{/if}}
         },
         {
           onSuccess: () => {
@@ -11875,6 +13699,10 @@ export default function SignUpForm({ onSwitchToSignIn }: { onSwitchToSignIn: () 
           },
           onError: (error) => {
             toast.error(error.error.message || error.error.statusText);
+{{#if (includes addons "turnstile")}}
+            setTurnstileToken(null);
+            setTurnstileResetKey((key) => key + 1);
+{{/if}}
           },
         },
       );
@@ -11917,7 +13745,7 @@ export default function SignUpForm({ onSwitchToSignIn }: { onSwitchToSignIn: () 
                   onChange={(e) => field.handleChange(e.target.value)}
                 />
                 {field.state.meta.errors.map((error) => (
-                  <p key={error?.message} className="text-red-500">
+                  <p key={error?.message} className="text-destructive">
                     {error?.message}
                   </p>
                 ))}
@@ -11940,7 +13768,7 @@ export default function SignUpForm({ onSwitchToSignIn }: { onSwitchToSignIn: () 
                   onChange={(e) => field.handleChange(e.target.value)}
                 />
                 {field.state.meta.errors.map((error) => (
-                  <p key={error?.message} className="text-red-500">
+                  <p key={error?.message} className="text-destructive">
                     {error?.message}
                   </p>
                 ))}
@@ -11963,7 +13791,7 @@ export default function SignUpForm({ onSwitchToSignIn }: { onSwitchToSignIn: () 
                   onChange={(e) => field.handleChange(e.target.value)}
                 />
                 {field.state.meta.errors.map((error) => (
-                  <p key={error?.message} className="text-red-500">
+                  <p key={error?.message} className="text-destructive">
                     {error?.message}
                   </p>
                 ))}
@@ -11972,12 +13800,24 @@ export default function SignUpForm({ onSwitchToSignIn }: { onSwitchToSignIn: () 
           </form.Field>
         </div>
 
+{{#if (includes addons "turnstile")}}
+        <TurnstileWidget
+          siteKey={import.meta.env.VITE_TURNSTILE_SITE_KEY}
+          action="sign-up"
+          onToken={setTurnstileToken}
+          resetKey={turnstileResetKey}
+        />
+{{/if}}
         <form.Subscribe selector={(state) => ({ canSubmit: state.canSubmit, isSubmitting: state.isSubmitting })}>
           {({ canSubmit, isSubmitting }) => (
             <Button
               type="submit"
               className="w-full"
+{{#if (includes addons "turnstile")}}
+              disabled={!canSubmit || isSubmitting || !turnstileToken}
+{{else}}
               disabled={!canSubmit || isSubmitting}
+{{/if}}
             >
               {isSubmitting ? "Submitting..." : "Sign Up"}
             </Button>
@@ -11989,7 +13829,6 @@ export default function SignUpForm({ onSwitchToSignIn }: { onSwitchToSignIn: () 
         <Button
           variant="link"
           onClick={onSwitchToSignIn}
-          className="text-indigo-600 hover:text-indigo-800"
         >
           Already have an account? Sign In
         </Button>
@@ -12035,7 +13874,7 @@ export default function UserMenu() {
       <DropdownMenuTrigger render={<Button variant="outline" />}>
         {session.user.name}
       </DropdownMenuTrigger>
-      <DropdownMenuContent className="bg-card">
+      <DropdownMenuContent>
         <DropdownMenuGroup>
           <DropdownMenuLabel>My Account</DropdownMenuLabel>
           <DropdownMenuSeparator />
@@ -12107,6 +13946,9 @@ export const authMiddleware = createMiddleware().server(
   ["auth/better-auth/web/react/tanstack-start/src/routes/_auth/dashboard.tsx.hbs", `{{#if (eq payments "polar") }}
 import { Button } from "@{{projectName}}/ui/components/button";
 import { authClient } from "@/lib/auth-client";
+{{else if (and (ne payments "none") (ne payments "polar"))}}
+import { PaymentActions } from "@/components/payment-actions";
+import { usePayment } from "@/lib/payments";
 {{/if}}
 {{#if (eq api "trpc") }}
 import { useTRPC } from "@/utils/trpc";
@@ -12131,6 +13973,12 @@ function RouteComponent() {
   {{/if}}
   {{#if (eq api "orpc") }}
   const privateData = useQuery(orpc.privateData.queryOptions());
+  {{/if}}
+
+  {{#if (eq payments "polar") }}
+  const hasProSubscription = (customerState?.active_subscriptions?.length ?? 0) > 0;
+  {{else if (and (ne payments "none") (ne payments "polar"))}}
+  const { state, isLoading, checkout, portal } = usePayment();
   {{/if}}
 
   return (
@@ -12165,6 +14013,14 @@ function RouteComponent() {
           Upgrade to Pro
         </Button>
       )}
+      {{else if (and (ne payments "none") (ne payments "polar"))}}
+      <PaymentActions
+        isActive={state.isActive}
+        planLabel={state.planLabel}
+        pending={isLoading}
+        onCheckout={checkout}
+        onPortal={portal}
+      />
       {{/if}}
     </div>
   );
@@ -12194,8 +14050,10 @@ export const Route = createFileRoute("/_auth")({
       });
     }
     {{#if (eq payments "polar") }}
-    const hasProSubscription = await getPayment();
-    return { session, hasProSubscription };
+    const customerState = await getPayment();
+    return { session, customerState };
+    {{else if (and (ne payments "none") (ne payments "polar"))}}
+    return { session };
     {{else}}
     return { session };
     {{/if}}
@@ -12208,8 +14066,9 @@ export const Route = createFileRoute("/_auth")({
     }
     {{#if (eq payments "polar") }}
     const { data: customerState } = await authClient.customer.state();
-    const hasProSubscription = (customerState?.active_subscriptions.length ?? 0) > 0;
-    return { session, hasProSubscription };
+    return { session, customerState };
+    {{else if (and (ne payments "none") (ne payments "polar"))}}
+    return { session };
     {{else}}
     return { session };
     {{/if}}
@@ -12250,7 +14109,8 @@ function RouteComponent() {
 }
 `],
   ["auth/better-auth/web/solid/src/components/sign-in-form.tsx.hbs", `import { useNavigate } from "@solidjs/router";
-import { createSignal, onSettled, Show } from "solid-js";
+import { createSignal, onSettled, Show } from "solid-js";{{#if (includes addons "turnstile")}}
+import Turnstile from "./Turnstile";{{/if}}
 import { authClient } from "~/lib/auth-client";
 import z from "zod";
 
@@ -12266,7 +14126,10 @@ export default function SignInForm({ onSwitchToSignUp }: { onSwitchToSignUp: () 
   const [hydrated, setHydrated] = createSignal(false);
   onSettled(() => {
     setHydrated(true);
-  });
+  });{{#if (includes addons "turnstile")}}
+
+  const [turnstileToken, setTurnstileToken] = createSignal<string | null>(null);
+  const [turnstileResetKey, setTurnstileResetKey] = createSignal(0);{{/if}}
 
   const submit = async (event: SubmitEvent & { currentTarget: HTMLFormElement }) => {
     event.preventDefault();
@@ -12277,9 +14140,16 @@ export default function SignInForm({ onSwitchToSignUp }: { onSwitchToSignUp: () 
     }
 
     setIsSubmitting(true);
-    setError();
+    setError();{{#if (includes addons "turnstile")}}
+    const captchaToken = turnstileToken();{{/if}}
     try {
-      await authClient.signIn.email(result.data, {
+      await authClient.signIn.email({{#if (includes addons "turnstile")}}
+        {
+          ...result.data,
+          fetchOptions: captchaToken
+            ? { headers: { "x-captcha-response": captchaToken } }
+            : undefined,
+        }, {{else}}result.data, {{/if}}{
         onSuccess: async () => {
           await authClient.useSession.get().refetch();
           const session = authClient.useSession.get();
@@ -12290,7 +14160,9 @@ export default function SignInForm({ onSwitchToSignUp }: { onSwitchToSignUp: () 
           navigate("/dashboard");
         },
         onError: ({ error }) => {
-          setError(error.message);
+          setError(error.message);{{#if (includes addons "turnstile")}}
+          setTurnstileToken(null);
+          setTurnstileResetKey((key) => key + 1);{{/if}}
         },
       });
     } finally {
@@ -12317,11 +14189,17 @@ export default function SignInForm({ onSwitchToSignUp }: { onSwitchToSignUp: () 
             class="w-full rounded border p-2"
           />
         </div>
-        <Show when={error()}>{(message) => <p class="text-sm text-red-600">{message()}</p>}</Show>
+        <Show when={error()}>{(message) => <p class="text-sm text-red-600">{message()}</p>}</Show>{{#if (includes addons "turnstile")}}
+        <Turnstile
+          siteKey={import.meta.env.VITE_TURNSTILE_SITE_KEY}
+          action="sign-in"
+          onToken={setTurnstileToken}
+          resetKey={turnstileResetKey()}
+        />{{/if}}
         <button
           type="submit"
           class="w-full rounded bg-indigo-600 p-2 text-white hover:bg-indigo-700 disabled:opacity-50"
-          disabled={!hydrated() || isSubmitting()}
+          disabled={{#if (includes addons "turnstile")}}{!hydrated() || isSubmitting() || !turnstileToken()}{{else}}{!hydrated() || isSubmitting()}{{/if}}
         >
           {isSubmitting() ? "Submitting..." : "Sign In"}
         </button>
@@ -12340,7 +14218,8 @@ export default function SignInForm({ onSwitchToSignUp }: { onSwitchToSignUp: () 
 }
 `],
   ["auth/better-auth/web/solid/src/components/sign-up-form.tsx.hbs", `import { useNavigate } from "@solidjs/router";
-import { createSignal, onSettled, Show } from "solid-js";
+import { createSignal, onSettled, Show } from "solid-js";{{#if (includes addons "turnstile")}}
+import Turnstile from "./Turnstile";{{/if}}
 import { authClient } from "~/lib/auth-client";
 import z from "zod";
 
@@ -12357,7 +14236,10 @@ export default function SignUpForm({ onSwitchToSignIn }: { onSwitchToSignIn: () 
   const [hydrated, setHydrated] = createSignal(false);
   onSettled(() => {
     setHydrated(true);
-  });
+  });{{#if (includes addons "turnstile")}}
+
+  const [turnstileToken, setTurnstileToken] = createSignal<string | null>(null);
+  const [turnstileResetKey, setTurnstileResetKey] = createSignal(0);{{/if}}
 
   const submit = async (event: SubmitEvent & { currentTarget: HTMLFormElement }) => {
     event.preventDefault();
@@ -12368,9 +14250,16 @@ export default function SignUpForm({ onSwitchToSignIn }: { onSwitchToSignIn: () 
     }
 
     setIsSubmitting(true);
-    setError();
+    setError();{{#if (includes addons "turnstile")}}
+    const captchaToken = turnstileToken();{{/if}}
     try {
-      await authClient.signUp.email(result.data, {
+      await authClient.signUp.email({{#if (includes addons "turnstile")}}
+        {
+          ...result.data,
+          fetchOptions: captchaToken
+            ? { headers: { "x-captcha-response": captchaToken } }
+            : undefined,
+        }, {{else}}result.data, {{/if}}{
         onSuccess: async () => {
           await authClient.useSession.get().refetch();
           const session = authClient.useSession.get();
@@ -12381,7 +14270,9 @@ export default function SignUpForm({ onSwitchToSignIn }: { onSwitchToSignIn: () 
           navigate("/dashboard");
         },
         onError: ({ error }) => {
-          setError(error.message);
+          setError(error.message);{{#if (includes addons "turnstile")}}
+          setTurnstileToken(null);
+          setTurnstileResetKey((key) => key + 1);{{/if}}
         },
       });
     } finally {
@@ -12412,11 +14303,17 @@ export default function SignUpForm({ onSwitchToSignIn }: { onSwitchToSignIn: () 
             class="w-full rounded border p-2"
           />
         </div>
-        <Show when={error()}>{(message) => <p class="text-sm text-red-600">{message()}</p>}</Show>
+        <Show when={error()}>{(message) => <p class="text-sm text-red-600">{message()}</p>}</Show>{{#if (includes addons "turnstile")}}
+        <Turnstile
+          siteKey={import.meta.env.VITE_TURNSTILE_SITE_KEY}
+          action="sign-up"
+          onToken={setTurnstileToken}
+          resetKey={turnstileResetKey()}
+        />{{/if}}
         <button
           type="submit"
           class="w-full rounded bg-indigo-600 p-2 text-white hover:bg-indigo-700 disabled:opacity-50"
-          disabled={!hydrated() || isSubmitting()}
+          disabled={{#if (includes addons "turnstile")}}{!hydrated() || isSubmitting() || !turnstileToken()}{{else}}{!hydrated() || isSubmitting()}{{/if}}
         >
           {isSubmitting() ? "Submitting..." : "Sign Up"}
         </button>
@@ -12519,6 +14416,10 @@ import {
 	Show,
 } from "solid-js";
 import { {{#if (eq payments "polar")}}authClient, {{/if}}useSession } from "~/lib/auth-client";
+{{#if (and (ne payments "none") (ne payments "polar"))}}
+import { PaymentActions } from "~/components/payment-actions";
+import { usePayment } from "~/lib/payments";
+{{/if}}
 
 export default function Dashboard() {
 	const navigate = useNavigate();
@@ -12528,6 +14429,8 @@ export default function Dashboard() {
 		if (!session().data?.user.id) return;
 		return (await authClient.customer.state()).data;
 	});
+	{{else if (and (ne payments "none") (ne payments "polar"))}}
+	const { state, isLoading, checkout, portal } = usePayment();
 	{{/if}}
 
 	createEffect(
@@ -12565,6 +14468,14 @@ export default function Dashboard() {
 					Upgrade to Pro
 				</button>
 			)}
+			{{else if (and (ne payments "none") (ne payments "polar"))}}
+			<PaymentActions
+				isActive={state().isActive}
+				planLabel={state().planLabel}
+				pending={isLoading()}
+				onCheckout={checkout}
+				onPortal={portal}
+			/>
 			{{/if}}
 			</div>
 		</Show>
@@ -12602,7 +14513,9 @@ export default function Login() {
 	import { onMount } from 'svelte';
 	import { z } from 'zod';
 	import { authClient } from '#lib/auth-client.ts';
-	import { goto } from '$app/navigation';
+	import { goto } from '$app/navigation';{{#if (includes addons "turnstile")}}
+	import { PUBLIC_TURNSTILE_SITE_KEY } from '$env/static/public';
+	import Turnstile from './Turnstile.svelte';{{/if}}
 
 	const session = authClient.useSession();
 	let mounted = $state(false);
@@ -12610,7 +14523,10 @@ export default function Login() {
 		mounted = true;
 	});
 
-	let { switchToSignUp }: { switchToSignUp: () => void } = $props();
+	let { switchToSignUp }: { switchToSignUp: () => void } = $props();{{#if (includes addons "turnstile")}}
+
+	let turnstileToken = $state<string | null>(null);
+	let turnstileResetKey = $state(0);{{/if}}
 
 	const validationSchema = z.object({
 		email: z.email('Invalid email address'),
@@ -12620,15 +14536,24 @@ export default function Login() {
 	const form = createForm(() => ({
 		defaultValues: { email: '', password: '' },
 		onSubmit: async ({ value }) => {
-				await authClient.signIn.email(
-					{ email: value.email, password: value.password },
+				await authClient.signIn.email({{#if (includes addons "turnstile")}}
+					{
+						email: value.email,
+						password: value.password,
+						fetchOptions: turnstileToken
+							? { headers: { 'x-captcha-response': turnstileToken } }
+							: undefined,
+					},{{else}}
+					{ email: value.email, password: value.password },{{/if}}
 					{
 						onSuccess: async () => {
 							await $session.refetch();
 							await goto('/dashboard');
 						},
 						onError: (error) => {
-							console.log(error.error.message || 'Sign in failed. Please try again.');
+							console.log(error.error.message || 'Sign in failed. Please try again.');{{#if (includes addons "turnstile")}}
+							turnstileToken = null;
+							turnstileResetKey += 1;{{/if}}
 						},
 					}
 				);
@@ -12697,11 +14622,18 @@ export default function Login() {
 						{/if}
 					</div>
 				{/snippet}
-			</form.Field>
+			</form.Field>{{#if (includes addons "turnstile")}}
+
+			<Turnstile
+				siteKey={PUBLIC_TURNSTILE_SITE_KEY}
+				action="sign-in"
+				onToken={(t) => (turnstileToken = t)}
+				resetKey={turnstileResetKey}
+			/>{{/if}}
 
 			<form.Subscribe selector={(state: typeof form.state): SubmitState => ({ canSubmit: state.canSubmit, isSubmitting: state.isSubmitting })}>
 				{#snippet children(state: SubmitState)}
-					<button type="submit" class="w-full" disabled={!state.canSubmit || state.isSubmitting}>
+					<button type="submit" class="w-full" disabled={{#if (includes addons "turnstile")}}{!state.canSubmit || state.isSubmitting || !turnstileToken}{{else}}{!state.canSubmit || state.isSubmitting}{{/if}}>
 						{state.isSubmitting ? 'Submitting...' : 'Sign In'}
 					</button>
 				{/snippet}
@@ -12721,7 +14653,9 @@ export default function Login() {
 	import { onMount } from 'svelte';
 	import { z } from 'zod';
 	import { authClient } from '#lib/auth-client.ts';
-	import { goto } from '$app/navigation';
+	import { goto } from '$app/navigation';{{#if (includes addons "turnstile")}}
+	import { PUBLIC_TURNSTILE_SITE_KEY } from '$env/static/public';
+	import Turnstile from './Turnstile.svelte';{{/if}}
 
 	const session = authClient.useSession();
 	let mounted = $state(false);
@@ -12729,7 +14663,10 @@ export default function Login() {
 		mounted = true;
 	});
 
-	let { switchToSignIn }: { switchToSignIn: () => void } = $props();
+	let { switchToSignIn }: { switchToSignIn: () => void } = $props();{{#if (includes addons "turnstile")}}
+
+	let turnstileToken = $state<string | null>(null);
+	let turnstileResetKey = $state(0);{{/if}}
 
 	const validationSchema = z.object({
 		name: z.string().min(2, 'Name must be at least 2 characters'),
@@ -12745,7 +14682,10 @@ export default function Login() {
 					{
 						email: value.email,
 						password: value.password,
-						name: value.name,
+						name: value.name,{{#if (includes addons "turnstile")}}
+						fetchOptions: turnstileToken
+							? { headers: { 'x-captcha-response': turnstileToken } }
+							: undefined,{{/if}}
 					},
 					{
 						onSuccess: async () => {
@@ -12753,7 +14693,9 @@ export default function Login() {
 							await goto('/dashboard');
 						},
 						onError: (error) => {
-							console.log(error.error.message || 'Sign up failed. Please try again.');
+							console.log(error.error.message || 'Sign up failed. Please try again.');{{#if (includes addons "turnstile")}}
+							turnstileToken = null;
+							turnstileResetKey += 1;{{/if}}
 						},
 					}
 				);
@@ -12844,11 +14786,18 @@ export default function Login() {
 						{/if}
 					</div>
 				{/snippet}
-			</form.Field>
+			</form.Field>{{#if (includes addons "turnstile")}}
+
+			<Turnstile
+				siteKey={PUBLIC_TURNSTILE_SITE_KEY}
+				action="sign-up"
+				onToken={(t) => (turnstileToken = t)}
+				resetKey={turnstileResetKey}
+			/>{{/if}}
 
 			<form.Subscribe selector={(state: typeof form.state): SubmitState => ({ canSubmit: state.canSubmit, isSubmitting: state.isSubmitting })}>
 				{#snippet children(state: SubmitState)}
-					<button type="submit" class="w-full" disabled={!state.canSubmit || state.isSubmitting}>
+					<button type="submit" class="w-full" disabled={{#if (includes addons "turnstile")}}{!state.canSubmit || state.isSubmitting || !turnstileToken}{{else}}{!state.canSubmit || state.isSubmitting}{{/if}}>
 						{state.isSubmitting ? 'Submitting...' : 'Sign Up'}
 					</button>
 				{/snippet}
@@ -12926,6 +14875,21 @@ import { localeFetch } from "@{{projectName}}/i18n/client";
 {{#if (eq payments "polar")}}
 import { polarClient } from "@polar-sh/better-auth/client";
 {{/if}}
+{{#if (eq payments "stripe")}}
+import { stripeClient } from "@better-auth/stripe/client";
+{{/if}}
+{{#if (eq payments "dodo")}}
+import { dodopaymentsClient } from "@dodopayments/better-auth/client";
+{{/if}}
+{{#if (eq payments "creem")}}
+import { creemClient } from "@creem_io/better-auth/client";
+{{/if}}
+{{#if (eq payments "chargebee")}}
+import { chargebeeClient } from "@chargebee/better-auth/client";
+{{/if}}
+{{#if (eq payments "commet")}}
+import { commetClient } from "@commet/better-auth/client";
+{{/if}}
 
 {{#unless (eq backend "self")}}
 {{> getServerUrl}}
@@ -12945,18 +14909,40 @@ export const authClient = createAuthClient({
 {{#if (eq payments "polar")}}
 	plugins: [polarClient()]
 {{/if}}
+{{#if (eq payments "stripe")}}
+	plugins: [stripeClient({ subscription: true })]
+{{/if}}
+{{#if (eq payments "dodo")}}
+	plugins: [dodopaymentsClient()]
+{{/if}}
+{{#if (eq payments "creem")}}
+	plugins: [creemClient()]
+{{/if}}
+{{#if (eq payments "chargebee")}}
+	plugins: [chargebeeClient({ subscription: true })]
+{{/if}}
+{{#if (eq payments "commet")}}
+	plugins: [commetClient()]
+{{/if}}
 });
 `],
   ["auth/better-auth/web/svelte/src/routes/dashboard/+page.svelte.hbs", `<script lang="ts">
 	import type { PageProps } from './$types';
-	{{#if (eq payments "polar")}}
+{{#if (eq payments "polar")}}
 	import { authClient } from '#lib/auth-client.ts';
-	{{/if}}
+{{else if (and (ne payments "none") (ne payments "polar"))}}
+	import PaymentActions from '#lib/components/PaymentActions.svelte';
+	import { usePayment } from '#lib/payments.ts';
+{{/if}}
 	{{#if (eq api "orpc")}}
 	import { orpc } from '#lib/orpc.ts';
 	import { createQuery } from '@tanstack/svelte-query';
 	{{/if}}
 	let { data }: PageProps = $props();
+
+{{#if (and (ne payments "none") (ne payments "polar"))}}
+	const { state: paymentState, isLoading: paymentLoading, checkout, portal } = usePayment();
+{{/if}}
 
 	{{#if (eq api "orpc")}}
 	const privateDataQuery = createQuery(() => orpc.privateData.queryOptions());
@@ -12980,6 +14966,14 @@ export const authClient = createAuthClient({
 				Upgrade to Pro
 			</button>
 		{/if}
+		{{else if (and (ne payments "none") (ne payments "polar"))}}
+		<PaymentActions
+			isActive={$paymentState.isActive}
+			planLabel={$paymentState.planLabel}
+			pending={$paymentLoading}
+			onCheckout={checkout}
+			onPortal={portal}
+		/>
 		{{/if}}
 	</div>
 `],
@@ -14754,8 +16748,12 @@ Use the Convex CLI to push your functions to a deployment. See everything
 the Convex CLI can do by running \`npx convex -h\` in your project root
 directory. To learn more, launch the docs with \`npx convex docs\`.
 `],
-  ["backend/convex/packages/backend/convex/schema.ts.hbs", `import { defineSchema, defineTable } from "convex/server";
+  ["backend/convex/packages/backend/convex/schema.ts.hbs", `{{#if (includes examples "todo")}}
+import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
+{{else}}
+import { defineSchema } from "convex/server";
+{{/if}}
 
 export default defineSchema({
 {{#if (includes examples "todo")}}
@@ -14947,6 +16945,9 @@ import { createContext } from "@{{projectName}}/api/context";
 {{#if (eq auth "better-auth")}}
 import { auth } from "@{{projectName}}/auth";
 {{/if}}
+{{#if (eq payments "commet")}}
+import { createCommetCheckoutUrl } from "@{{projectName}}/auth/lib/payments";
+{{/if}}
 
 {{#if (eq api "orpc")}}
 const rpcHandler = new RPCHandler(appRouter, {
@@ -14976,7 +16977,7 @@ const apiHandler = new OpenAPIHandler(appRouter, {
 			origin: {{#if (and (ne backend "self") (or (includes addons "electrobun") (includes addons "tauri")))}}[ENV.CORS_ORIGIN, ...desktopOrigins]{{else}}ENV.CORS_ORIGIN{{/if}},
 			methods: ["GET", "POST", "OPTIONS"],
 {{#if (or (eq auth "better-auth") (eq auth "clerk"))}}
-			allowedHeaders: ["Content-Type", "Authorization"],
+			allowedHeaders: ["Content-Type", "Authorization"{{#if (includes addons "turnstile")}}, "x-captcha-response"{{/if}}],
 {{/if}}
 {{#if (eq auth "better-auth")}}
 			credentials: true,
@@ -15016,6 +17017,27 @@ const apiHandler = new OpenAPIHandler(appRouter, {
 			return auth.handler(request);
 		}
 		return status(405)
+	})
+{{/if}}
+{{#if (eq payments "commet")}}
+	.post("/api/payments/commet/checkout", async (context) => {
+		const session = await auth.api.getSession({ headers: context.request.headers });
+		if (!session?.user) {
+			return context.status(401, { error: "Unauthorized" });
+		}
+
+		const body = (await context.request.json().catch(() => ({}))) as { planCode?: string };
+		const planCode = body.planCode ?? "pro";
+		const successUrl = \`\${ENV.CORS_ORIGIN}/success\`;
+		const url = await createCommetCheckoutUrl({
+			userId: session.user.id,
+			planCode,
+			successUrl,
+		});
+		if (!url) {
+			return context.status(204);
+		}
+		return { url };
 	})
 {{/if}}
 {{#if (eq api "orpc")}}
@@ -15083,12 +17105,12 @@ export default app;
 // Elysia's default export is not auto-served by Bun or Node, so start a local
 // server outside Vercel while still exporting the app for Vercel functions.
 if (!process.env.VERCEL) {
-	app.listen(3000, () => {
+	app.listen({{#if portless}}Number(process.env.PORT) || 3000{{else}}3000{{/if}}, () => {
 		console.log("Server is running on http://localhost:3000");
 	});
 }
 {{else}}
-	.listen(3000, () => {
+	.listen({{#if portless}}Number(process.env.PORT) || 3000{{else}}3000{{/if}}, () => {
 		console.log("Server is running on http://localhost:3000");
 	});
 {{/if}}
@@ -15117,7 +17139,10 @@ import { devToolsMiddleware } from "@ai-sdk/devtools";
 {{/if}}
 {{#if (eq auth "better-auth")}}
 import { auth } from "@{{projectName}}/auth";
-import { toNodeHandler } from "better-auth/node";
+import { toNodeHandler{{#if (eq payments "commet")}}, fromNodeHeaders{{/if}} } from "better-auth/node";
+{{/if}}
+{{#if (eq payments "commet")}}
+import { createCommetCheckoutUrl } from "@{{projectName}}/auth/lib/payments";
 {{/if}}
 {{#if (eq auth "clerk")}}
 import { clerkMiddleware } from "@clerk/express";
@@ -15130,7 +17155,7 @@ app.use(
 		origin: {{#if (and (ne backend "self") (or (includes addons "electrobun") (includes addons "tauri")))}}[ENV.CORS_ORIGIN, ...desktopOrigins]{{else}}ENV.CORS_ORIGIN{{/if}},
 		methods: ["GET", "POST", "OPTIONS"],
 {{#if (or (eq auth "better-auth") (eq auth "clerk"))}}
-		allowedHeaders: ["Content-Type", "Authorization"],
+		allowedHeaders: ["Content-Type", "Authorization"{{#if (includes addons "turnstile")}}, "x-captcha-response"{{/if}}],
 {{/if}}
 {{#if (eq auth "better-auth")}}
 		credentials: true,
@@ -15221,6 +17246,30 @@ app.use(async (req, res, next) => {
 
 app.use(express.json());
 
+{{#if (eq payments "commet")}}
+app.post("/api/payments/commet/checkout", async (req, res) => {
+	const session = await auth.api.getSession({ headers: fromNodeHeaders(req.headers) });
+	if (!session?.user) {
+		res.status(401).json({ error: "Unauthorized" });
+		return;
+	}
+
+	const body = (req.body ?? {}) as { planCode?: string };
+	const planCode = body.planCode ?? "pro";
+	const successUrl = \`\${ENV.CORS_ORIGIN}/success\`;
+	const url = await createCommetCheckoutUrl({
+		userId: session.user.id,
+		planCode,
+		successUrl,
+	});
+	if (!url) {
+		res.status(204).send();
+		return;
+	}
+	res.json({ url });
+});
+{{/if}}
+
 {{#if (includes examples "ai")}}
 app.post("{{apiPrefix webDeploy serverDeploy}}/ai", async (req, res) => {
 	const { messages = [] } = (req.body || {}) as { messages: UIMessage[] };
@@ -15243,7 +17292,7 @@ app.get("/", (_req, res) => {
 	res.status(200).send("OK");
 });
 
-app.listen(3000, () => {
+app.listen({{#if portless}}Number(process.env.PORT) || 3000{{else}}3000{{/if}}, () => {
 	console.log("Server is running on http://localhost:3000");
 });
 `],
@@ -15276,6 +17325,9 @@ import { devToolsMiddleware } from "@ai-sdk/devtools";
 {{#if (eq auth "better-auth")}}
 import { auth } from "@{{projectName}}/auth";
 {{/if}}
+{{#if (eq payments "commet")}}
+import { createCommetCheckoutUrl } from "@{{projectName}}/auth/lib/payments";
+{{/if}}
 {{#if (eq auth "clerk")}}
 import { clerkPlugin } from "@clerk/fastify";
 {{/if}}
@@ -15286,7 +17338,8 @@ const baseCorsConfig = {
 	allowedHeaders: [
 		"Content-Type",
 		"Authorization",
-		"X-Requested-With"
+		"X-Requested-With"{{#if (includes addons "turnstile")}},
+		"x-captcha-response"{{/if}}
 	],
 	credentials: true,
 	maxAge: 86400,
@@ -15418,6 +17471,34 @@ fastify.route({
 });
 {{/if}}
 
+{{#if (eq payments "commet")}}
+fastify.post("/api/payments/commet/checkout", async (request, reply) => {
+	const headers = new Headers();
+	Object.entries(request.headers).forEach(([key, value]) => {
+		if (value) headers.append(key, value.toString());
+	});
+	const session = await auth.api.getSession({ headers });
+	if (!session?.user) {
+		reply.status(401).send({ error: "Unauthorized" });
+		return;
+	}
+
+	const body = (request.body ?? {}) as { planCode?: string };
+	const planCode = body.planCode ?? "pro";
+	const successUrl = \`\${ENV.CORS_ORIGIN}/success\`;
+	const url = await createCommetCheckoutUrl({
+		userId: session.user.id,
+		planCode,
+		successUrl,
+	});
+	if (!url) {
+		reply.status(204).send();
+		return;
+	}
+	reply.send({ url });
+});
+{{/if}}
+
 {{#if (eq api "trpc")}}
 fastify.register(fastifyTRPCPlugin, {
 	prefix: "{{apiPrefix webDeploy serverDeploy}}/trpc",
@@ -15458,7 +17539,7 @@ fastify.get('/', async () => {
 	return 'OK';
 });
 
-fastify.listen({ port: 3000{{#if (or (eq serverDeploy "docker") (eq serverDeploy "prisma"))}}, host: "0.0.0.0"{{/if}} }, (err) => {
+fastify.listen({ port: {{#if portless}}Number(process.env.PORT) || 3000{{else}}3000{{/if}}{{#if (or (eq serverDeploy "docker") (eq serverDeploy "prisma"))}}, host: "0.0.0.0"{{/if}} }, (err) => {
 	if (err) {
 		fastify.log.error(err);
 		process.exit(1);
@@ -15488,9 +17569,15 @@ import { createAuth } from "@{{projectName}}/auth";
 import { auth } from "@{{projectName}}/auth";
 {{/if}}
 {{/if}}
+{{#if (eq payments "commet")}}
+import { createCommetCheckoutUrl } from "@{{projectName}}/auth/lib/payments";
+{{/if}}
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { logger } from "hono/logger";
+{{#if (and (eq runtime "workers") (includes addons "cloudflare-queues"))}}
+import { handleQueue } from "./cloudflare/queue";
+{{/if}}
 {{#if (and (includes examples "ai") (or (eq runtime "bun") (eq runtime "node")))}}
 import { createUIMessageStreamResponse, streamText, toUIMessageStream, convertToModelMessages, wrapLanguageModel } from "ai";
 import { google } from "@ai-sdk/google";
@@ -15502,7 +17589,7 @@ import { createGoogleGenerativeAI } from "@ai-sdk/google";
 import { devToolsMiddleware } from "@ai-sdk/devtools";
 {{/if}}
 
-const app = new Hono();
+export const app = new Hono();
 
 app.use(logger());
 app.use(
@@ -15511,7 +17598,7 @@ app.use(
 		origin: {{#if (and (ne backend "self") (or (includes addons "electrobun") (includes addons "tauri")))}}[ENV.CORS_ORIGIN, ...desktopOrigins]{{else}}ENV.CORS_ORIGIN{{/if}},
 		allowMethods: ["GET", "POST", "OPTIONS"],
 {{#if (or (eq auth "better-auth") (eq auth "clerk"))}}
-		allowHeaders: ["Content-Type", "Authorization"],
+		allowHeaders: ["Content-Type", "Authorization"{{#if (includes addons "turnstile")}}, "x-captcha-response"{{/if}}],
 {{/if}}
 {{#if (eq auth "better-auth")}}
 		credentials: true,
@@ -15530,6 +17617,33 @@ app.on(
 		auth.handler(c.req.raw)
 {{/if}}
 );
+{{/if}}
+
+{{#if (eq payments "commet")}}
+app.post("/api/payments/commet/checkout", async (c) => {
+{{#if (or (eq runtime "workers") (eq serverDeploy "cloudflare") (and (eq backend "self") (eq webDeploy "cloudflare")))}}
+	const authInstance = await createAuth();
+{{else}}
+	const authInstance = auth;
+{{/if}}
+	const session = await authInstance.api.getSession({ headers: c.req.raw.headers });
+	if (!session?.user) {
+		return c.json({ error: "Unauthorized" }, 401);
+	}
+
+	const body = (await c.req.json().catch(() => ({}))) as { planCode?: string };
+	const planCode = body.planCode ?? "pro";
+	const successUrl = \`\${ENV.CORS_ORIGIN}/success\`;
+	const url = await createCommetCheckoutUrl({
+		userId: session.user.id,
+		planCode,
+		successUrl,
+	});
+	if (!url) {
+		return c.body(null, 204);
+	}
+	return c.json({ url });
+});
 {{/if}}
 
 {{#if (and (eq auth "better-auth") (eq payments "polar") (or (includes frontend "native-bare") (includes frontend "native-uniwind") (includes frontend "native-unistyles")))}}
@@ -15660,7 +17774,11 @@ app.get("/", (c) => {
 	return c.text("OK");
 });
 
-{{#if (eq runtime "node")}}
+{{#if (eq runtime "lambda")}}
+import { handle } from "hono/aws-lambda";
+
+export const handler = handle(app);
+{{else if (eq runtime "node")}}
 import { serve } from "@hono/node-server";
 
 {{#if (eq serverDeploy "vercel")}}
@@ -15671,7 +17789,7 @@ if (!process.env.VERCEL) {
 	serve(
 		{
 			fetch: app.fetch,
-			port: 3000,
+			port: {{#if portless}}Number(process.env.PORT) || 3000{{else}}3000{{/if}},
 		},
 		(info) => {
 			console.log(\`Server is running on http://localhost:\${info.port}\`);
@@ -15684,7 +17802,9 @@ if (!process.env.VERCEL) {
 {{#if (eq runtime "bun")}}
 export default app;
 {{/if}}
-{{#if (eq runtime "workers")}}
+{{#if (and (eq runtime "workers") (includes addons "cloudflare-queues"))}}
+export default { fetch: app.fetch, queue: handleQueue };
+{{else if (eq runtime "workers")}}
 export default app;
 {{/if}}
 {{/if}}
@@ -15968,6 +18088,299 @@ temp
   "extends": "@{{projectName}}/config/tsconfig.base.json",
 }
 `],
+  ["db-setup/aurora/drizzle/src/migrate-aurora.ts.hbs", `import { fileURLToPath } from "node:url";
+
+import { ExecuteStatementCommand, RDSDataClient, type SqlParameter } from "@aws-sdk/client-rds-data";
+import { readMigrationFiles } from "drizzle-orm/migrator";
+
+const resourceArn = process.env.DATABASE_CLUSTER_ARN;
+const secretArn = process.env.DATABASE_SECRET_ARN;
+const database = process.env.DATABASE_NAME ?? "app";
+const region = process.env.AWS_REGION ?? "us-east-1";
+
+if (!resourceArn || !secretArn) {
+	throw new Error(
+		"DATABASE_CLUSTER_ARN and DATABASE_SECRET_ARN are required to run Aurora migrations",
+	);
+}
+
+const client = new RDSDataClient({ region });
+
+function param(name: string, value: SqlParameter["value"]): SqlParameter {
+	return { name, value };
+}
+
+async function run(sql: string, parameters?: SqlParameter[]) {
+	await client.send(
+		new ExecuteStatementCommand({
+			resourceArn,
+			secretArn,
+			database,
+			sql,
+			parameters,
+			includeResultMetadata: false,
+		}),
+	);
+}
+
+async function select(sql: string): Promise<string[]> {
+	const response = await client.send(
+		new ExecuteStatementCommand({
+			resourceArn,
+			secretArn,
+			database,
+			sql,
+			includeResultMetadata: true,
+		}),
+	);
+	return (response.records ?? [])
+		.map((row) => row[0]?.stringValue)
+		.filter((value): value is string => typeof value === "string");
+}
+
+const migrationsFolder = fileURLToPath(new URL("./migrations", import.meta.url));
+const migrations = readMigrationFiles({ migrationsFolder });
+
+{{#if (eq database "mysql")}}
+const ledgerTable = "__drizzle_migrations";
+
+await run(
+	\`CREATE TABLE IF NOT EXISTS \${ledgerTable} (id SERIAL PRIMARY KEY, hash TEXT NOT NULL, created_at BIGINT, name TEXT, applied_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)\`,
+);
+
+const applied = new Set(await select(\`SELECT name FROM \${ledgerTable}\`));
+
+for (const migration of migrations) {
+	if (applied.has(migration.name)) continue;
+
+	for (const statement of migration.sql) {
+		await run(statement);
+	}
+
+	await run(\`insert into \${ledgerTable} (hash, created_at, name) values (:1, :2, :3)\`, [
+		param("1", { stringValue: migration.hash }),
+		param("2", { longValue: migration.folderMillis }),
+		param("3", { stringValue: migration.name }),
+	]);
+}
+{{else}}
+const ledgerSchema = "drizzle";
+const ledgerTable = "__drizzle_migrations";
+
+await run(\`CREATE SCHEMA IF NOT EXISTS "\${ledgerSchema}"\`);
+await run(
+	\`CREATE TABLE IF NOT EXISTS "\${ledgerSchema}"."\${ledgerTable}" (id SERIAL PRIMARY KEY, hash TEXT NOT NULL, created_at BIGINT, name TEXT, applied_at TIMESTAMP WITH TIME ZONE DEFAULT now())\`,
+);
+
+const applied = new Set(await select(\`SELECT name FROM "\${ledgerSchema}"."\${ledgerTable}"\`));
+
+for (const migration of migrations) {
+	if (applied.has(migration.name)) continue;
+
+	for (const statement of migration.sql) {
+		await run(statement);
+	}
+
+	await run(
+		\`insert into "\${ledgerSchema}"."\${ledgerTable}" (hash, created_at, name) values (:1, :2, :3)\`,
+		[
+			param("1", { stringValue: migration.hash }),
+			param("2", { longValue: migration.folderMillis }),
+			param("3", { stringValue: migration.name }),
+		],
+	);
+}
+{{/if}}
+
+client.destroy();
+`],
+  ["db-setup/aurora/prisma/src/migrate-aurora.ts.hbs", `import { createHash, randomUUID } from "node:crypto";
+import { existsSync } from "node:fs";
+import { readFile, readdir } from "node:fs/promises";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+import { ExecuteStatementCommand, RDSDataClient, type SqlParameter } from "@aws-sdk/client-rds-data";
+
+const resourceArn = process.env.DATABASE_CLUSTER_ARN;
+const secretArn = process.env.DATABASE_SECRET_ARN;
+const database = process.env.DATABASE_NAME ?? "app";
+const region = process.env.AWS_REGION ?? "us-east-1";
+
+if (!resourceArn || !secretArn) {
+	throw new Error(
+		"DATABASE_CLUSTER_ARN and DATABASE_SECRET_ARN are required to run Aurora migrations",
+	);
+}
+
+const client = new RDSDataClient({ region });
+
+function param(name: string, value: SqlParameter["value"]): SqlParameter {
+	return { name, value };
+}
+
+async function run(sql: string, parameters?: SqlParameter[]) {
+	await client.send(
+		new ExecuteStatementCommand({
+			resourceArn,
+			secretArn,
+			database,
+			sql,
+			parameters,
+			includeResultMetadata: false,
+		}),
+	);
+}
+
+async function select(sql: string): Promise<string[]> {
+	const response = await client.send(
+		new ExecuteStatementCommand({
+			resourceArn,
+			secretArn,
+			database,
+			sql,
+			includeResultMetadata: true,
+		}),
+	);
+	return (response.records ?? [])
+		.map((row) => row[0]?.stringValue)
+		.filter((value): value is string => typeof value === "string");
+}
+
+function splitStatements(script: string): string[] {
+	const statements: string[] = [];
+	let current = "";
+	let index = 0;
+
+	while (index < script.length) {
+		const char = script[index];
+
+		if (char === "-" && script[index + 1] === "-") {
+			const end = script.indexOf("\\n", index);
+			index = end === -1 ? script.length : end + 1;
+			current += "\\n";
+			continue;
+		}
+
+		if (char === "/" && script[index + 1] === "*") {
+			const end = script.indexOf("*/", index + 2);
+			index = end === -1 ? script.length : end + 2;
+			current += " ";
+			continue;
+		}
+
+		if (char === "'" || char === '"' || char === "\`") {
+			current += char;
+			index += 1;
+			while (index < script.length) {
+				if (script[index] === char) {
+					if (script[index + 1] === char) {
+						current += char + char;
+						index += 2;
+						continue;
+					}
+					current += char;
+					index += 1;
+					break;
+				}
+				if (script[index] === "\\\\" && char !== "\`") {
+					current += script.slice(index, index + 2);
+					index += 2;
+					continue;
+				}
+				current += script[index];
+				index += 1;
+			}
+			continue;
+		}
+
+		if (char === "$") {
+			const match = /^\\$[A-Za-z0-9_]*\\$/.exec(script.slice(index));
+			if (match) {
+				const tag = match[0];
+				const end = script.indexOf(tag, index + tag.length);
+				if (end !== -1) {
+					current += script.slice(index, end + tag.length);
+					index = end + tag.length;
+					continue;
+				}
+			}
+		}
+
+		if (char === ";") {
+			if (current.trim().length > 0) statements.push(current);
+			current = "";
+			index += 1;
+			continue;
+		}
+
+		current += char;
+		index += 1;
+	}
+
+	if (current.trim().length > 0) statements.push(current);
+	return statements;
+}
+
+const migrationsFolder = fileURLToPath(new URL("../prisma/migrations", import.meta.url));
+
+{{#if (eq database "mysql")}}
+await run(
+	\`CREATE TABLE IF NOT EXISTS _prisma_migrations (id VARCHAR(36) PRIMARY KEY NOT NULL, checksum VARCHAR(64) NOT NULL, finished_at DATETIME(3), migration_name VARCHAR(255) NOT NULL, logs TEXT, rolled_back_at DATETIME(3), started_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3), applied_steps_count INTEGER UNSIGNED NOT NULL DEFAULT 0) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci\`,
+);
+{{else}}
+await run(
+	\`CREATE TABLE IF NOT EXISTS _prisma_migrations (id VARCHAR(36) PRIMARY KEY NOT NULL, checksum VARCHAR(64) NOT NULL, finished_at TIMESTAMPTZ, migration_name VARCHAR(255) NOT NULL, logs TEXT, rolled_back_at TIMESTAMPTZ, started_at TIMESTAMPTZ NOT NULL DEFAULT now(), applied_steps_count INTEGER NOT NULL DEFAULT 0)\`,
+);
+{{/if}}
+
+const applied = new Set(
+	await select(
+		"SELECT migration_name FROM _prisma_migrations WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL",
+	),
+);
+
+const migrationNames = (await readdir(migrationsFolder, { withFileTypes: true }))
+	.filter((entry) => entry.isDirectory())
+	.map((entry) => entry.name)
+	.filter((name) => existsSync(join(migrationsFolder, name, "migration.sql")))
+	.sort();
+
+for (const name of migrationNames) {
+	if (applied.has(name)) continue;
+
+	const script = await readFile(join(migrationsFolder, name, "migration.sql"), "utf8");
+
+	for (const statement of splitStatements(script)) {
+		if (statement.trim().length === 0) continue;
+		await run(statement);
+	}
+
+	const checksum = createHash("sha256").update(script).digest("hex");
+
+{{#if (eq database "mysql")}}
+	await run(
+		"insert into _prisma_migrations (id, checksum, finished_at, migration_name, started_at, applied_steps_count) values (:1, :2, CURRENT_TIMESTAMP(3), :3, CURRENT_TIMESTAMP(3), 1)",
+		[
+			param("1", { stringValue: randomUUID() }),
+			param("2", { stringValue: checksum }),
+			param("3", { stringValue: name }),
+		],
+	);
+{{else}}
+	await run(
+		"insert into _prisma_migrations (id, checksum, finished_at, migration_name, started_at, applied_steps_count) values (:1, :2, now(), :3, now(), 1)",
+		[
+			param("1", { stringValue: randomUUID() }),
+			param("2", { stringValue: checksum }),
+			param("3", { stringValue: name }),
+		],
+	);
+{{/if}}
+}
+
+client.destroy();
+`],
   ["db-setup/docker-compose/mongodb/docker-compose.yml.hbs", `name: {{projectName}}
 
 services:
@@ -16084,9 +18497,12 @@ report.[0-9]_.[0-9]_.[0-9]_.[0-9]_.json
   "scripts": {
     {{#if (eq api "orpc")}}
     "build": "tsc -b",
-    "check-types": "tsc -b"
+    "check-types": "tsc -b"{{#if (and (eq dbSetup "aurora") (usesAlchemyDatabase backend dbSetup webDeploy serverDeploy dbSetupOptions))}},{{/if}}
     {{else}}
-    "check-types": "tsc --noEmit"
+    "check-types": "tsc --noEmit"{{#if (and (eq dbSetup "aurora") (usesAlchemyDatabase backend dbSetup webDeploy serverDeploy dbSetupOptions))}},{{/if}}
+    {{/if}}
+    {{#if (and (eq dbSetup "aurora") (usesAlchemyDatabase backend dbSetup webDeploy serverDeploy dbSetupOptions))}}
+    "db:migrate:aurora": "tsx src/migrate-aurora.ts"
     {{/if}}
   },
   "devDependencies": {}
@@ -16101,6 +18517,10 @@ export type DatabaseConfig = {
   DATABASE_HOST: string;
   DATABASE_USERNAME: string;
   DATABASE_PASSWORD: string;
+{{else if (and (eq dbSetup "aurora") (or (eq runtime "workers") (and (eq backend "self") (eq webDeploy "cloudflare"))))}}
+  DATABASE_CLUSTER_ARN: string;
+  DATABASE_SECRET_ARN: string;
+  DATABASE_NAME: string;
 {{else}}
   DATABASE_URL: string;
 {{#if (eq dbSetup "turso")}}
@@ -16144,7 +18564,9 @@ export * from "./auth";
 {{#if (includes examples "todo")}}
 export * from "./todo";
 {{/if}}
-export {};`],
+{{#unless (or (eq auth "better-auth") (includes examples "todo"))}}
+export {};
+{{/unless}}`],
   ["db/drizzle/mysql/drizzle.config.ts.hbs", `import { defineConfig } from "drizzle-kit";
 import "varlock/auto-load";
 
@@ -16159,7 +18581,7 @@ export default defineConfig({
 });
 `],
   ["db/drizzle/mysql/src/index.ts.hbs", `import type { DatabaseConfig } from "./config";
-{{#if (or (eq runtime "bun") (eq runtime "node") (eq runtime "none"))}}
+{{#if (or (eq runtime "bun") (eq runtime "node") (eq runtime "lambda") (eq runtime "none"))}}
 import { relations } from "./relations";
 
 {{#if (eq dbSetup "planetscale")}}
@@ -16239,7 +18661,7 @@ export default defineConfig({
 });
 `],
   ["db/drizzle/postgres/src/index.ts.hbs", `import type { DatabaseConfig } from "./config";
-{{#if (or (eq runtime "bun") (eq runtime "node") (eq runtime "none"))}}
+{{#if (or (eq runtime "bun") (eq runtime "node") (eq runtime "lambda") (eq runtime "none"))}}
 import { relations } from "./relations";
 
 {{#if (eq dbSetup "neon")}}
@@ -16249,6 +18671,21 @@ import { drizzle } from 'drizzle-orm/neon-http';
 export function createDb(env: DatabaseConfig) {
 	const sql = neon(env.DATABASE_URL);
 	return drizzle({ client: sql, relations });
+}
+{{else if (and (eq dbSetup "aurora") (eq backend "self") (eq webDeploy "cloudflare"))}}
+import { RDSDataClient } from "@aws-sdk/client-rds-data";
+import { drizzle } from "drizzle-orm/aws-data-api/pg";
+
+export function createDb(env: DatabaseConfig) {
+	const client = new RDSDataClient({ region: env.DATABASE_CLUSTER_ARN.split(":")[3] ?? "us-east-1" });
+
+	return drizzle({
+		client,
+		database: env.DATABASE_NAME,
+		resourceArn: env.DATABASE_CLUSTER_ARN,
+		secretArn: env.DATABASE_SECRET_ARN,
+		relations,
+	});
 }
 {{else}}
 {{#if (and (eq backend "self") (eq webDeploy "cloudflare"))}}
@@ -16281,6 +18718,21 @@ import { drizzle } from 'drizzle-orm/neon-http';
 export function createDb(env: DatabaseConfig) {
 	const sql = neon(env.DATABASE_URL || "");
 	return drizzle({ client: sql, relations });
+}
+{{else if (eq dbSetup "aurora")}}
+import { RDSDataClient } from "@aws-sdk/client-rds-data";
+import { drizzle } from "drizzle-orm/aws-data-api/pg";
+
+export function createDb(env: DatabaseConfig) {
+	const client = new RDSDataClient({ region: env.DATABASE_CLUSTER_ARN.split(":")[3] ?? "us-east-1" });
+
+	return drizzle({
+		client,
+		database: env.DATABASE_NAME,
+		resourceArn: env.DATABASE_CLUSTER_ARN,
+		secretArn: env.DATABASE_SECRET_ARN,
+		relations,
+	});
 }
 {{else}}
 import { drizzle } from "drizzle-orm/postgres-js";
@@ -16328,7 +18780,7 @@ import { drizzle } from "drizzle-orm/d1";
 export function createDb(env: DatabaseConfig) {
 	return drizzle(env.DB, { relations });
 }
-{{else if (or (eq runtime "bun") (eq runtime "node") (eq runtime "none"))}}
+{{else if (or (eq runtime "bun") (eq runtime "node") (eq runtime "lambda") (eq runtime "none"))}}
 import { relations } from "./relations";
 import { drizzle } from "drizzle-orm/libsql";
 import { createClient } from "@libsql/client";
@@ -16887,6 +19339,84 @@ export function createPrismaClient(env: DatabaseConfig) {
 {{/if}}
 
 export type Database = ReturnType<typeof createPrismaClient>;
+`],
+  ["deploy/aws/lambda/lambda.ts.hbs", `import { handle } from "hono/aws-lambda";
+
+import { app } from "./index";
+
+export const handler = handle(app);
+`],
+  ["deploy/aws/root/_dockerignore", `**/node_modules
+.git
+
+**/dist
+**/build
+**/.next
+**/.nuxt
+**/.output
+**/.svelte-kit
+**/.astro
+**/.turbo
+.turbo
+
+**/.wrangler
+**/.alchemy
+**/.expo
+**/.vercel
+*.log
+
+Dockerfile
+**/Dockerfile
+
+# Env value files stay out of COPY layers; runtime env is injected by ECS
+**/.env
+**/.env.*
+!**/.env.example
+!**/.env.schema
+
+local.db
+local.db-*
+.data
+`],
+  ["deploy/aws/server/Dockerfile.hbs", `{{#if (eq packageManager "bun")}}
+FROM oven/bun:1 AS builder
+{{else}}
+FROM node:24-slim AS builder
+{{/if}}
+{{#if (eq packageManager "pnpm")}}
+RUN npm install -g pnpm@11
+{{/if}}
+WORKDIR /app
+
+COPY . .
+{{#if (eq packageManager "bun")}}
+RUN bun install
+{{else if (eq packageManager "pnpm")}}
+RUN pnpm install --store-dir /pnpm-store
+{{else}}
+RUN npm install
+{{/if}}
+
+ENV NODE_ENV=production
+RUN cd apps/server && {{packageManager}} run build
+
+{{#if (eq runtime "bun")}}
+FROM oven/bun:1 AS runner
+{{else}}
+FROM node:24-slim AS runner
+{{/if}}
+WORKDIR /app
+ENV NODE_ENV=production
+COPY --from=builder /app /app
+
+EXPOSE 3000
+
+WORKDIR /app/apps/server
+{{#if (eq runtime "bun")}}
+CMD ["bun", "dist/index.mjs"]
+{{else}}
+CMD ["node", "dist/index.mjs"]
+{{/if}}
 `],
   ["deploy/docker/compose/_dockerignore", `**/node_modules
 .git
@@ -21285,7 +23815,7 @@ export default function AIPage() {
         </header>
         <main className="min-h-0 flex-1">
               {(!messages || messages.length === 0) && !isLoading ? (
-                <Empty className="mx-auto h-full max-w-3xl px-4">
+                <Empty className="mx-auto h-full max-w-3xl">
                   <EmptyHeader>
                     <EmptyMedia variant="icon">
                       <MessageCircleDashedIcon />
@@ -21301,7 +23831,7 @@ export default function AIPage() {
                   <MessageScrollerViewport>
                     <MessageScrollerContent
                       aria-busy={isBusy}
-                      className="mx-auto w-full max-w-3xl px-4 py-6"
+                      className="mx-auto w-full max-w-3xl"
                     >
                       {messages.map((message) => {
                         const isUser = message.role === "user";
@@ -21339,8 +23869,8 @@ export default function AIPage() {
                           <Message align="start">
                             <MessageBody>
                               <Bubble variant="secondary">
-                                <BubbleContent className="flex items-center gap-2">
-                                  <Loader2 className="size-3.5 animate-spin" />
+                                <BubbleContent className="flex items-center">
+                                  <Loader2 className="mr-2 size-3.5 animate-spin" />
                                   <span className="shimmer">Thinking...</span>
                                 </BubbleContent>
                               </Bubble>
@@ -21371,7 +23901,7 @@ export default function AIPage() {
                     autoFocus
                     disabled={isBusy}
                   />
-                  <InputGroupAddon align="block-end" className="pt-1">
+                  <InputGroupAddon align="block-end">
                     <InputGroupButton
                       type="submit"
                       variant="default"
@@ -21523,7 +24053,7 @@ export default function AIPage() {
         </header>
         <main className="min-h-0 flex-1">
               {messages.length === 0 && !isSending ? (
-                <Empty className="mx-auto h-full max-w-3xl px-4">
+                <Empty className="mx-auto h-full max-w-3xl">
                   <EmptyHeader>
                     <EmptyMedia variant="icon">
                       <MessageCircleDashedIcon />
@@ -21539,7 +24069,7 @@ export default function AIPage() {
                   <MessageScrollerViewport>
                     <MessageScrollerContent
                       aria-busy={isSending}
-                      className="mx-auto w-full max-w-3xl px-4 py-6"
+                      className="mx-auto w-full max-w-3xl"
                     >
                       {messages.map((message) => {
                         const isUser = message.role === "user";
@@ -21584,8 +24114,8 @@ export default function AIPage() {
                           <Message align="start">
                             <MessageBody>
                               <Bubble variant="secondary">
-                                <BubbleContent className="flex items-center gap-2">
-                                  <Loader2 className="size-3.5 animate-spin" />
+                                <BubbleContent className="flex items-center">
+                                  <Loader2 className="mr-2 size-3.5 animate-spin" />
                                   <span className="shimmer">Thinking...</span>
                                 </BubbleContent>
                               </Bubble>
@@ -21616,7 +24146,7 @@ export default function AIPage() {
                     autoFocus
                     disabled={isSending}
                   />
-                  <InputGroupAddon align="block-end" className="pt-1">
+                  <InputGroupAddon align="block-end">
                     <InputGroupButton
                       type="submit"
                       variant="default"
@@ -21794,7 +24324,7 @@ export default function AI() {
         </header>
         <main className="min-h-0 flex-1">
               {(!messages || messages.length === 0) && !isLoading ? (
-                <Empty className="mx-auto h-full max-w-3xl px-4">
+                <Empty className="mx-auto h-full max-w-3xl">
                   <EmptyHeader>
                     <EmptyMedia variant="icon">
                       <MessageCircleDashedIcon />
@@ -21810,7 +24340,7 @@ export default function AI() {
                   <MessageScrollerViewport>
                     <MessageScrollerContent
                       aria-busy={isBusy}
-                      className="mx-auto w-full max-w-3xl px-4 py-6"
+                      className="mx-auto w-full max-w-3xl"
                     >
                       {messages.map((message) => {
                         const isUser = message.role === "user";
@@ -21848,8 +24378,8 @@ export default function AI() {
                           <Message align="start">
                             <MessageBody>
                               <Bubble variant="secondary">
-                                <BubbleContent className="flex items-center gap-2">
-                                  <Loader2 className="size-3.5 animate-spin" />
+                                <BubbleContent className="flex items-center">
+                                  <Loader2 className="mr-2 size-3.5 animate-spin" />
                                   <span className="shimmer">Thinking...</span>
                                 </BubbleContent>
                               </Bubble>
@@ -21880,7 +24410,7 @@ export default function AI() {
                     autoFocus
                     disabled={isBusy}
                   />
-                  <InputGroupAddon align="block-end" className="pt-1">
+                  <InputGroupAddon align="block-end">
                     <InputGroupButton
                       type="submit"
                       variant="default"
@@ -22014,7 +24544,7 @@ export default function AI() {
         </header>
         <main className="min-h-0 flex-1">
               {messages.length === 0 && !isSending ? (
-                <Empty className="mx-auto h-full max-w-3xl px-4">
+                <Empty className="mx-auto h-full max-w-3xl">
                   <EmptyHeader>
                     <EmptyMedia variant="icon">
                       <MessageCircleDashedIcon />
@@ -22030,7 +24560,7 @@ export default function AI() {
                   <MessageScrollerViewport>
                     <MessageScrollerContent
                       aria-busy={isSending}
-                      className="mx-auto w-full max-w-3xl px-4 py-6"
+                      className="mx-auto w-full max-w-3xl"
                     >
                       {messages.map((message) => {
                         const isUser = message.role === "user";
@@ -22075,8 +24605,8 @@ export default function AI() {
                           <Message align="start">
                             <MessageBody>
                               <Bubble variant="secondary">
-                                <BubbleContent className="flex items-center gap-2">
-                                  <Loader2 className="size-3.5 animate-spin" />
+                                <BubbleContent className="flex items-center">
+                                  <Loader2 className="mr-2 size-3.5 animate-spin" />
                                   <span className="shimmer">Thinking...</span>
                                 </BubbleContent>
                               </Bubble>
@@ -22107,7 +24637,7 @@ export default function AI() {
                     autoFocus
                     disabled={isSending}
                   />
-                  <InputGroupAddon align="block-end" className="pt-1">
+                  <InputGroupAddon align="block-end">
                     <InputGroupButton
                       type="submit"
                       variant="default"
@@ -22290,7 +24820,7 @@ function RouteComponent() {
         </header>
         <main className="min-h-0 flex-1">
               {(!messages || messages.length === 0) && !isLoading ? (
-                <Empty className="mx-auto h-full max-w-3xl px-4">
+                <Empty className="mx-auto h-full max-w-3xl">
                   <EmptyHeader>
                     <EmptyMedia variant="icon">
                       <MessageCircleDashedIcon />
@@ -22306,7 +24836,7 @@ function RouteComponent() {
                   <MessageScrollerViewport>
                     <MessageScrollerContent
                       aria-busy={isBusy}
-                      className="mx-auto w-full max-w-3xl px-4 py-6"
+                      className="mx-auto w-full max-w-3xl"
                     >
                       {messages.map((message) => {
                         const isUser = message.role === "user";
@@ -22344,8 +24874,8 @@ function RouteComponent() {
                           <Message align="start">
                             <MessageBody>
                               <Bubble variant="secondary">
-                                <BubbleContent className="flex items-center gap-2">
-                                  <Loader2 className="size-3.5 animate-spin" />
+                                <BubbleContent className="flex items-center">
+                                  <Loader2 className="mr-2 size-3.5 animate-spin" />
                                   <span className="shimmer">Thinking...</span>
                                 </BubbleContent>
                               </Bubble>
@@ -22376,7 +24906,7 @@ function RouteComponent() {
                     autoFocus
                     disabled={isBusy}
                   />
-                  <InputGroupAddon align="block-end" className="pt-1">
+                  <InputGroupAddon align="block-end">
                     <InputGroupButton
                       type="submit"
                       variant="default"
@@ -22517,7 +25047,7 @@ function RouteComponent() {
         </header>
         <main className="min-h-0 flex-1">
               {messages.length === 0 && !isSending ? (
-                <Empty className="mx-auto h-full max-w-3xl px-4">
+                <Empty className="mx-auto h-full max-w-3xl">
                   <EmptyHeader>
                     <EmptyMedia variant="icon">
                       <MessageCircleDashedIcon />
@@ -22533,7 +25063,7 @@ function RouteComponent() {
                   <MessageScrollerViewport>
                     <MessageScrollerContent
                       aria-busy={isSending}
-                      className="mx-auto w-full max-w-3xl px-4 py-6"
+                      className="mx-auto w-full max-w-3xl"
                     >
                       {messages.map((message) => {
                         const isUser = message.role === "user";
@@ -22578,8 +25108,8 @@ function RouteComponent() {
                           <Message align="start">
                             <MessageBody>
                               <Bubble variant="secondary">
-                                <BubbleContent className="flex items-center gap-2">
-                                  <Loader2 className="size-3.5 animate-spin" />
+                                <BubbleContent className="flex items-center">
+                                  <Loader2 className="mr-2 size-3.5 animate-spin" />
                                   <span className="shimmer">Thinking...</span>
                                 </BubbleContent>
                               </Bubble>
@@ -22610,7 +25140,7 @@ function RouteComponent() {
                     autoFocus
                     disabled={isSending}
                   />
-                  <InputGroupAddon align="block-end" className="pt-1">
+                  <InputGroupAddon align="block-end">
                     <InputGroupButton
                       type="submit"
                       variant="default"
@@ -22793,7 +25323,7 @@ function RouteComponent() {
         </header>
         <main className="min-h-0 flex-1">
               {(!messages || messages.length === 0) && !isLoading ? (
-                <Empty className="mx-auto h-full max-w-3xl px-4">
+                <Empty className="mx-auto h-full max-w-3xl">
                   <EmptyHeader>
                     <EmptyMedia variant="icon">
                       <MessageCircleDashedIcon />
@@ -22809,7 +25339,7 @@ function RouteComponent() {
                   <MessageScrollerViewport>
                     <MessageScrollerContent
                       aria-busy={isBusy}
-                      className="mx-auto w-full max-w-3xl px-4 py-6"
+                      className="mx-auto w-full max-w-3xl"
                     >
                       {messages.map((message) => {
                         const isUser = message.role === "user";
@@ -22847,8 +25377,8 @@ function RouteComponent() {
                           <Message align="start">
                             <MessageBody>
                               <Bubble variant="secondary">
-                                <BubbleContent className="flex items-center gap-2">
-                                  <Loader2 className="size-3.5 animate-spin" />
+                                <BubbleContent className="flex items-center">
+                                  <Loader2 className="mr-2 size-3.5 animate-spin" />
                                   <span className="shimmer">Thinking...</span>
                                 </BubbleContent>
                               </Bubble>
@@ -22879,7 +25409,7 @@ function RouteComponent() {
                     autoFocus
                     disabled={isBusy}
                   />
-                  <InputGroupAddon align="block-end" className="pt-1">
+                  <InputGroupAddon align="block-end">
                     <InputGroupButton
                       type="submit"
                       variant="default"
@@ -23020,7 +25550,7 @@ function RouteComponent() {
         </header>
         <main className="min-h-0 flex-1">
               {messages.length === 0 && !isSending ? (
-                <Empty className="mx-auto h-full max-w-3xl px-4">
+                <Empty className="mx-auto h-full max-w-3xl">
                   <EmptyHeader>
                     <EmptyMedia variant="icon">
                       <MessageCircleDashedIcon />
@@ -23036,7 +25566,7 @@ function RouteComponent() {
                   <MessageScrollerViewport>
                     <MessageScrollerContent
                       aria-busy={isSending}
-                      className="mx-auto w-full max-w-3xl px-4 py-6"
+                      className="mx-auto w-full max-w-3xl"
                     >
                       {messages.map((message) => {
                         const isUser = message.role === "user";
@@ -23081,8 +25611,8 @@ function RouteComponent() {
                           <Message align="start">
                             <MessageBody>
                               <Bubble variant="secondary">
-                                <BubbleContent className="flex items-center gap-2">
-                                  <Loader2 className="size-3.5 animate-spin" />
+                                <BubbleContent className="flex items-center">
+                                  <Loader2 className="mr-2 size-3.5 animate-spin" />
                                   <span className="shimmer">Thinking...</span>
                                 </BubbleContent>
                               </Bubble>
@@ -23113,7 +25643,7 @@ function RouteComponent() {
                     autoFocus
                     disabled={isSending}
                   />
-                  <InputGroupAddon align="block-end" className="pt-1">
+                  <InputGroupAddon align="block-end">
                     <InputGroupButton
                       type="submit"
                       variant="default"
@@ -26915,19 +29445,17 @@ const { title = "{{projectName}}" } = Astro.props;
 import Layout from "../layouts/Layout.astro";
 
 const TITLE_TEXT = \`
- ██████╗ ███████╗████████╗████████╗███████╗██████╗
- ██╔══██╗██╔════╝╚══██╔══╝╚══██╔══╝██╔════╝██╔══██╗
- ██████╔╝█████╗     ██║      ██║   █████╗  ██████╔╝
- ██╔══██╗██╔══╝     ██║      ██║   ██╔══╝  ██╔══██╗
- ██████╔╝███████╗   ██║      ██║   ███████╗██║  ██║
- ╚═════╝ ╚══════╝   ╚═╝      ╚═╝   ╚══════╝╚═╝  ╚═╝
+ _|_|_|    _|_|_|_|  _|_|_|_|_|  _|_|_|_|_|  _|_|_|_|  _|_|_|
+ _|    _|  _|            _|          _|      _|        _|    _|
+ _|_|_|    _|_|_|        _|          _|      _|_|_|    _|_|_|
+ _|    _|  _|            _|          _|      _|        _|    _|
+ _|_|_|    _|_|_|_|      _|          _|      _|_|_|_|  _|    _|
 
- ████████╗    ███████╗████████╗ █████╗  ██████╗██╗  ██╗
- ╚══██╔══╝    ██╔════╝╚══██╔══╝██╔══██╗██╔════╝██║ ██╔╝
-    ██║       ███████╗   ██║   ███████║██║     █████╔╝
-    ██║       ╚════██║   ██║   ██╔══██║██║     ██╔═██╗
-    ██║       ███████║   ██║   ██║  ██║╚██████╗██║  ██╗
-    ╚═╝       ╚══════╝   ╚═╝   ╚═╝  ╚═╝ ╚═════╝╚═╝  ╚═╝
+ _|_|_|_|_|        _|_|_|  _|_|_|_|_|    _|_|      _|_|_|  _|    _|
+     _|          _|            _|      _|    _|  _|        _|  _|
+     _|            _|_|        _|      _|_|_|_|  _|        _|_|
+     _|                _|      _|      _|    _|  _|        _|  _|
+     _|          _|_|_|        _|      _|    _|    _|_|_|  _|    _|
  \`;
 ---
 
@@ -30959,19 +33487,17 @@ import { useQuery } from '@tanstack/vue-query'
 {{/if}}
 
 const TITLE_TEXT = \`
- ██████╗ ███████╗████████╗████████╗███████╗██████╗
- ██╔══██╗██╔════╝╚══██╔══╝╚══██╔══╝██╔════╝██╔══██╗
- ██████╔╝█████╗     ██║      ██║   █████╗  ██████╔╝
- ██╔══██╗██╔══╝     ██║      ██║   ██╔══╝  ██╔══██╗
- ██████╔╝███████╗   ██║      ██║   ███████╗██║  ██║
- ╚═════╝ ╚══════╝   ╚═╝      ╚═╝   ╚══════╝╚═╝  ╚═╝
+ _|_|_|    _|_|_|_|  _|_|_|_|_|  _|_|_|_|_|  _|_|_|_|  _|_|_|
+ _|    _|  _|            _|          _|      _|        _|    _|
+ _|_|_|    _|_|_|        _|          _|      _|_|_|    _|_|_|
+ _|    _|  _|            _|          _|      _|        _|    _|
+ _|_|_|    _|_|_|_|      _|          _|      _|_|_|_|  _|    _|
 
- ████████╗    ███████╗████████╗ █████╗  ██████╗██╗  ██╗
- ╚══██╔══╝    ██╔════╝╚══██╔══╝██╔══██╗██╔════╝██║ ██╔╝
-    ██║       ███████╗   ██║   ███████║██║     █████╔╝
-    ██║       ╚════██║   ██║   ██╔══██║██║     ██╔═██╗
-    ██║       ███████║   ██║   ██║  ██║╚██████╗██║  ██╗
-    ╚═╝       ╚══════╝   ╚═╝   ╚═╝  ╚═╝ ╚═════╝╚═╝  ╚═╝
+ _|_|_|_|_|        _|_|_|  _|_|_|_|_|    _|_|      _|_|_|  _|    _|
+     _|          _|            _|      _|    _|  _|        _|  _|
+     _|            _|_|        _|      _|_|_|_|  _|        _|_|
+     _|                _|      _|      _|    _|  _|        _|  _|
+     _|          _|_|_|        _|      _|    _|    _|_|_|  _|    _|
  \`;
 
 {{#if (eq backend "convex")}}
@@ -31163,7 +33689,9 @@ export default defineNuxtConfig({
   },
 {{/if}}
   devServer: {
+{{#unless portless}}
     port: 3001
+{{/unless}}
   },
   {{#if (or (and (eq api "orpc") (ne backend "convex") (ne backend "none")) (and (eq webDeploy "cloudflare") (eq backend "self") (eq orm "prisma")) (and (eq backend "self") (eq database "sqlite") (ne dbSetup "d1") (ne webDeploy "cloudflare") (or (eq orm "drizzle") (eq orm "prisma"))))}}
   nitro: {
@@ -31201,6 +33729,16 @@ export default defineNuxtConfig({
     serverUrl: "",
     public: {
       serverUrl: process.env.NUXT_PUBLIC_SERVER_URL ?? "",
+      {{#if (includes addons "turnstile")}}
+      turnstileSiteKey: process.env.NUXT_PUBLIC_TURNSTILE_SITE_KEY ?? "",
+      {{/if}}
+    }
+  },
+  {{/if}}
+  {{#if (and (includes addons "turnstile") (eq backend "self"))}}
+  runtimeConfig: {
+    public: {
+      turnstileSiteKey: process.env.NUXT_PUBLIC_TURNSTILE_SITE_KEY ?? "",
     }
   },
   {{/if}}
@@ -31321,7 +33859,7 @@ initOpenNextCloudflareForDev();
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev --port 3001",
+    "dev": "next dev{{#unless portless}} --port 3001{{/unless}}",
     "build": "{{#if (and (eq api "orpc") (ne backend "convex") (ne backend "none"))}}tsc -b ../../packages/api && {{/if}}next build",
     "check-types": "{{#if (and (eq api "orpc") (ne backend "convex") (ne backend "none"))}}tsc -b ../../packages/api && {{/if}}tsc --noEmit",
     "start": "next start"
@@ -31331,7 +33869,7 @@ initOpenNextCloudflareForDev();
     "@swc/helpers": "^0.5.24",
     "lucide-react": "^1.72.0",
     "next": "^16.4.6",
-    "next-themes": "^0.4.6",
+    "@wrksz/themes": "^2.0.2",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "sonner": "^2.0.8",
@@ -31356,12 +33894,15 @@ export default config;
   ["frontend/react/next/src/app/layout.tsx.hbs", `import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "../index.css";
-{{#if (eq auth "clerk")}}import { ClerkProvider } from "@clerk/nextjs";
+{{#if (usesShadcnDirection shadcn i18n i18nOptions)}}import { LocaleDirectionProvider } from "@/components/locale-direction-provider";
+{{else if shadcn.rtl}}import { DirectionProvider } from "@{{projectName}}/ui/components/direction";
+{{/if}}{{#if (eq auth "clerk")}}import { ClerkProvider } from "@clerk/nextjs";
 {{/if}}{{#if (and (eq backend "convex") (eq auth "better-auth"))}}
 import { getToken } from "@/lib/auth-server";
 {{/if}}
 import Providers from "@/components/providers";
 import Header from "@/components/header";
+import { ThemeProvider } from "@wrksz/themes/next";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -31386,16 +33927,29 @@ export default async function RootLayout({
 }>) {
   const token = await getToken();
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="en" suppressHydrationWarning{{#unless (usesShadcnDirection shadcn i18n i18nOptions)}}{{#if shadcn.rtl}} dir="rtl"{{/if}}{{/unless}}>
       <body
         className={\`\${geistSans.variable} \${geistMono.variable} antialiased\`}
       >
-        <Providers initialToken={token}>
-          <div className="grid grid-rows-[auto_1fr] h-svh">
-            <Header />
-            {children}
-          </div>
-        </Providers>
+        {{#if (usesShadcnDirection shadcn i18n i18nOptions)}}<LocaleDirectionProvider>
+        {{else if shadcn.rtl}}<DirectionProvider direction="rtl">
+        {{/if}}<ThemeProvider
+          attribute="class"
+          defaultTheme="system"
+          enableSystem
+          disableTransitionOnChange
+          storage="hybrid"
+        >
+          <Providers initialToken={token}>
+            <div className="grid grid-rows-[auto_1fr] h-svh">
+              <Header />
+              {children}
+            </div>
+          </Providers>
+        </ThemeProvider>{{#if (usesShadcnDirection shadcn i18n i18nOptions)}}
+        </LocaleDirectionProvider>
+        {{else if shadcn.rtl}}
+        </DirectionProvider>{{/if}}
       </body>
     </html>
   );
@@ -31407,23 +33961,38 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
 	return (
-		<html lang="en" suppressHydrationWarning>
+		<html lang="en" suppressHydrationWarning{{#unless (usesShadcnDirection shadcn i18n i18nOptions)}}{{#if shadcn.rtl}} dir="rtl"{{/if}}{{/unless}}>
 			<body
 				className={\`\${geistSans.variable} \${geistMono.variable} antialiased\`}
 			>
-				{{#if (eq auth "clerk")}}<ClerkProvider>
-					<Providers>
+				{{#if (usesShadcnDirection shadcn i18n i18nOptions)}}<LocaleDirectionProvider>
+				{{else if shadcn.rtl}}<DirectionProvider direction="rtl">
+				{{/if}}
+				<ThemeProvider
+					attribute="class"
+					defaultTheme="system"
+					enableSystem
+					disableTransitionOnChange
+					storage="hybrid"
+				>
+					{{#if (eq auth "clerk")}}<ClerkProvider>
+						<Providers>
+							<div className="grid grid-rows-[auto_1fr] h-svh">
+								<Header />
+								{children}
+							</div>
+						</Providers>
+					</ClerkProvider>{{else}}<Providers>
 						<div className="grid grid-rows-[auto_1fr] h-svh">
 							<Header />
 							{children}
 						</div>
-					</Providers>
-				</ClerkProvider>{{else}}<Providers>
-					<div className="grid grid-rows-[auto_1fr] h-svh">
-						<Header />
-						{children}
-					</div>
-				</Providers>{{/if}}
+					</Providers>{{/if}}
+				</ThemeProvider>
+				{{#if (usesShadcnDirection shadcn i18n i18nOptions)}}
+				</LocaleDirectionProvider>
+				{{else if shadcn.rtl}}
+				</DirectionProvider>{{/if}}
 			</body>
 		</html>
 	);
@@ -31445,19 +34014,17 @@ import { useTRPC } from "@/utils/trpc";
 {{/if}}
 
 const TITLE_TEXT = \`
- ██████╗ ███████╗████████╗████████╗███████╗██████╗
- ██╔══██╗██╔════╝╚══██╔══╝╚══██╔══╝██╔════╝██╔══██╗
- ██████╔╝█████╗     ██║      ██║   █████╗  ██████╔╝
- ██╔══██╗██╔══╝     ██║      ██║   ██╔══╝  ██╔══██╗
- ██████╔╝███████╗   ██║      ██║   ███████╗██║  ██║
- ╚═════╝ ╚══════╝   ╚═╝      ╚═╝   ╚══════╝╚═╝  ╚═╝
+ _|_|_|    _|_|_|_|  _|_|_|_|_|  _|_|_|_|_|  _|_|_|_|  _|_|_|
+ _|    _|  _|            _|          _|      _|        _|    _|
+ _|_|_|    _|_|_|        _|          _|      _|_|_|    _|_|_|
+ _|    _|  _|            _|          _|      _|        _|    _|
+ _|_|_|    _|_|_|_|      _|          _|      _|_|_|_|  _|    _|
 
- ████████╗    ███████╗████████╗ █████╗  ██████╗██╗  ██╗
- ╚══██╔══╝    ██╔════╝╚══██╔══╝██╔══██╗██╔════╝██║ ██╔╝
-    ██║       ███████╗   ██║   ███████║██║     █████╔╝
-    ██║       ╚════██║   ██║   ██╔══██║██║     ██╔═██╗
-    ██║       ███████║   ██║   ██║  ██║╚██████╗██║  ██╗
-    ╚═╝       ╚══════╝   ╚═╝   ╚═╝  ╚═╝ ╚═════╝╚═╝  ╚═╝
+ _|_|_|_|_|        _|_|_|  _|_|_|_|_|    _|_|      _|_|_|  _|    _|
+     _|          _|            _|      _|    _|  _|        _|  _|
+     _|            _|_|        _|      _|_|_|_|  _|        _|_|
+     _|                _|      _|      _|    _|  _|        _|  _|
+     _|          _|_|_|        _|      _|    _|    _|_|_|  _|    _|
  \`;
 
 export default function Home() {
@@ -31479,7 +34046,7 @@ export default function Home() {
           {{#if (eq backend "convex")}}
           <div className="flex items-center gap-2">
             <div
-              className={\`h-2 w-2 rounded-full \${healthCheck === "OK" ? "bg-green-500" : healthCheck === undefined ? "bg-orange-400" : "bg-red-500"}\`}
+              className={\`h-2 w-2 rounded-full \${healthCheck === "OK" ? "bg-success" : healthCheck === undefined ? "bg-warning" : "bg-destructive"}\`}
             />
             <span className="text-sm text-muted-foreground">
               {healthCheck === undefined
@@ -31493,7 +34060,7 @@ export default function Home() {
             {{#unless (eq api "none")}}
             <div className="flex items-center gap-2">
               <div
-                className={\`h-2 w-2 rounded-full \${healthCheck.data ? "bg-green-500" : "bg-red-500"}\`}
+                className={\`h-2 w-2 rounded-full \${healthCheck.data ? "bg-success" : "bg-destructive"}\`}
               />
               <span className="text-sm text-muted-foreground">
                 {healthCheck.isLoading
@@ -31515,7 +34082,7 @@ export default function Home() {
 
 import * as React from "react"
 import { Moon, Sun } from "lucide-react"
-import { useTheme } from "next-themes"
+import { useTheme } from "@wrksz/themes/client"
 import { Button } from "@{{projectName}}/ui/components/button"
 import {
   DropdownMenu,
@@ -31586,8 +34153,10 @@ import { getQueryClient, makeTRPCClient, TRPCProvider } from "@/utils/trpc";
 {{/if}}
 {{/unless}}
 {{/if}}
-import { ThemeProvider } from "./theme-provider";
 import { Toaster } from "@{{projectName}}/ui/components/sonner";
+{{#if (eq payments "autumn")}}
+import { AutumnProvider } from "autumn-js/react";
+{{/if}}
 
 {{#if (eq backend "convex")}}
 const convex = new ConvexReactClient(ENV.NEXT_PUBLIC_CONVEX_URL);
@@ -31628,6 +34197,10 @@ export default function Providers({
 
 {{/if}}
   return (
+    <>
+{{#if (eq payments "autumn")}}
+    <AutumnProvider useBetterAuth={true}>
+{{/if}}
     <ThemeProvider
       attribute="class"
       defaultTheme="system"
@@ -31671,20 +34244,10 @@ export default function Providers({
       {{/unless}}
       {{/if}}
       <Toaster richColors />
+    </>
     </ThemeProvider>
+    </AutumnProvider>
   );
-}
-`],
-  ["frontend/react/next/src/components/theme-provider.tsx.hbs", `"use client"
-
-import * as React from "react"
-import { ThemeProvider as NextThemesProvider } from "next-themes"
-
-export function ThemeProvider({
-  children,
-  ...props
-}: React.ComponentProps<typeof NextThemesProvider>) {
-  return <NextThemesProvider {...props}>{children}</NextThemesProvider>
 }
 `],
   ["frontend/react/next/tsconfig.json.hbs", `{
@@ -31751,7 +34314,7 @@ export function ThemeProvider({
     "@react-router/serve": "^8.5.1",
     "isbot": "^5.2.3",
     "lucide-react": "^1.72.0",
-    "next-themes": "^0.4.6",
+    "@wrksz/themes": "^2.0.2",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-router": "^8.5.1",
@@ -31813,16 +34376,16 @@ export function ModeToggle() {
 }
 `],
   ["frontend/react/react-router/src/components/theme-provider.tsx.hbs", `import * as React from "react";
-import { ThemeProvider as NextThemesProvider } from "next-themes";
+import { ClientThemeProvider } from "@wrksz/themes/client";
 
 export function ThemeProvider({
   children,
   ...props
-}: React.ComponentProps<typeof NextThemesProvider>) {
-  return <NextThemesProvider {...props}>{children}</NextThemesProvider>;
+}: React.ComponentProps<typeof ClientThemeProvider>) {
+  return <ClientThemeProvider {...props}>{children}</ClientThemeProvider>;
 }
 
-export { useTheme } from "next-themes";
+export { useTheme } from "@wrksz/themes/client";
 `],
   ["frontend/react/react-router/src/root.tsx.hbs", `import {
   isRouteErrorResponse,
@@ -31836,7 +34399,14 @@ import type { Route } from "./+types/root";
 import "./index.css";
 import Header from "./components/header";
 import { ThemeProvider } from "./components/theme-provider";
+import { ThemeScript } from "@wrksz/themes/script";
 import { Toaster } from "@{{projectName}}/ui/components/sonner";
+{{#if (usesShadcnDirection shadcn i18n i18nOptions)}}import { LocaleDirectionProvider } from "./components/locale-direction-provider";
+{{else if shadcn.rtl}}import { DirectionProvider } from "@{{projectName}}/ui/components/direction";
+{{/if}}
+{{#if (eq payments "autumn")}}
+import { AutumnProvider } from "autumn-js/react";
+{{/if}}
 {{#if (eq auth "clerk")}}
 import { ClerkProvider{{#if (or (eq backend "convex") (ne api "none"))}}, useAuth{{/if}} } from "@clerk/react-router";
 import { clerkMiddleware, rootAuthLoader } from "@clerk/react-router/server";
@@ -31905,17 +34475,27 @@ export const links: Route.LinksFunction = () => [
 
 export function Layout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="en"{{#unless (usesShadcnDirection shadcn i18n i18nOptions)}}{{#if shadcn.rtl}} dir="rtl"{{/if}}{{/unless}} suppressHydrationWarning>
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <Meta />
         <Links />
+        <ThemeScript attribute="class" defaultTheme="dark" storageKey="vite-ui-theme" />
       </head>
       <body>
-        {children}
+        {{#if (usesShadcnDirection shadcn i18n i18nOptions)}}<LocaleDirectionProvider>
+        {{else if shadcn.rtl}}<DirectionProvider direction="rtl">
+        {{/if}}{children}
         <ScrollRestoration />
+        <Scripts />{{#if (usesShadcnDirection shadcn i18n i18nOptions)}}
+        </LocaleDirectionProvider>
+        {{else if shadcn.rtl}}
+        </DirectionProvider>{{/if}}
+        <AutumnProvider useBetterAuth={true}>
+        {children}
         <Scripts />
+        </AutumnProvider>
       </body>
     </html>
   );
@@ -32147,22 +34727,20 @@ import { useQuery } from "@tanstack/react-query";
 {{/if}}
 
 const TITLE_TEXT = \`
- ██████╗ ███████╗████████╗████████╗███████╗██████╗
- ██╔══██╗██╔════╝╚══██╔══╝╚══██╔══╝██╔════╝██╔══██╗
- ██████╔╝█████╗     ██║      ██║   █████╗  ██████╔╝
- ██╔══██╗██╔══╝     ██║      ██║   ██╔══╝  ██╔══██╗
- ██████╔╝███████╗   ██║      ██║   ███████╗██║  ██║
- ╚═════╝ ╚══════╝   ╚═╝      ╚═╝   ╚══════╝╚═╝  ╚═╝
+ _|_|_|    _|_|_|_|  _|_|_|_|_|  _|_|_|_|_|  _|_|_|_|  _|_|_|
+ _|    _|  _|            _|          _|      _|        _|    _|
+ _|_|_|    _|_|_|        _|          _|      _|_|_|    _|_|_|
+ _|    _|  _|            _|          _|      _|        _|    _|
+ _|_|_|    _|_|_|_|      _|          _|      _|_|_|_|  _|    _|
 
- ████████╗    ███████╗████████╗ █████╗  ██████╗██╗  ██╗
- ╚══██╔══╝    ██╔════╝╚══██╔══╝██╔══██╗██╔════╝██║ ██╔╝
-    ██║       ███████╗   ██║   ███████║██║     █████╔╝
-    ██║       ╚════██║   ██║   ██╔══██║██║     ██╔═██╗
-    ██║       ███████║   ██║   ██║  ██║╚██████╗██║  ██╗
-    ╚═╝       ╚══════╝   ╚═╝   ╚═╝  ╚═╝ ╚═════╝╚═╝  ╚═╝
+ _|_|_|_|_|        _|_|_|  _|_|_|_|_|    _|_|      _|_|_|  _|    _|
+     _|          _|            _|      _|    _|  _|        _|  _|
+     _|            _|_|        _|      _|_|_|_|  _|        _|_|
+     _|                _|      _|      _|    _|  _|        _|  _|
+     _|          _|_|_|        _|      _|    _|    _|_|_|  _|    _|
  \`;
 
-export function meta({}: Route.MetaArgs) {
+export function meta(_args: Route.MetaArgs) {
   return [{ title: "{{projectName}}" }, { name: "description", content: "{{projectName}} is a web application" }];
 }
 
@@ -32184,7 +34762,7 @@ export default function Home() {
           {{#if (eq backend "convex")}}
           <div className="flex items-center gap-2">
             <div
-              className={\`h-2 w-2 rounded-full \${healthCheck === "OK" ? "bg-green-500" : healthCheck === undefined ? "bg-orange-400" : "bg-red-500"}\`}
+              className={\`h-2 w-2 rounded-full \${healthCheck === "OK" ? "bg-success" : healthCheck === undefined ? "bg-warning" : "bg-destructive"}\`}
             />
             <span className="text-sm text-muted-foreground">
               {healthCheck === undefined
@@ -32199,7 +34777,7 @@ export default function Home() {
             <div className="flex items-center gap-2">
               <div
                 className={\`h-2 w-2 rounded-full \${
-                  healthCheck.data ? "bg-green-500" : "bg-red-500"
+                  healthCheck.data ? "bg-success" : "bg-destructive"
                 }\`}
               />
               <span className="text-sm text-muted-foreground">
@@ -32305,7 +34883,7 @@ export default defineConfig({{#if (and (or (eq webDeploy "vercel") (eq webDeploy
 }{{#if (and (or (eq webDeploy "vercel") (eq webDeploy "prisma")) (not (or (includes addons "tauri") (includes addons "electrobun"))))}}){{/if}});
 `],
   ["frontend/react/tanstack-router/index.html.hbs", `<!DOCTYPE html>
-<html lang="en">
+<html lang="en"{{#unless (usesShadcnDirection shadcn i18n i18nOptions)}}{{#if shadcn.rtl}} dir="rtl"{{/if}}{{/unless}}>
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -32335,7 +34913,7 @@ export default defineConfig({{#if (and (or (eq webDeploy "vercel") (eq webDeploy
 		"@tailwindcss/vite": "^4.3.5",
 		"@tanstack/react-router": "^1.170.46",
 		"lucide-react": "^1.72.0",
-        "next-themes": "^0.4.6",
+        "@wrksz/themes": "^2.0.2",
 		"react": "^19.3.1",
 		"react-dom": "^19.3.1",
         "sonner": "^2.0.8"
@@ -32384,16 +34962,16 @@ export function ModeToggle() {
 }
 `],
   ["frontend/react/tanstack-router/src/components/theme-provider.tsx.hbs", `import * as React from "react";
-import { ThemeProvider as NextThemesProvider } from "next-themes";
+import { ClientThemeProvider } from "@wrksz/themes/client";
 
 export function ThemeProvider({
   children,
   ...props
-}: React.ComponentProps<typeof NextThemesProvider>) {
-  return <NextThemesProvider {...props}>{children}</NextThemesProvider>;
+}: React.ComponentProps<typeof ClientThemeProvider>) {
+  return <ClientThemeProvider {...props}>{children}</ClientThemeProvider>;
 }
 
-export { useTheme } from "next-themes";
+export { useTheme } from "@wrksz/themes/client";
 `],
   ["frontend/react/tanstack-router/src/main.tsx.hbs", `import { RouterProvider, createRouter } from "@tanstack/react-router";
 import ReactDOM from "react-dom/client";
@@ -32537,6 +35115,12 @@ if (!rootElement.innerHTML) {
   ["frontend/react/tanstack-router/src/routes/__root.tsx.hbs", `import Header from "@/components/header";
 import { ThemeProvider } from "@/components/theme-provider";
 import { Toaster } from "@{{projectName}}/ui/components/sonner";
+{{#if (usesShadcnDirection shadcn i18n i18nOptions)}}import { LocaleDirectionProvider } from "@/components/locale-direction-provider";
+{{else if shadcn.rtl}}import { DirectionProvider } from "@{{projectName}}/ui/components/direction";
+{{/if}}
+{{#if (eq payments "autumn")}}
+import { AutumnProvider } from "autumn-js/react";
+{{/if}}
 {{#if (eq api "orpc")}}
 import { link, orpc } from "@/utils/orpc";
 import type { QueryClient } from "@tanstack/react-query";
@@ -32601,8 +35185,13 @@ function RootComponent() {
   {{/if}}
 
   return (
-    <>
+    {{#if (usesShadcnDirection shadcn i18n i18nOptions)}}<LocaleDirectionProvider>
+    {{else if shadcn.rtl}}<DirectionProvider direction="rtl">
+    {{/if}}<>
       <HeadContent />
+{{#if (eq payments "autumn")}}
+      <AutumnProvider useBetterAuth={true}>
+{{/if}}
       {{#if (eq api "orpc")}}
         <ThemeProvider
           attribute="class"
@@ -32630,11 +35219,17 @@ function RootComponent() {
         <Toaster richColors />
       </ThemeProvider>
       {{/if}}
+{{#if (eq payments "autumn")}}
+      </AutumnProvider>
+{{/if}}
       <TanStackRouterDevtools position="bottom-left" />
       {{#if (or (eq api "orpc") (eq api "trpc"))}}
       <ReactQueryDevtools position="bottom" buttonPosition="bottom-right" />
       {{/if}}
-    </>
+    </>{{#if (usesShadcnDirection shadcn i18n i18nOptions)}}
+    </LocaleDirectionProvider>
+    {{else if shadcn.rtl}}
+    </DirectionProvider>{{/if}}
   );
 }
 `],
@@ -32657,19 +35252,17 @@ export const Route = createFileRoute("/")({
 });
 
 const TITLE_TEXT = \`
- ██████╗ ███████╗████████╗████████╗███████╗██████╗
- ██╔══██╗██╔════╝╚══██╔══╝╚══██╔══╝██╔════╝██╔══██╗
- ██████╔╝█████╗     ██║      ██║   █████╗  ██████╔╝
- ██╔══██╗██╔══╝     ██║      ██║   ██╔══╝  ██╔══██╗
- ██████╔╝███████╗   ██║      ██║   ███████╗██║  ██║
- ╚═════╝ ╚══════╝   ╚═╝      ╚═╝   ╚══════╝╚═╝  ╚═╝
+ _|_|_|    _|_|_|_|  _|_|_|_|_|  _|_|_|_|_|  _|_|_|_|  _|_|_|
+ _|    _|  _|            _|          _|      _|        _|    _|
+ _|_|_|    _|_|_|        _|          _|      _|_|_|    _|_|_|
+ _|    _|  _|            _|          _|      _|        _|    _|
+ _|_|_|    _|_|_|_|      _|          _|      _|_|_|_|  _|    _|
 
- ████████╗    ███████╗████████╗ █████╗  ██████╗██╗  ██╗
- ╚══██╔══╝    ██╔════╝╚══██╔══╝██╔══██╗██╔════╝██║ ██╔╝
-    ██║       ███████╗   ██║   ███████║██║     █████╔╝
-    ██║       ╚════██║   ██║   ██╔══██║██║     ██╔═██╗
-    ██║       ███████║   ██║   ██║  ██║╚██████╗██║  ██╗
-    ╚═╝       ╚══════╝   ╚═╝   ╚═╝  ╚═╝ ╚═════╝╚═╝  ╚═╝
+ _|_|_|_|_|        _|_|_|  _|_|_|_|_|    _|_|      _|_|_|  _|    _|
+     _|          _|            _|      _|    _|  _|        _|  _|
+     _|            _|_|        _|      _|_|_|_|  _|        _|_|
+     _|                _|      _|      _|    _|  _|        _|  _|
+     _|          _|_|_|        _|      _|    _|    _|_|_|  _|    _|
  \`;
 
 function HomeComponent() {
@@ -32692,7 +35285,7 @@ function HomeComponent() {
           {{#if (eq backend "convex")}}
           <div className="flex items-center gap-2">
             <div
-              className={\`h-2 w-2 rounded-full \${healthCheck === "OK" ? "bg-green-500" : healthCheck === undefined ? "bg-orange-400" : "bg-red-500"}\`}
+              className={\`h-2 w-2 rounded-full \${healthCheck === "OK" ? "bg-success" : healthCheck === undefined ? "bg-warning" : "bg-destructive"}\`}
             />
             <span className="text-sm text-muted-foreground">
               {healthCheck === undefined
@@ -32706,7 +35299,7 @@ function HomeComponent() {
             {{#unless (eq api "none")}}
             <div className="flex items-center gap-2">
               <div
-                className={\`h-2 w-2 rounded-full \${healthCheck.data ? "bg-green-500" : "bg-red-500"}\`}
+                className={\`h-2 w-2 rounded-full \${healthCheck.data ? "bg-success" : "bg-destructive"}\`}
               />
               <span className="text-sm text-muted-foreground">
                 {healthCheck.isLoading
@@ -32755,7 +35348,9 @@ import { defineConfig } from "{{#if (includes addons "vite-plus")}}vite-plus{{el
 
 export default defineConfig({
   server: {
+{{#unless portless}}
     port: 3001,
+{{/unless}}
   },
   resolve: {
     tsconfigPaths: true,
@@ -32790,7 +35385,7 @@ export default defineConfig({
     "@tanstack/react-router": "^1.170.46",
     "@tanstack/react-start": "^1.169.5",
     "lucide-react": "^1.72.0",
-    "next-themes": "^0.4.6",
+    "@wrksz/themes": "^2.0.2",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "sonner": "^2.0.8",
@@ -33002,7 +35597,9 @@ declare module "@tanstack/react-router" {
 }
 `],
   ["frontend/react/tanstack-start/src/routes/__root.tsx.hbs", `import { Toaster } from "@{{projectName}}/ui/components/sonner";
-{{#unless (eq backend "convex")}} {{#unless (eq api "none")}}
+{{#if (usesShadcnDirection shadcn i18n i18nOptions)}}import { LocaleDirectionProvider } from "@/components/locale-direction-provider";
+{{else if shadcn.rtl}}import { DirectionProvider } from "@{{projectName}}/ui/components/direction";
+{{/if}}{{#unless (eq backend "convex")}} {{#unless (eq api "none")}}
 import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
 {{/unless}} {{/unless}}
 import {
@@ -33017,6 +35614,9 @@ import {
 import { TanStackRouterDevtools } from "@tanstack/react-router-devtools";
 import Header from "../components/header";
 import appCss from "../index.css?url";
+{{#if (eq payments "autumn")}}
+import { AutumnProvider } from "autumn-js/react";
+{{/if}}
 {{#if (eq backend "convex")}}
 import type { QueryClient } from "@tanstack/react-query";
 import type { ConvexQueryClient } from "@convex-dev/react-query";
@@ -33148,18 +35748,23 @@ function RootDocument() {
   return (
     <ClerkProvider>
       <ConvexProviderWithClerk client={context.convexQueryClient.convexClient} useAuth={useAuth}>
-        <html lang="en" className="dark">
+        <html lang="en" className="dark"{{#unless (usesShadcnDirection shadcn i18n i18nOptions)}}{{#if shadcn.rtl}} dir="rtl"{{/if}}{{/unless}}>
           <head>
             <HeadContent />
           </head>
           <body>
-            <div className="grid h-svh grid-rows-[auto_1fr]">
+            {{#if (usesShadcnDirection shadcn i18n i18nOptions)}}<LocaleDirectionProvider>
+            {{else if shadcn.rtl}}<DirectionProvider direction="rtl">
+            {{/if}}<div className="grid h-svh grid-rows-[auto_1fr]">
               <Header />
               <Outlet />
             </div>
             <Toaster richColors />
             <TanStackRouterDevtools position="bottom-left" />
-            <Scripts />
+            <Scripts />{{#if (usesShadcnDirection shadcn i18n i18nOptions)}}
+            </LocaleDirectionProvider>
+            {{else if shadcn.rtl}}
+            </DirectionProvider>{{/if}}
           </body>
         </html>
       </ConvexProviderWithClerk>
@@ -33173,18 +35778,23 @@ function RootDocument() {
       authClient={authClient}
       initialToken={context.token}
     >
-      <html lang="en" className="dark">
+      <html lang="en" className="dark"{{#unless (usesShadcnDirection shadcn i18n i18nOptions)}}{{#if shadcn.rtl}} dir="rtl"{{/if}}{{/unless}}>
         <head>
           <HeadContent />
         </head>
         <body>
-          <div className="grid h-svh grid-rows-[auto_1fr]">
+          {{#if (usesShadcnDirection shadcn i18n i18nOptions)}}<LocaleDirectionProvider>
+          {{else if shadcn.rtl}}<DirectionProvider direction="rtl">
+          {{/if}}<div className="grid h-svh grid-rows-[auto_1fr]">
             <Header />
             <Outlet />
           </div>
           <Toaster richColors />
           <TanStackRouterDevtools position="bottom-left" />
-          <Scripts />
+          <Scripts />{{#if (usesShadcnDirection shadcn i18n i18nOptions)}}
+          </LocaleDirectionProvider>
+          {{else if shadcn.rtl}}
+          </DirectionProvider>{{/if}}
         </body>
       </html>
     </ConvexBetterAuthProvider>
@@ -33195,12 +35805,14 @@ function RootDocument() {
       {{#unless (eq api "none")}}
       <ClerkApiAuthBridge />
       {{/unless}}
-      <html lang="en" className="dark">
+      <html lang="en" className="dark"{{#unless (usesShadcnDirection shadcn i18n i18nOptions)}}{{#if shadcn.rtl}} dir="rtl"{{/if}}{{/unless}}>
         <head>
           <HeadContent />
         </head>
         <body>
-          <div className="grid h-svh grid-rows-[auto_1fr]">
+          {{#if (usesShadcnDirection shadcn i18n i18nOptions)}}<LocaleDirectionProvider>
+          {{else if shadcn.rtl}}<DirectionProvider direction="rtl">
+          {{/if}}<div className="grid h-svh grid-rows-[auto_1fr]">
             <Header />
             <Outlet />
           </div>
@@ -33209,7 +35821,10 @@ function RootDocument() {
           {{#unless (eq api "none")}}
           <ReactQueryDevtools position="bottom" buttonPosition="bottom-right" />
           {{/unless}}
-          <Scripts />
+          <Scripts />{{#if (usesShadcnDirection shadcn i18n i18nOptions)}}
+          </LocaleDirectionProvider>
+          {{else if shadcn.rtl}}
+          </DirectionProvider>{{/if}}
         </body>
       </html>
     </ClerkProvider>
@@ -33218,29 +35833,40 @@ function RootDocument() {
   const { convexQueryClient } = Route.useRouteContext();
   return (
     <ConvexProvider client={convexQueryClient.convexClient}>
-      <html lang="en" className="dark">
+      <html lang="en" className="dark"{{#unless (usesShadcnDirection shadcn i18n i18nOptions)}}{{#if shadcn.rtl}} dir="rtl"{{/if}}{{/unless}}>
         <head>
           <HeadContent />
         </head>
         <body>
-          <div className="grid h-svh grid-rows-[auto_1fr]">
+          {{#if (usesShadcnDirection shadcn i18n i18nOptions)}}<LocaleDirectionProvider>
+          {{else if shadcn.rtl}}<DirectionProvider direction="rtl">
+          {{/if}}<div className="grid h-svh grid-rows-[auto_1fr]">
             <Header />
             <Outlet />
           </div>
           <Toaster richColors />
           <TanStackRouterDevtools position="bottom-left" />
-          <Scripts />
+          <Scripts />{{#if (usesShadcnDirection shadcn i18n i18nOptions)}}
+          </LocaleDirectionProvider>
+          {{else if shadcn.rtl}}
+          </DirectionProvider>{{/if}}
         </body>
       </html>
     </ConvexProvider>
   );
   {{else}}
   return (
-    <html lang="en" className="dark">
+    <html lang="en" className="dark"{{#unless (usesShadcnDirection shadcn i18n i18nOptions)}}{{#if shadcn.rtl}} dir="rtl"{{/if}}{{/unless}}>
       <head>
         <HeadContent />
       </head>
       <body>
+        {{#if (usesShadcnDirection shadcn i18n i18nOptions)}}<LocaleDirectionProvider>
+        {{else if shadcn.rtl}}<DirectionProvider direction="rtl">
+        {{/if}}<div className="grid h-svh grid-rows-[auto_1fr]">
+{{#if (eq payments "autumn")}}
+        <AutumnProvider useBetterAuth={true}>
+{{/if}}
         <div className="grid h-svh grid-rows-[auto_1fr]">
           <Header />
           <Outlet />
@@ -33250,7 +35876,12 @@ function RootDocument() {
         {{#unless (eq api "none")}}
         <ReactQueryDevtools position="bottom" buttonPosition="bottom-right" />
         {{/unless}}
+        <Scripts />{{#if (usesShadcnDirection shadcn i18n i18nOptions)}}
+        </LocaleDirectionProvider>
+        {{else if shadcn.rtl}}
+        </DirectionProvider>{{/if}}
         <Scripts />
+        </AutumnProvider>
       </body>
     </html>
   );
@@ -33277,19 +35908,17 @@ export const Route = createFileRoute("/")({
 });
 
 const TITLE_TEXT = \`
- ██████╗ ███████╗████████╗████████╗███████╗██████╗
- ██╔══██╗██╔════╝╚══██╔══╝╚══██╔══╝██╔════╝██╔══██╗
- ██████╔╝█████╗     ██║      ██║   █████╗  ██████╔╝
- ██╔══██╗██╔══╝     ██║      ██║   ██╔══╝  ██╔══██╗
- ██████╔╝███████╗   ██║      ██║   ███████╗██║  ██║
- ╚═════╝ ╚══════╝   ╚═╝      ╚═╝   ╚══════╝╚═╝  ╚═╝
+ _|_|_|    _|_|_|_|  _|_|_|_|_|  _|_|_|_|_|  _|_|_|_|  _|_|_|
+ _|    _|  _|            _|          _|      _|        _|    _|
+ _|_|_|    _|_|_|        _|          _|      _|_|_|    _|_|_|
+ _|    _|  _|            _|          _|      _|        _|    _|
+ _|_|_|    _|_|_|_|      _|          _|      _|_|_|_|  _|    _|
 
- ████████╗    ███████╗████████╗ █████╗  ██████╗██╗  ██╗
- ╚══██╔══╝    ██╔════╝╚══██╔══╝██╔══██╗██╔════╝██║ ██╔╝
-    ██║       ███████╗   ██║   ███████║██║     █████╔╝
-    ██║       ╚════██║   ██║   ██╔══██║██║     ██╔═██╗
-    ██║       ███████║   ██║   ██║  ██║╚██████╗██║  ██╗
-    ╚═╝       ╚══════╝   ╚═╝   ╚═╝  ╚═╝ ╚═════╝╚═╝  ╚═╝
+ _|_|_|_|_|        _|_|_|  _|_|_|_|_|    _|_|      _|_|_|  _|    _|
+     _|          _|            _|      _|    _|  _|        _|  _|
+     _|            _|_|        _|      _|_|_|_|  _|        _|_|
+     _|                _|      _|      _|    _|  _|        _|  _|
+     _|          _|_|_|        _|      _|    _|    _|_|_|  _|    _|
  \`;
 
 function HomeComponent() {
@@ -33311,7 +35940,7 @@ function HomeComponent() {
           {{#if (eq backend "convex")}}
           <div className="flex items-center gap-2">
             <div
-              className={\`h-2 w-2 rounded-full \${healthCheck.data === "OK" ? "bg-green-500" : healthCheck.isLoading ? "bg-orange-400" : "bg-red-500"}\`}
+              className={\`h-2 w-2 rounded-full \${healthCheck.data === "OK" ? "bg-success" : healthCheck.isLoading ? "bg-warning" : "bg-destructive"}\`}
             />
             <span className="text-muted-foreground text-sm">
               {healthCheck.isLoading
@@ -33325,7 +35954,7 @@ function HomeComponent() {
             {{#unless (eq api "none")}}
             <div className="flex items-center gap-2">
               <div
-                className={\`h-2 w-2 rounded-full \${healthCheck.data ? "bg-green-500" : "bg-red-500"}\`}
+                className={\`h-2 w-2 rounded-full \${healthCheck.data ? "bg-success" : "bg-destructive"}\`}
               />
               <span className="text-muted-foreground text-sm">
                 {healthCheck.isLoading
@@ -33395,7 +36024,9 @@ const prismaWasm =
 
 export default defineConfig({
   server: {
+{{#unless portless}}
     port: 3001,
+{{/unless}}
   },
 {{#if (and (eq backend "self") (or (eq webDeploy "cloudflare") (eq payments "polar")))}}
   build: {
@@ -33814,19 +36445,17 @@ import { orpc } from "~/utils/orpc";
 {{/if}}
 
 const TITLE_TEXT = \`
- ██████╗ ███████╗████████╗████████╗███████╗██████╗
- ██╔══██╗██╔════╝╚══██╔══╝╚══██╔══╝██╔════╝██╔══██╗
- ██████╔╝█████╗     ██║      ██║   █████╗  ██████╔╝
- ██╔══██╗██╔══╝     ██║      ██║   ██╔══╝  ██╔══██╗
- ██████╔╝███████╗   ██║      ██║   ███████╗██║  ██║
- ╚═════╝ ╚══════╝   ╚═╝      ╚═╝   ╚══════╝╚═╝  ╚═╝
+ _|_|_|    _|_|_|_|  _|_|_|_|_|  _|_|_|_|_|  _|_|_|_|  _|_|_|
+ _|    _|  _|            _|          _|      _|        _|    _|
+ _|_|_|    _|_|_|        _|          _|      _|_|_|    _|_|_|
+ _|    _|  _|            _|          _|      _|        _|    _|
+ _|_|_|    _|_|_|_|      _|          _|      _|_|_|_|  _|    _|
 
- ████████╗    ███████╗████████╗ █████╗  ██████╗██╗  ██╗
- ╚══██╔══╝    ██╔════╝╚══██╔══╝██╔══██╗██╔════╝██║ ██╔╝
-    ██║       ███████╗   ██║   ███████║██║     █████╔╝
-    ██║       ╚════██║   ██║   ██╔══██║██║     ██╔═██╗
-    ██║       ███████║   ██║   ██║  ██║╚██████╗██║  ██╗
-    ╚═╝       ╚══════╝   ╚═╝   ╚═╝  ╚═╝ ╚═════╝╚═╝  ╚═╝
+ _|_|_|_|_|        _|_|_|  _|_|_|_|_|    _|_|      _|_|_|  _|    _|
+     _|          _|            _|      _|    _|  _|        _|  _|
+     _|            _|_|        _|      _|_|_|_|  _|        _|_|
+     _|                _|      _|      _|    _|  _|        _|  _|
+     _|          _|_|_|        _|      _|    _|    _|_|_|  _|    _|
  \`;
 
 export default function Home() {
@@ -33956,13 +36585,15 @@ export default defineConfig({
     // Rolldown's dynamic-entry chunking (Vite 8.2+/rolldown 1.2.x) duplicates the
     // server-functions namespace during Nitro's SSR re-bundle. Inline the SSR service
     // until the upstream chunking fix lands. https://github.com/rolldown/rolldown/issues/10734
-    nitro({ serverEntry: false, inlineDynamicImports: true }),
+    nitro({ serverEntry: false, inlineDynamicImports: true{{#if (eq webDeploy "aws")}}, preset: "aws-lambda", awsLambda: { streaming: true }{{/if}} }),
 {{/unless}}
     fileRoutes({ httpMethods: true }),
     tailwindcss(),
   ],
   server: {
+{{#unless portless}}
     port: 3001,
+{{/unless}}
   },
 {{#if (or (eq webDeploy "cloudflare") (and (eq payments "polar") (eq backend "self")))}}
   build: {
@@ -34202,20 +36833,18 @@ import { api } from "@{{projectName}}/backend/convex/_generated/api";
 const healthCheck = useQuery(api.healthCheck.get, {});
 
 const TITLE_TEXT = \`
-   ██████╗ ███████╗████████╗████████╗███████╗██████╗
-   ██╔══██╗██╔════╝╚══██╔══╝╚══██╔══╝██╔════╝██╔══██╗
-   ██████╔╝█████╗     ██║      ██║   █████╗  ██████╔╝
-   ██╔══██╗██╔══╝     ██║      ██║   ██╔══╝  ██╔══██╗
-   ██████╔╝███████╗   ██║      ██║   ███████╗██║  ██║
-   ╚═════╝ ╚══════╝   ╚═╝      ╚═╝   ╚══════╝╚═╝  ╚═╝
+ _|_|_|    _|_|_|_|  _|_|_|_|_|  _|_|_|_|_|  _|_|_|_|  _|_|_|
+ _|    _|  _|            _|          _|      _|        _|    _|
+ _|_|_|    _|_|_|        _|          _|      _|_|_|    _|_|_|
+ _|    _|  _|            _|          _|      _|        _|    _|
+ _|_|_|    _|_|_|_|      _|          _|      _|_|_|_|  _|    _|
 
-   ████████╗    ███████╗████████╗ █████╗  ██████╗██╗  ██╗
-   ╚══██╔══╝    ██╔════╝╚══██╔══╝██╔══██╗██╔════╝██║ ██╔╝
-      ██║       ███████╗   ██║   ███████║██║     █████╔╝
-      ██║       ╚════██║   ██║   ██╔══██║██║     ██╔═██╗
-      ██║       ███████║   ██║   ██║  ██║╚██████╗██║  ██╗
-      ╚═╝       ╚══════╝   ╚═╝   ╚═╝  ╚═╝ ╚═════╝╚═╝  ╚═╝
-   \`;
+ _|_|_|_|_|        _|_|_|  _|_|_|_|_|    _|_|      _|_|_|  _|    _|
+     _|          _|            _|      _|    _|  _|        _|  _|
+     _|            _|_|        _|      _|_|_|_|  _|        _|_|
+     _|                _|      _|      _|    _|  _|        _|  _|
+     _|          _|_|_|        _|      _|    _|    _|_|_|  _|    _|
+ \`;
 </script>
 
 <div class="container mx-auto max-w-3xl px-4 py-2">
@@ -34247,20 +36876,18 @@ const healthCheck = createQuery(() => orpc.healthCheck.queryOptions());
 {{/if}}
 
 const TITLE_TEXT = \`
-   ██████╗ ███████╗████████╗████████╗███████╗██████╗
-   ██╔══██╗██╔════╝╚══██╔══╝╚══██╔══╝██╔════╝██╔══██╗
-   ██████╔╝█████╗     ██║      ██║   █████╗  ██████╔╝
-   ██╔══██╗██╔══╝     ██║      ██║   ██╔══╝  ██╔══██╗
-   ██████╔╝███████╗   ██║      ██║   ███████╗██║  ██║
-   ╚═════╝ ╚══════╝   ╚═╝      ╚═╝   ╚══════╝╚═╝  ╚═╝
+ _|_|_|    _|_|_|_|  _|_|_|_|_|  _|_|_|_|_|  _|_|_|_|  _|_|_|
+ _|    _|  _|            _|          _|      _|        _|    _|
+ _|_|_|    _|_|_|        _|          _|      _|_|_|    _|_|_|
+ _|    _|  _|            _|          _|      _|        _|    _|
+ _|_|_|    _|_|_|_|      _|          _|      _|_|_|_|  _|    _|
 
-   ████████╗    ███████╗████████╗ █████╗  ██████╗██╗  ██╗
-   ╚══██╔══╝    ██╔════╝╚══██╔══╝██╔══██╗██╔════╝██║ ██╔╝
-      ██║       ███████╗   ██║   ███████║██║     █████╔╝
-      ██║       ╚════██║   ██║   ██╔══██║██║     ██╔═██╗
-      ██║       ███████║   ██║   ██║  ██║╚██████╗██║  ██╗
-      ╚═╝       ╚══════╝   ╚═╝   ╚═╝  ╚═╝ ╚═════╝╚═╝  ╚═╝
-   \`;
+ _|_|_|_|_|        _|_|_|  _|_|_|_|_|    _|_|      _|_|_|  _|    _|
+     _|          _|            _|      _|    _|  _|        _|  _|
+     _|            _|_|        _|      _|_|_|_|  _|        _|_|
+     _|                _|      _|      _|    _|  _|        _|  _|
+     _|          _|_|_|        _|      _|    _|    _|_|_|  _|    _|
+ \`;
 </script>
 
 <div class="container mx-auto max-w-3xl px-4 py-2">
@@ -34496,6 +37123,127 @@ export function ClerkLocalizationProvider({ children, ...props }: ClerkProviderP
   );
 }
 `],
+  ["i18n/integrations/email/auth-email.tsx.hbs", `/**
+ * Locale-aware Better Auth email callbacks (i18n \`react-email-locale\`).
+ *
+ * The recipient's locale resolves as \`user.locale\` → request locale (routing
+ * source, \`x-app-locale\`, cookie, \`Accept-Language\`) → source locale, reusing
+ * the shared negotiation contract from \`@{{projectName}}/i18n/config\`. The
+ * templates render in that locale and the localized subject comes from the
+ * selected library's template module.
+ */
+import { renderEmail } from "@{{projectName}}/email";
+import {
+  ResetPasswordEmail,
+  resetPasswordSubject,
+} from "@{{projectName}}/email/templates/reset-password";
+import {
+  VerifyEmail,
+  verifyEmailSubject,
+} from "@{{projectName}}/email/templates/verify-email";
+import {
+  isLocale,
+  LOCALE_COOKIE,
+  LOCALE_HEADER,
+  negotiateLocale,
+  sourceLocale,
+} from "@{{projectName}}/i18n/config";
+import type { Locale } from "@{{projectName}}/i18n/config";
+
+interface RecipientUser {
+  readonly email: string;
+  readonly name?: string | null;
+  readonly locale?: string | null;
+}
+
+interface ResetPasswordData {
+  readonly user: RecipientUser;
+  readonly url: string;
+}
+
+interface VerificationData {
+  readonly user: RecipientUser;
+  readonly url: string;
+}
+
+function readCookie(header: string | null): string | undefined {
+  if (!header) return undefined;
+  for (const entry of header.split(";")) {
+    const [name, ...rest] = entry.trim().split("=");
+    if (name === LOCALE_COOKIE) return decodeURIComponent(rest.join("="));
+  }
+  return undefined;
+}
+
+function localeFromRequest(request: Request | undefined): Locale | undefined {
+  if (!request) return undefined;
+  const url = new URL(request.url);
+  return negotiateLocale({
+    pathname: url.pathname,
+    host: url.host,
+    header: request.headers.get(LOCALE_HEADER) ?? undefined,
+    cookie: readCookie(request.headers.get("cookie")),
+    acceptLanguage: request.headers.get("accept-language") ?? undefined,
+  });
+}
+
+/** \`user.locale\` wins; the request contributes next; the source locale is last. */
+export function resolveRecipientLocale(user: RecipientUser, request?: Request): Locale {
+  const stored = user.locale ?? undefined;
+  if (stored && isLocale(stored)) return stored;
+  return localeFromRequest(request) ?? sourceLocale;
+}
+
+interface LocalizedEmail {
+  readonly to: string;
+  readonly subject: string;
+  readonly html: string;
+  readonly text: string;
+}
+
+/**
+ * Transport seam. \`@{{projectName}}/email\` renders and the deploy target sends
+ * (\`createSesEmailSender\` / \`createCloudflareEmailSender\` from
+ * \`@{{projectName}}/email/send\`); wire that here once \`--email-deploy\` is set.
+ * Without a deploy target the localized preview is logged so an email is never
+ * dropped silently.
+ */
+async function sendEmail(message: LocalizedEmail): Promise<void> {
+  console.info(\`[email] \${message.subject} → \${message.to}\\n\${message.html}\`);
+}
+
+export async function sendResetPassword(
+  { user, url }: ResetPasswordData,
+  request?: Request,
+): Promise<void> {
+  const locale = resolveRecipientLocale(user, request);
+  const { html, text } = await renderEmail(
+    <ResetPasswordEmail name={user.name ?? user.email} url={url} locale={locale} />,
+  );
+  await sendEmail({
+    to: user.email,
+    subject: await resetPasswordSubject(locale),
+    html,
+    text,
+  });
+}
+
+export async function sendVerificationEmail(
+  { user, url }: VerificationData,
+  request?: Request,
+): Promise<void> {
+  const locale = resolveRecipientLocale(user, request);
+  const { html, text } = await renderEmail(
+    <VerifyEmail name={user.name ?? user.email} url={url} locale={locale} />,
+  );
+  await sendEmail({
+    to: user.email,
+    subject: await verifyEmailSubject(locale),
+    html,
+    text,
+  });
+}
+`],
   ["i18n/integrations/expo/device-locale.ts.hbs", `import { getLocales } from "expo-localization";
 
 /**
@@ -34548,6 +37296,228 @@ export function useUiLocale() {
     const language = locale.value.split("-")[0] ?? "en";
     return nuxtUiLocales[language as keyof typeof nuxtUiLocales] ?? nuxtUiLocales.en;
   });
+}
+`],
+  ["i18n/integrations/shadcn/direction.ts.hbs", `import { getTextDirection, sourceLocale, type Locale, type TextDirection } from "../config";
+
+{{#if shadcn.rtl}}
+const sourceLocaleDirection: TextDirection | undefined = "rtl";
+{{else if (eq shadcn.rtl false)}}
+const sourceLocaleDirection: TextDirection | undefined = "ltr";
+{{else}}
+const sourceLocaleDirection: TextDirection | undefined = undefined;
+{{/if}}
+
+/**
+ * shadcn direction for a locale (design D3). The user's explicit \`shadcn.rtl\`
+ * wins for the source locale; every other locale derives its direction from the
+ * locale tag through \`getTextDirection\`.
+ */
+export function getLocaleDirection(locale: Locale): TextDirection {
+  if (locale === sourceLocale && sourceLocaleDirection !== undefined) return sourceLocaleDirection;
+  return getTextDirection(locale);
+}
+`],
+  ["i18n/integrations/shadcn/i18next/locale-direction-provider.tsx.hbs", `"use client";
+
+import { useEffect, type ReactNode } from "react";
+import { useTranslation } from "react-i18next";
+
+import { isLocale, sourceLocale, type Locale } from "@{{projectName}}/i18n/config";
+import { getLocaleDirection } from "@{{projectName}}/i18n/integrations/shadcn-direction";
+import { DirectionProvider } from "@{{projectName}}/ui/components/direction";
+
+// Registers the react-i18next adapter on the shared instance before the
+// provider reads the active language.
+import "@/i18n";
+
+/**
+ * shadcn direction derived from the active locale: \`getLocaleDirection\`
+ * applies \`getTextDirection\` per locale and keeps an explicit \`shadcn.rtl\`
+ * winning for the source locale. Also keeps \`<html dir>\` in sync.
+ */
+export function LocaleDirectionProvider({ children }: { children: ReactNode }) {
+  const { i18n } = useTranslation();
+  const resolved = i18n.resolvedLanguage ?? "";
+  const locale: Locale = isLocale(resolved) ? resolved : sourceLocale;
+  const direction = getLocaleDirection(locale);
+
+  useEffect(() => {
+    document.documentElement.dir = direction;
+  }, [direction]);
+
+  return <DirectionProvider direction={direction}>{children}</DirectionProvider>;
+}
+`],
+  ["i18n/integrations/shadcn/lingui/locale-direction-provider.tsx.hbs", `"use client";
+
+import { useLingui } from "@lingui/react/macro";
+import { useEffect, type ReactNode } from "react";
+
+import type { Locale } from "@{{projectName}}/i18n/config";
+import { getLocaleDirection } from "@{{projectName}}/i18n/integrations/shadcn-direction";
+import { DirectionProvider } from "@{{projectName}}/ui/components/direction";
+
+/**
+ * shadcn direction derived from the active locale: \`getLocaleDirection\`
+ * applies \`getTextDirection\` per locale and keeps an explicit \`shadcn.rtl\`
+ * winning for the source locale. Also keeps \`<html dir>\` in sync.
+ */
+export function LocaleDirectionProvider({ children }: { children: ReactNode }) {
+  const { i18n } = useLingui();
+  const locale = i18n.locale as Locale;
+  const direction = getLocaleDirection(locale);
+
+  useEffect(() => {
+    document.documentElement.dir = direction;
+  }, [direction]);
+
+  return <DirectionProvider direction={direction}>{children}</DirectionProvider>;
+}
+`],
+  ["i18n/integrations/shadcn/paraglide/locale-direction-provider.tsx.hbs", `"use client";
+
+import { useEffect, type ReactNode } from "react";
+
+import type { Locale } from "@{{projectName}}/i18n/config";
+import { getLocaleDirection } from "@{{projectName}}/i18n/integrations/shadcn-direction";
+import { DirectionProvider } from "@{{projectName}}/ui/components/direction";
+import { getLocale } from "../paraglide/runtime.js";
+
+/**
+ * shadcn direction derived from the active locale: \`getLocaleDirection\`
+ * applies \`getTextDirection\` per locale and keeps an explicit \`shadcn.rtl\`
+ * winning for the source locale. Paraglide reloads the document on locale
+ * changes, so the direction is re-derived on every load. Also keeps
+ * \`<html dir>\` in sync.
+ */
+export function LocaleDirectionProvider({ children }: { children: ReactNode }) {
+  const locale = getLocale() as Locale;
+  const direction = getLocaleDirection(locale);
+
+  useEffect(() => {
+    document.documentElement.dir = direction;
+  }, [direction]);
+
+  return <DirectionProvider direction={direction}>{children}</DirectionProvider>;
+}
+`],
+  ["i18n/integrations/shadcn/wuchale/locale-direction-provider.tsx.hbs", `"use client";
+
+import { useEffect, useState, type ReactNode } from "react";
+
+import {
+  LOCALE_COOKIE,
+  negotiateLocale,
+  sourceLocale,
+  type Locale,
+} from "@{{projectName}}/i18n/config";
+import { getLocaleDirection } from "@{{projectName}}/i18n/integrations/shadcn-direction";
+import { DirectionProvider } from "@{{projectName}}/ui/components/direction";
+
+function storedLocale(): Locale {
+  if (typeof window === "undefined") return sourceLocale;
+  const stored = window.localStorage.getItem(LOCALE_COOKIE) ?? undefined;
+  return negotiateLocale({ stored, system: window.navigator.language });
+}
+
+/**
+ * shadcn direction derived from the active locale: \`getLocaleDirection\`
+ * applies \`getTextDirection\` per locale and keeps an explicit \`shadcn.rtl\`
+ * winning for the source locale. wuchale keeps the committed locale in its
+ * runtime, so this reads the persisted locale and follows the \`storage\` event;
+ * other tabs also refresh through it. Also keeps \`<html dir>\` in sync.
+ */
+export function LocaleDirectionProvider({ children }: { children: ReactNode }) {
+  const [locale, setLocale] = useState<Locale>(storedLocale);
+
+  useEffect(() => {
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === LOCALE_COOKIE || event.key === null) setLocale(storedLocale());
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, []);
+
+  const direction = getLocaleDirection(locale);
+
+  useEffect(() => {
+    document.documentElement.dir = direction;
+  }, [direction]);
+
+  return <DirectionProvider direction={direction}>{children}</DirectionProvider>;
+}
+`],
+  ["i18n/integrations/turnstile/turnstile.ts.hbs", `/**
+ * Turnstile language support.
+ *
+ * Cloudflare Turnstile ships its own widget translations. The widget's
+ * \`language\` option is bound to the locale negotiated by \`@{{projectName}}/i18n/config\`;
+ * a locale without a Turnstile translation falls back to \`"auto"\`, which lets
+ * Turnstile use the visitor's browser language.
+ *
+ * Reference: https://developers.cloudflare.com/turnstile/reference/supported-languages/
+ */
+
+/** Turnstile language codes: the documented 2-letter forms, \`zh-tw\` and \`tlh\`. */
+export const TURNSTILE_LANGUAGES: ReadonlySet<string> = new Set([
+  "ar",
+  "bg",
+  "cs",
+  "da",
+  "de",
+  "el",
+  "en",
+  "es",
+  "fa",
+  "fi",
+  "fr",
+  "he",
+  "hi",
+  "hr",
+  "hu",
+  "id",
+  "it",
+  "ja",
+  "ko",
+  "lt",
+  "ms",
+  "nb",
+  "nl",
+  "pl",
+  "pt",
+  "ro",
+  "ru",
+  "sk",
+  "sl",
+  "sr",
+  "sv",
+  "th",
+  "tl",
+  "tlh",
+  "tr",
+  "uk",
+  "vi",
+  "zh",
+  "zh-tw",
+]);
+
+/**
+ * Turnstile \`language\` value for a BCP-47 locale. An exact match wins
+ * (\`zh-tw\`, \`en\`), then a region-only truncation (\`en-us\` → \`en\`,
+ * \`zh-cn\` → \`zh\`). Script variants are never truncated (\`zh-hant\` is not
+ * Simplified Chinese), so unsupported locales fall back to \`"auto"\`.
+ */
+export function getTurnstileLanguage(locale: string): string {
+  const normalized = locale.trim().toLowerCase();
+  if (TURNSTILE_LANGUAGES.has(normalized)) return normalized;
+
+  const [language, ...subtags] = normalized.split("-");
+  const regionOnly = subtags.length === 1 && /^([a-z]{2}|[0-9]{3})$/.test(subtags[0] ?? "");
+  if (regionOnly && language !== undefined && TURNSTILE_LANGUAGES.has(language)) {
+    return language;
+  }
+  return "auto";
 }
 `],
   ["i18n/integrations/wxt/sync-wxt.ts.hbs", `/**
@@ -37088,7 +40058,19 @@ export function onLocaleChange(listener: (locale: Locale) => void): () => void {
     }
   ],
   "i18n_demo_currency_label": "Estimated monthly cost",
-  "i18n_demo_date_label": "Generated on"
+  "i18n_demo_date_label": "Generated on",
+  "email_verify_subject": "Verify your email address",
+  "email_verify_heading": "Verify your email",
+  "email_verify_description": "Hi {name}, confirm your email address to continue.",
+  "email_verify_expires": "This link expires in {expiresIn}.",
+  "email_verify_button": "Verify email",
+  "email_verify_footer": "If you did not request this, you can safely ignore this email.",
+  "email_reset_subject": "Reset your password",
+  "email_reset_heading": "Reset your password",
+  "email_reset_description": "Hi {name}, we received a request to reset your password.",
+  "email_reset_expires": "This link expires in {expiresIn}. If you did not request a reset, no action is needed.",
+  "email_reset_button": "Reset password",
+  "email_reset_footer": "For your security, never share this link with anyone."
 }
 `],
   ["i18n/lib/paraglide/messages/es.json.hbs", `{
@@ -37106,7 +40088,19 @@ export function onLocaleChange(listener: (locale: Locale) => void): () => void {
     }
   ],
   "i18n_demo_currency_label": "Coste mensual estimado",
-  "i18n_demo_date_label": "Generado el"
+  "i18n_demo_date_label": "Generado el",
+  "email_verify_subject": "Verifica tu dirección de correo electrónico",
+  "email_verify_heading": "Verifica tu correo electrónico",
+  "email_verify_description": "Hola {name}, confirma tu dirección de correo electrónico para continuar.",
+  "email_verify_expires": "Este enlace caduca en {expiresIn}.",
+  "email_verify_button": "Verificar correo",
+  "email_verify_footer": "Si no lo solicitaste, puedes ignorar este correo.",
+  "email_reset_subject": "Restablece tu contraseña",
+  "email_reset_heading": "Restablece tu contraseña",
+  "email_reset_description": "Hola {name}, recibimos una solicitud para restablecer tu contraseña.",
+  "email_reset_expires": "Este enlace caduca en {expiresIn}. Si no solicitaste el restablecimiento, no necesitas hacer nada.",
+  "email_reset_button": "Restablecer contraseña",
+  "email_reset_footer": "Por tu seguridad, nunca compartas este enlace con nadie."
 }
 `],
   ["i18n/lib/paraglide/messages/fr.json.hbs", `{
@@ -37124,7 +40118,19 @@ export function onLocaleChange(listener: (locale: Locale) => void): () => void {
     }
   ],
   "i18n_demo_currency_label": "Coût mensuel estimé",
-  "i18n_demo_date_label": "Généré le"
+  "i18n_demo_date_label": "Généré le",
+  "email_verify_subject": "Vérifiez votre adresse e-mail",
+  "email_verify_heading": "Vérifiez votre adresse e-mail",
+  "email_verify_description": "Bonjour {name}, confirmez votre adresse e-mail pour continuer.",
+  "email_verify_expires": "Ce lien expire dans {expiresIn}.",
+  "email_verify_button": "Vérifier l'e-mail",
+  "email_verify_footer": "Si vous n'êtes pas à l'origine de cette demande, vous pouvez ignorer cet e-mail.",
+  "email_reset_subject": "Réinitialisez votre mot de passe",
+  "email_reset_heading": "Réinitialisez votre mot de passe",
+  "email_reset_description": "Bonjour {name}, nous avons reçu une demande de réinitialisation de votre mot de passe.",
+  "email_reset_expires": "Ce lien expire dans {expiresIn}. Si vous n'avez pas demandé de réinitialisation, aucune action n'est nécessaire.",
+  "email_reset_button": "Réinitialiser le mot de passe",
+  "email_reset_footer": "Pour votre sécurité, ne partagez jamais ce lien avec qui que ce soit."
 }
 `],
   ["i18n/lib/paraglide/project.inlang/paraglide.config.mjs.hbs", `/**
@@ -41917,6 +44923,187 @@ export function hostI18n(locale: Locale = negotiateLocale({ system: process.env.
   };
 }
 `],
+  ["i18n/surface/i18next/email/src/i18n.ts.hbs", `/**
+ * Email i18n glue for the i18next surface.
+ *
+ * The recipient's locale comes from the Better Auth callback
+ * (\`packages/auth/src/email.tsx\`), which resolves it as \`user.locale\` →
+ * request locale → source locale. Templates receive it as a \`locale\` prop and
+ * translate through a fresh instance, so parallel renders never share state.
+ */
+import { isLocale, sourceLocale } from "@{{projectName}}/i18n/config";
+import type { Locale } from "@{{projectName}}/i18n/config";
+import { createI18next } from "@{{projectName}}/i18n/runtime";
+
+/** Normalizes a recipient locale; unknown tags fall back to the source locale. */
+export function resolveEmailLocale(locale?: string | null): Locale {
+  return locale !== undefined && locale !== null && isLocale(locale) ? locale : sourceLocale;
+}
+
+/** A synchronous translator for one email render. */
+export function createEmailI18n(locale?: string | null) {
+  const active = resolveEmailLocale(locale);
+  const instance = createI18next(active);
+  return { locale: active, instance, t: instance.getFixedT(active) };
+}
+`],
+  ["i18n/surface/i18next/email/src/templates/reset-password.tsx.hbs", `import { Body, Container, Head, Hr, Html, Preview, Text } from "react-email";
+
+import { Button } from "../components/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from "../components/card";
+import { createEmailI18n } from "../i18n";
+
+export type ResetPasswordEmailProps = {
+  name: string;
+  url: string;
+  expiresIn?: string;
+  /** Recipient locale from the Better Auth callback (user → request → source). */
+  locale?: string;
+};
+
+/** Localized subject line, rendered from the same catalog as the body. */
+export function resetPasswordSubject(locale?: string): string {
+  return createEmailI18n(locale).t("Reset your password");
+}
+
+export function ResetPasswordEmail({
+  name,
+  url,
+  expiresIn = "1 hour",
+  locale,
+}: ResetPasswordEmailProps) {
+  const { locale: active, t } = createEmailI18n(locale);
+
+  return (
+    <Html lang={active}>
+      <Head />
+      <Preview>{t("Reset your password")}</Preview>
+      <Body
+        style=\\{{ backgroundColor: "#f4f4f5", margin: 0, padding: "24px 0", fontFamily: "Arial, Helvetica, sans-serif" }}
+      >
+        <Container style=\\{{ maxWidth: "560px", margin: "0 auto" }}>
+          <Card>
+            <CardHeader>
+              <CardTitle>{t("Reset your password")}</CardTitle>
+              <CardDescription>
+                {t("Hi \\{{name}}, we received a request to reset your password.", { name })}
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <Text style=\\{{ margin: 0, fontSize: "14px", lineHeight: "22px", color: "#3f3f46" }}>
+                {t(
+                  "This link expires in \\{{expiresIn}}. If you did not request a reset, no action is needed.",
+                  { expiresIn },
+                )}
+              </Text>
+            </CardContent>
+            <CardFooter>
+              <Button href={url}>{t("Reset password")}</Button>
+            </CardFooter>
+          </Card>
+          <Hr style=\\{{ borderColor: "#e4e4e7", margin: "24px 0" }} />
+          <Text style=\\{{ margin: 0, fontSize: "12px", color: "#71717a", textAlign: "center" }}>
+            {t("For your security, never share this link with anyone.")}
+          </Text>
+        </Container>
+      </Body>
+    </Html>
+  );
+}
+
+export default ResetPasswordEmail;
+`],
+  ["i18n/surface/i18next/email/src/templates/verify-email.tsx.hbs", `import { Body, Container, Head, Heading, Hr, Html, Preview, Section, Text } from "react-email";
+
+import { Button } from "../components/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from "../components/card";
+import { createEmailI18n } from "../i18n";
+
+export type VerifyEmailProps = {
+  name: string;
+  url: string;
+  otp?: string;
+  expiresIn?: string;
+  /** Recipient locale from the Better Auth callback (user → request → source). */
+  locale?: string;
+};
+
+/** Localized subject line, rendered from the same catalog as the body. */
+export function verifyEmailSubject(locale?: string): string {
+  return createEmailI18n(locale).t("Verify your email address");
+}
+
+export function VerifyEmail({
+  name,
+  url,
+  otp,
+  expiresIn = "10 minutes",
+  locale,
+}: VerifyEmailProps) {
+  const { locale: active, t } = createEmailI18n(locale);
+
+  return (
+    <Html lang={active}>
+      <Head />
+      <Preview>{t("Verify your email address")}</Preview>
+      <Body
+        style=\\{{ backgroundColor: "#f4f4f5", margin: 0, padding: "24px 0", fontFamily: "Arial, Helvetica, sans-serif" }}
+      >
+        <Container style=\\{{ maxWidth: "560px", margin: "0 auto" }}>
+          <Card>
+            <CardHeader>
+              <CardTitle>{t("Verify your email")}</CardTitle>
+              <CardDescription>
+                {t("Hi \\{{name}}, confirm your email address to continue.", { name })}
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <Text style=\\{{ margin: 0, fontSize: "14px", lineHeight: "22px", color: "#3f3f46" }}>
+                {t("This link expires in \\{{expiresIn}}.", { expiresIn })}
+              </Text>
+              {otp ? (
+                <Section
+                  style=\\{{ marginTop: "16px", backgroundColor: "#f4f4f5", borderRadius: "6px", paddingTop: "16px", paddingBottom: "16px", textAlign: "center" }}
+                >
+                  <Heading
+                    as="h2"
+                    style=\\{{ margin: 0, fontSize: "24px", letterSpacing: "6px", color: "#18181b" }}
+                  >
+                    {otp}
+                  </Heading>
+                </Section>
+              ) : null}
+            </CardContent>
+            <CardFooter>
+              <Button href={url}>{t("Verify email")}</Button>
+            </CardFooter>
+          </Card>
+          <Hr style=\\{{ borderColor: "#e4e4e7", margin: "24px 0" }} />
+          <Text style=\\{{ margin: 0, fontSize: "12px", color: "#71717a", textAlign: "center" }}>
+            {t("If you did not request this, you can safely ignore this email.")}
+          </Text>
+        </Container>
+      </Body>
+    </Html>
+  );
+}
+
+export default VerifyEmail;
+`],
   ["i18n/surface/i18next/native/app/i18n-demo.tsx.hbs", `import { isLocale, locales, sourceLocale } from "@{{projectName}}/i18n";
 import { useTranslation } from "react-i18next";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
@@ -42944,6 +46131,237 @@ export async function printI18nDemo(locale?: string): Promise<void> {
   console.log(format.currency(42.5, "EUR"));
   console.log(format.date(new Date()));
 }
+`],
+  ["i18n/surface/lingui/email/src/i18n.ts.hbs", `/**
+ * Email i18n glue for the lingui surface.
+ *
+ * The recipient's locale comes from the Better Auth callback
+ * (\`packages/auth/src/email.tsx\`), which resolves it as \`user.locale\` →
+ * request locale → source locale. Templates receive it as a \`locale\` prop and
+ * load the matching compiled catalog on a fresh instance, so parallel renders
+ * never share catalog state.
+ */
+import { isLocale, sourceLocale } from "@{{projectName}}/i18n/config";
+import type { Locale } from "@{{projectName}}/i18n/config";
+import { setupI18n } from "@{{projectName}}/i18n/runtime";
+import type { I18n } from "@{{projectName}}/i18n/runtime";
+
+/** Normalizes a recipient locale; unknown tags fall back to the source locale. */
+export function resolveEmailLocale(locale?: string | null): Locale {
+  return locale !== undefined && locale !== null && isLocale(locale) ? locale : sourceLocale;
+}
+
+/** A fresh request-scoped instance for one email render. */
+export async function createEmailI18n(locale?: string | null): Promise<I18n> {
+  return setupI18n(resolveEmailLocale(locale));
+}
+`],
+  ["i18n/surface/lingui/email/src/templates/reset-password.tsx.hbs", `import { Body, Container, Head, Hr, Html, Preview, Text } from "react-email";
+
+import { Button } from "../components/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from "../components/card";
+import { createEmailI18n, resolveEmailLocale } from "../i18n";
+
+export type ResetPasswordEmailProps = {
+  name: string;
+  url: string;
+  expiresIn?: string;
+  /** Recipient locale from the Better Auth callback (user → request → source). */
+  locale?: string;
+};
+
+/** Localized subject line, rendered from the same catalog as the body. */
+export async function resetPasswordSubject(locale?: string): Promise<string> {
+  const i18n = await createEmailI18n(locale);
+  return i18n._(/** i18n */ { id: "email.reset.subject", message: "Reset your password" });
+}
+
+export async function ResetPasswordEmail({
+  name,
+  url,
+  expiresIn = "1 hour",
+  locale,
+}: ResetPasswordEmailProps) {
+  const i18n = await createEmailI18n(locale);
+
+  return (
+    <Html lang={resolveEmailLocale(locale)}>
+      <Head />
+      <Preview>
+        {i18n._(/** i18n */ { id: "email.reset.subject", message: "Reset your password" })}
+      </Preview>
+      <Body
+        style=\\{{ backgroundColor: "#f4f4f5", margin: 0, padding: "24px 0", fontFamily: "Arial, Helvetica, sans-serif" }}
+      >
+        <Container style=\\{{ maxWidth: "560px", margin: "0 auto" }}>
+          <Card>
+            <CardHeader>
+              <CardTitle>
+                {i18n._(/** i18n */ { id: "email.reset.heading", message: "Reset your password" })}
+              </CardTitle>
+              <CardDescription>
+                {i18n._(
+                  /** i18n */ {
+                    id: "email.reset.description",
+                    message: "Hi {name}, we received a request to reset your password.",
+                    values: { name },
+                  },
+                )}
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <Text style=\\{{ margin: 0, fontSize: "14px", lineHeight: "22px", color: "#3f3f46" }}>
+                {i18n._(
+                  /** i18n */ {
+                    id: "email.reset.expires",
+                    message:
+                      "This link expires in {expiresIn}. If you did not request a reset, no action is needed.",
+                    values: { expiresIn },
+                  },
+                )}
+              </Text>
+            </CardContent>
+            <CardFooter>
+              <Button href={url}>
+                {i18n._(/** i18n */ { id: "email.reset.button", message: "Reset password" })}
+              </Button>
+            </CardFooter>
+          </Card>
+          <Hr style=\\{{ borderColor: "#e4e4e7", margin: "24px 0" }} />
+          <Text style=\\{{ margin: 0, fontSize: "12px", color: "#71717a", textAlign: "center" }}>
+            {i18n._(
+              /** i18n */ {
+                id: "email.reset.footer",
+                message: "For your security, never share this link with anyone.",
+              },
+            )}
+          </Text>
+        </Container>
+      </Body>
+    </Html>
+  );
+}
+
+export default ResetPasswordEmail;
+`],
+  ["i18n/surface/lingui/email/src/templates/verify-email.tsx.hbs", `import { Body, Container, Head, Heading, Hr, Html, Preview, Section, Text } from "react-email";
+
+import { Button } from "../components/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from "../components/card";
+import { createEmailI18n, resolveEmailLocale } from "../i18n";
+
+export type VerifyEmailProps = {
+  name: string;
+  url: string;
+  otp?: string;
+  expiresIn?: string;
+  /** Recipient locale from the Better Auth callback (user → request → source). */
+  locale?: string;
+};
+
+/** Localized subject line, rendered from the same catalog as the body. */
+export async function verifyEmailSubject(locale?: string): Promise<string> {
+  const i18n = await createEmailI18n(locale);
+  return i18n._(
+    /** i18n */ { id: "email.verify.subject", message: "Verify your email address" },
+  );
+}
+
+export async function VerifyEmail({
+  name,
+  url,
+  otp,
+  expiresIn = "10 minutes",
+  locale,
+}: VerifyEmailProps) {
+  const i18n = await createEmailI18n(locale);
+
+  return (
+    <Html lang={resolveEmailLocale(locale)}>
+      <Head />
+      <Preview>
+        {i18n._(
+          /** i18n */ { id: "email.verify.subject", message: "Verify your email address" },
+        )}
+      </Preview>
+      <Body
+        style=\\{{ backgroundColor: "#f4f4f5", margin: 0, padding: "24px 0", fontFamily: "Arial, Helvetica, sans-serif" }}
+      >
+        <Container style=\\{{ maxWidth: "560px", margin: "0 auto" }}>
+          <Card>
+            <CardHeader>
+              <CardTitle>
+                {i18n._(/** i18n */ { id: "email.verify.heading", message: "Verify your email" })}
+              </CardTitle>
+              <CardDescription>
+                {i18n._(
+                  /** i18n */ {
+                    id: "email.verify.description",
+                    message: "Hi {name}, confirm your email address to continue.",
+                    values: { name },
+                  },
+                )}
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <Text style=\\{{ margin: 0, fontSize: "14px", lineHeight: "22px", color: "#3f3f46" }}>
+                {i18n._(
+                  /** i18n */ {
+                    id: "email.verify.expires",
+                    message: "This link expires in {expiresIn}.",
+                    values: { expiresIn },
+                  },
+                )}
+              </Text>
+              {otp ? (
+                <Section
+                  style=\\{{ marginTop: "16px", backgroundColor: "#f4f4f5", borderRadius: "6px", paddingTop: "16px", paddingBottom: "16px", textAlign: "center" }}
+                >
+                  <Heading
+                    as="h2"
+                    style=\\{{ margin: 0, fontSize: "24px", letterSpacing: "6px", color: "#18181b" }}
+                  >
+                    {otp}
+                  </Heading>
+                </Section>
+              ) : null}
+            </CardContent>
+            <CardFooter>
+              <Button href={url}>
+                {i18n._(/** i18n */ { id: "email.verify.button", message: "Verify email" })}
+              </Button>
+            </CardFooter>
+          </Card>
+          <Hr style=\\{{ borderColor: "#e4e4e7", margin: "24px 0" }} />
+          <Text style=\\{{ margin: 0, fontSize: "12px", color: "#71717a", textAlign: "center" }}>
+            {i18n._(
+              /** i18n */ {
+                id: "email.verify.footer",
+                message: "If you did not request this, you can safely ignore this email.",
+              },
+            )}
+          </Text>
+        </Container>
+      </Body>
+    </Html>
+  );
+}
+
+export default VerifyEmail;
 `],
   ["i18n/surface/lingui/native/components/i18n-demo.tsx.hbs", `import { useMemo, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
@@ -44103,6 +47521,181 @@ export function renderI18nDemo(locale: Locale = hostLocale()): I18nDemoPayload {
   };
 }
 `],
+  ["i18n/surface/paraglide/email/src/i18n.ts.hbs", `/**
+ * Email i18n glue for the paraglide surface.
+ *
+ * The recipient's locale comes from the Better Auth callback
+ * (\`packages/auth/src/email.tsx\`), which resolves it as \`user.locale\` →
+ * request locale → source locale. Message functions from the compiled catalog
+ * take it per call (\`m.email_verify_heading({}, { locale })\`), so parallel
+ * renders never touch a global locale.
+ */
+import { isLocale, sourceLocale } from "@{{projectName}}/i18n/config";
+import type { Locale } from "@{{projectName}}/i18n/config";
+
+/** Normalizes a recipient locale; unknown tags fall back to the source locale. */
+export function resolveEmailLocale(locale?: string | null): Locale {
+  return locale !== undefined && locale !== null && isLocale(locale) ? locale : sourceLocale;
+}
+`],
+  ["i18n/surface/paraglide/email/src/templates/reset-password.tsx.hbs", `import { Body, Container, Head, Hr, Html, Preview, Text } from "react-email";
+
+import { Button } from "../components/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from "../components/card";
+import { resolveEmailLocale } from "../i18n";
+
+import { m } from "@{{projectName}}/i18n/runtime";
+
+export type ResetPasswordEmailProps = {
+  name: string;
+  url: string;
+  expiresIn?: string;
+  /** Recipient locale from the Better Auth callback (user → request → source). */
+  locale?: string;
+};
+
+/** Localized subject line, rendered from the same catalog as the body. */
+export function resetPasswordSubject(locale?: string): string {
+  return m.email_reset_subject({}, { locale: resolveEmailLocale(locale) });
+}
+
+export function ResetPasswordEmail({
+  name,
+  url,
+  expiresIn = "1 hour",
+  locale,
+}: ResetPasswordEmailProps) {
+  const active = resolveEmailLocale(locale);
+
+  return (
+    <Html lang={active}>
+      <Head />
+      <Preview>{m.email_reset_subject({}, { locale: active })}</Preview>
+      <Body
+        style=\\{{ backgroundColor: "#f4f4f5", margin: 0, padding: "24px 0", fontFamily: "Arial, Helvetica, sans-serif" }}
+      >
+        <Container style=\\{{ maxWidth: "560px", margin: "0 auto" }}>
+          <Card>
+            <CardHeader>
+              <CardTitle>{m.email_reset_heading({}, { locale: active })}</CardTitle>
+              <CardDescription>
+                {m.email_reset_description({ name }, { locale: active })}
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <Text style=\\{{ margin: 0, fontSize: "14px", lineHeight: "22px", color: "#3f3f46" }}>
+                {m.email_reset_expires({ expiresIn }, { locale: active })}
+              </Text>
+            </CardContent>
+            <CardFooter>
+              <Button href={url}>{m.email_reset_button({}, { locale: active })}</Button>
+            </CardFooter>
+          </Card>
+          <Hr style=\\{{ borderColor: "#e4e4e7", margin: "24px 0" }} />
+          <Text style=\\{{ margin: 0, fontSize: "12px", color: "#71717a", textAlign: "center" }}>
+            {m.email_reset_footer({}, { locale: active })}
+          </Text>
+        </Container>
+      </Body>
+    </Html>
+  );
+}
+
+export default ResetPasswordEmail;
+`],
+  ["i18n/surface/paraglide/email/src/templates/verify-email.tsx.hbs", `import { Body, Container, Head, Heading, Hr, Html, Preview, Section, Text } from "react-email";
+
+import { Button } from "../components/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from "../components/card";
+import { resolveEmailLocale } from "../i18n";
+
+import { m } from "@{{projectName}}/i18n/runtime";
+
+export type VerifyEmailProps = {
+  name: string;
+  url: string;
+  otp?: string;
+  expiresIn?: string;
+  /** Recipient locale from the Better Auth callback (user → request → source). */
+  locale?: string;
+};
+
+/** Localized subject line, rendered from the same catalog as the body. */
+export function verifyEmailSubject(locale?: string): string {
+  return m.email_verify_subject({}, { locale: resolveEmailLocale(locale) });
+}
+
+export function VerifyEmail({
+  name,
+  url,
+  otp,
+  expiresIn = "10 minutes",
+  locale,
+}: VerifyEmailProps) {
+  const active = resolveEmailLocale(locale);
+
+  return (
+    <Html lang={active}>
+      <Head />
+      <Preview>{m.email_verify_subject({}, { locale: active })}</Preview>
+      <Body
+        style=\\{{ backgroundColor: "#f4f4f5", margin: 0, padding: "24px 0", fontFamily: "Arial, Helvetica, sans-serif" }}
+      >
+        <Container style=\\{{ maxWidth: "560px", margin: "0 auto" }}>
+          <Card>
+            <CardHeader>
+              <CardTitle>{m.email_verify_heading({}, { locale: active })}</CardTitle>
+              <CardDescription>
+                {m.email_verify_description({ name }, { locale: active })}
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <Text style=\\{{ margin: 0, fontSize: "14px", lineHeight: "22px", color: "#3f3f46" }}>
+                {m.email_verify_expires({ expiresIn }, { locale: active })}
+              </Text>
+              {otp ? (
+                <Section
+                  style=\\{{ marginTop: "16px", backgroundColor: "#f4f4f5", borderRadius: "6px", paddingTop: "16px", paddingBottom: "16px", textAlign: "center" }}
+                >
+                  <Heading
+                    as="h2"
+                    style=\\{{ margin: 0, fontSize: "24px", letterSpacing: "6px", color: "#18181b" }}
+                  >
+                    {otp}
+                  </Heading>
+                </Section>
+              ) : null}
+            </CardContent>
+            <CardFooter>
+              <Button href={url}>{m.email_verify_button({}, { locale: active })}</Button>
+            </CardFooter>
+          </Card>
+          <Hr style=\\{{ borderColor: "#e4e4e7", margin: "24px 0" }} />
+          <Text style=\\{{ margin: 0, fontSize: "12px", color: "#71717a", textAlign: "center" }}>
+            {m.email_verify_footer({}, { locale: active })}
+          </Text>
+        </Container>
+      </Body>
+    </Html>
+  );
+}
+
+export default VerifyEmail;
+`],
   ["i18n/surface/paraglide/native/components/i18n-demo.tsx.hbs", `import { getLocale, locales, m, setLocale } from "@{{projectName}}/i18n/runtime";
 import { useFormat } from "@/hooks/use-format";
 import { Pressable, StyleSheet, Text, View } from "react-native";
@@ -44788,24 +48381,199 @@ export function createDesktopDemo() {
   ["i18n/surface/wuchale/electrobun-host/src/locales/_gitignore", `*
 `],
   ["i18n/surface/wuchale/email/src/i18n.ts.hbs", `/**
- * Email i18n glue (partial: wuchale's React Email render path is unverified by
- * the compatibility matrix). Templates take the recipient's locale, use the
- * shared \`Intl\` formatters and rely on the \`email\` adapter for extracted
- * strings.
+ * Email i18n glue for the wuchale surface (partial: the React Email render
+ * path is unverified by the compatibility matrix).
+ *
+ * The recipient's locale comes from the Better Auth callback
+ * (\`packages/auth/src/email.tsx\`), which resolves it as \`user.locale\` →
+ * request locale → source locale. Templates take the \`locale\` prop and use the
+ * shared \`Intl\` formatters; the wuchale CLI still extracts their strings
+ * through the \`email\` adapter, while the runtime transform only runs on
+ * surfaces with a bundler pipeline.
  */
+import { isLocale, sourceLocale } from "@{{projectName}}/i18n/config";
+import type { Locale } from "@{{projectName}}/i18n/config";
+import { createFormatters } from "@{{projectName}}/i18n";
 
-import { createFormatters, type Locale } from "@{{projectName}}/i18n";
+/** Normalizes a recipient locale; unknown tags fall back to the source locale. */
+export function resolveEmailLocale(locale?: string | null): Locale {
+  return locale !== undefined && locale !== null && isLocale(locale) ? locale : sourceLocale;
+}
 
 export interface EmailI18n {
   readonly locale: Locale;
   readonly formatters: ReturnType<typeof createFormatters>;
 }
 
-export function createEmailI18n(locale: Locale): EmailI18n {
-  return { locale, formatters: createFormatters(locale) };
+export function createEmailI18n(locale?: string | null): EmailI18n {
+  const active = resolveEmailLocale(locale);
+  return { locale: active, formatters: createFormatters(active) };
 }
 `],
   ["i18n/surface/wuchale/email/src/locales/_gitignore", `*
+`],
+  ["i18n/surface/wuchale/email/src/templates/reset-password.tsx.hbs", `import { Body, Container, Head, Hr, Html, Preview, Text } from "react-email";
+
+import { Button } from "../components/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from "../components/card";
+import { createEmailI18n } from "../i18n";
+
+export type ResetPasswordEmailProps = {
+  name: string;
+  url: string;
+  expiresIn?: string;
+  /** Recipient locale from the Better Auth callback (user → request → source). */
+  locale?: string;
+};
+
+/**
+ * Subject for the resolved locale. The wuchale runtime transform only runs on
+ * surfaces with a bundler pipeline, so the React Email path ships the source
+ * text until wuchale's server render is verified (matrix: \`partial\`).
+ */
+export function resetPasswordSubject(_locale?: string): string {
+  return "Reset your password";
+}
+
+export function ResetPasswordEmail({
+  name,
+  url,
+  expiresIn = "1 hour",
+  locale,
+}: ResetPasswordEmailProps) {
+  const { locale: active } = createEmailI18n(locale);
+
+  return (
+    <Html lang={active}>
+      <Head />
+      <Preview>Reset your password</Preview>
+      <Body
+        style=\\{{ backgroundColor: "#f4f4f5", margin: 0, padding: "24px 0", fontFamily: "Arial, Helvetica, sans-serif" }}
+      >
+        <Container style=\\{{ maxWidth: "560px", margin: "0 auto" }}>
+          <Card>
+            <CardHeader>
+              <CardTitle>Reset your password</CardTitle>
+              <CardDescription>
+                Hi {name}, we received a request to reset your password.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <Text style=\\{{ margin: 0, fontSize: "14px", lineHeight: "22px", color: "#3f3f46" }}>
+                This link expires in {expiresIn}. If you did not request a reset, no action is
+                needed.
+              </Text>
+            </CardContent>
+            <CardFooter>
+              <Button href={url}>Reset password</Button>
+            </CardFooter>
+          </Card>
+          <Hr style=\\{{ borderColor: "#e4e4e7", margin: "24px 0" }} />
+          <Text style=\\{{ margin: 0, fontSize: "12px", color: "#71717a", textAlign: "center" }}>
+            For your security, never share this link with anyone.
+          </Text>
+        </Container>
+      </Body>
+    </Html>
+  );
+}
+
+export default ResetPasswordEmail;
+`],
+  ["i18n/surface/wuchale/email/src/templates/verify-email.tsx.hbs", `import { Body, Container, Head, Heading, Hr, Html, Preview, Section, Text } from "react-email";
+
+import { Button } from "../components/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from "../components/card";
+import { createEmailI18n } from "../i18n";
+
+export type VerifyEmailProps = {
+  name: string;
+  url: string;
+  otp?: string;
+  expiresIn?: string;
+  /** Recipient locale from the Better Auth callback (user → request → source). */
+  locale?: string;
+};
+
+/**
+ * Subject for the resolved locale. The wuchale runtime transform only runs on
+ * surfaces with a bundler pipeline, so the React Email path ships the source
+ * text until wuchale's server render is verified (matrix: \`partial\`).
+ */
+export function verifyEmailSubject(_locale?: string): string {
+  return "Verify your email address";
+}
+
+export function VerifyEmail({
+  name,
+  url,
+  otp,
+  expiresIn = "10 minutes",
+  locale,
+}: VerifyEmailProps) {
+  const { locale: active } = createEmailI18n(locale);
+
+  return (
+    <Html lang={active}>
+      <Head />
+      <Preview>Verify your email address</Preview>
+      <Body
+        style=\\{{ backgroundColor: "#f4f4f5", margin: 0, padding: "24px 0", fontFamily: "Arial, Helvetica, sans-serif" }}
+      >
+        <Container style=\\{{ maxWidth: "560px", margin: "0 auto" }}>
+          <Card>
+            <CardHeader>
+              <CardTitle>Verify your email</CardTitle>
+              <CardDescription>
+                Hi {name}, confirm your email address to continue.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <Text style=\\{{ margin: 0, fontSize: "14px", lineHeight: "22px", color: "#3f3f46" }}>
+                This link expires in {expiresIn}.
+              </Text>
+              {otp ? (
+                <Section
+                  style=\\{{ marginTop: "16px", backgroundColor: "#f4f4f5", borderRadius: "6px", paddingTop: "16px", paddingBottom: "16px", textAlign: "center" }}
+                >
+                  <Heading
+                    as="h2"
+                    style=\\{{ margin: 0, fontSize: "24px", letterSpacing: "6px", color: "#18181b" }}
+                  >
+                    {otp}
+                  </Heading>
+                </Section>
+              ) : null}
+            </CardContent>
+            <CardFooter>
+              <Button href={url}>Verify email</Button>
+            </CardFooter>
+          </Card>
+          <Hr style=\\{{ borderColor: "#e4e4e7", margin: "24px 0" }} />
+          <Text style=\\{{ margin: 0, fontSize: "12px", color: "#71717a", textAlign: "center" }}>
+            If you did not request this, you can safely ignore this email.
+          </Text>
+        </Container>
+      </Body>
+    </Html>
+  );
+}
+
+export default VerifyEmail;
 `],
   ["i18n/surface/wuchale/next/src/app/i18n-demo/page.tsx.hbs", `"use client";
 
@@ -45487,6 +49255,606 @@ export function createExtensionDemoLines(locale: Locale = initialExtensionLocale
     ]
   }
 }`],
+  ["packages/email/base/src/index.ts.hbs", `{{#if (eq emailRenderer "react-email")}}
+export * from "./render";
+{{/if}}
+{{#if (ne emailDeploy "none")}}
+export * from "./send";
+{{/if}}
+`],
+  ["packages/email/deploy/cloudflare/src/send.ts.hbs", `export type EmailAddress = string | string[];
+
+export type EmailMessage = {
+  from: string;
+  to: EmailAddress;
+  subject: string;
+  html?: string;
+  text?: string;
+  cc?: EmailAddress;
+  bcc?: EmailAddress;
+  replyTo?: string;
+};
+
+export type CloudflareEmailBinding = {
+  send(message: EmailMessage): Promise<unknown>;
+};
+
+export type CloudflareEmailEnv = {
+  EMAIL: CloudflareEmailBinding;
+};
+
+export type CloudflareEmailSender = {
+  send(message: EmailMessage): Promise<void>;
+};
+
+export function createCloudflareEmailSender(env: CloudflareEmailEnv): CloudflareEmailSender {
+  return {
+    async send(message: EmailMessage): Promise<void> {
+      await env.EMAIL.send(message);
+    },
+  };
+}
+`],
+  ["packages/email/deploy/ses/src/send.ts.hbs", `import { SendEmailCommand, SESv2Client } from "@aws-sdk/client-sesv2";
+
+export type EmailAddress = string | string[];
+
+export type SesEmailMessage = {
+  from?: string;
+  to: EmailAddress;
+  subject: string;
+  html?: string;
+  text?: string;
+  cc?: EmailAddress;
+  bcc?: EmailAddress;
+  replyTo?: string;
+};
+
+export type SesEmailSenderConfig = {
+  region?: string;
+  from?: string;
+  client?: SESv2Client;
+};
+
+export type SesEmailSender = {
+  send(message: SesEmailMessage): Promise<void>;
+};
+
+function readEnv(key: string): string | undefined {
+  const runtime = globalThis as { process?: { env?: Record<string, string | undefined> } };
+  return runtime.process?.env?.[key];
+}
+
+function toAddressList(value: EmailAddress | undefined): string[] | undefined {
+  if (!value) return undefined;
+  return Array.isArray(value) ? value : [value];
+}
+
+export function createSesEmailSender(config: SesEmailSenderConfig = {}): SesEmailSender {
+  const region = config.region ?? readEnv("AWS_REGION");
+  const defaultFrom = config.from ?? readEnv("EMAIL_FROM");
+  const client = config.client ?? new SESv2Client({ region });
+
+  return {
+    async send(message: SesEmailMessage): Promise<void> {
+      const from = message.from ?? defaultFrom;
+      if (!from) {
+        throw new Error("EMAIL_FROM is required to send email through SES");
+      }
+
+      const to = toAddressList(message.to);
+      if (!to || to.length === 0) {
+        throw new Error("At least one recipient is required to send email through SES");
+      }
+
+      await client.send(
+        new SendEmailCommand({
+          FromEmailAddress: from,
+          Destination: {
+            ToAddresses: to,
+            CcAddresses: toAddressList(message.cc),
+            BccAddresses: toAddressList(message.bcc),
+          },
+          ReplyToAddresses: message.replyTo ? [message.replyTo] : undefined,
+          Content: {
+            Simple: {
+              Subject: { Data: message.subject },
+              Body: {
+                Html: message.html ? { Data: message.html } : undefined,
+                Text: message.text ? { Data: message.text } : undefined,
+              },
+            },
+          },
+        }),
+      );
+    },
+  };
+}
+`],
+  ["packages/email/package.json.hbs", `{
+  "name": "@{{projectName}}/email",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"{{#if (eq emailRenderer "react-email")}},
+    "./render": "./src/render.ts",
+    "./templates/*": "./src/templates/*.tsx",
+    "./components/*": "./src/components/*.tsx"{{/if}}{{#if (ne emailDeploy "none")}},
+    "./send": "./src/send.ts"{{/if}}
+  },
+  "dependencies": {
+{{#if (eq emailRenderer "react-email")}}
+    "react-email": "^6.11.0",
+    "react": "^19.2.8",
+    "react-dom": "^19.2.8"{{#if (eq emailDeploy "ses")}},{{/if}}
+{{/if}}{{#if (eq emailDeploy "ses")}}
+    "@aws-sdk/client-sesv2": "^3.910.0"
+{{/if}}
+  },
+  "devDependencies": {
+{{#if (eq emailRenderer "react-email")}}
+    "@types/react": "^19.2.18",
+    "@types/react-dom": "^19.2.7",
+{{/if}}
+    "typescript": "^6.0.3"
+  },
+  "scripts": {
+    "check-types": "tsc --noEmit"
+  }
+}
+`],
+  ["packages/email/render/src/components/button.tsx.hbs", `import { Button as EmailButton } from "react-email";
+import type { CSSProperties, ReactNode } from "react";
+
+export type ButtonVariant = "default" | "secondary" | "outline" | "ghost" | "destructive" | "link";
+export type ButtonSize = "default" | "sm" | "lg";
+
+const baseStyle: CSSProperties = {
+  display: "inline-block",
+  borderRadius: "6px",
+  fontSize: "14px",
+  fontWeight: 600,
+  lineHeight: "1",
+  textDecoration: "none",
+  textAlign: "center",
+};
+
+const variantStyles = {
+  default: { backgroundColor: "#18181b", color: "#fafafa" },
+  secondary: { backgroundColor: "#f4f4f5", color: "#18181b" },
+  outline: { backgroundColor: "transparent", color: "#18181b", border: "1px solid #d4d4d8" },
+  ghost: { backgroundColor: "transparent", color: "#18181b" },
+  destructive: { backgroundColor: "#dc2626", color: "#fafafa" },
+  link: { backgroundColor: "transparent", color: "#2563eb", textDecoration: "underline" },
+} satisfies Record<ButtonVariant, CSSProperties>;
+
+const sizeStyles = {
+  default: { paddingTop: "10px", paddingBottom: "10px", paddingLeft: "20px", paddingRight: "20px" },
+  sm: {
+    paddingTop: "8px",
+    paddingBottom: "8px",
+    paddingLeft: "14px",
+    paddingRight: "14px",
+    fontSize: "13px",
+  },
+  lg: {
+    paddingTop: "12px",
+    paddingBottom: "12px",
+    paddingLeft: "24px",
+    paddingRight: "24px",
+    fontSize: "15px",
+  },
+} satisfies Record<ButtonSize, CSSProperties>;
+
+export type ButtonProps = {
+  children: ReactNode;
+  href?: string;
+  variant?: ButtonVariant;
+  size?: ButtonSize;
+  style?: CSSProperties;
+};
+
+export function Button({
+  children,
+  href,
+  variant = "default",
+  size = "default",
+  style,
+}: ButtonProps) {
+  const computedStyle = {
+    ...baseStyle,
+    ...variantStyles[variant],
+    ...sizeStyles[size],
+    ...style,
+  };
+
+  return (
+    <EmailButton href={href} style={computedStyle}>
+      {children}
+    </EmailButton>
+  );
+}
+`],
+  ["packages/email/render/src/components/card.tsx.hbs", `import { Heading, Section, Text } from "react-email";
+import type { CSSProperties, ReactNode } from "react";
+
+export type CardProps = {
+  children: ReactNode;
+  style?: CSSProperties;
+};
+
+export function Card({ children, style }: CardProps) {
+  const cardStyle = {
+    backgroundColor: "#ffffff",
+    border: "1px solid #e4e4e7",
+    borderRadius: "8px",
+    paddingTop: "24px",
+    paddingBottom: "24px",
+    paddingLeft: "24px",
+    paddingRight: "24px",
+    ...style,
+  };
+
+  return <Section style={cardStyle}>{children}</Section>;
+}
+
+export function CardHeader({ children, style }: CardProps) {
+  return (
+    <Section style=\\{{ marginBottom: "16px", ...style }}>{children}</Section>
+  );
+}
+
+export function CardTitle({ children, style }: CardProps) {
+  return (
+    <Heading
+      as="h2"
+      style=\\{{ margin: "0 0 4px", fontSize: "18px", fontWeight: 600, color: "#18181b", ...style }}
+    >
+      {children}
+    </Heading>
+  );
+}
+
+export function CardDescription({ children, style }: CardProps) {
+  return (
+    <Text style=\\{{ margin: 0, fontSize: "14px", lineHeight: "20px", color: "#71717a", ...style }}>
+      {children}
+    </Text>
+  );
+}
+
+export function CardContent({ children, style }: CardProps) {
+  return <Section style=\\{{ margin: "16px 0", ...style }}>{children}</Section>;
+}
+
+export function CardFooter({ children, style }: CardProps) {
+  return (
+    <Section style=\\{{ borderTop: "1px solid #e4e4e7", paddingTop: "16px", ...style }}>
+      {children}
+    </Section>
+  );
+}
+`],
+  ["packages/email/render/src/components/index.ts.hbs", `export * from "./button";
+export * from "./card";
+export * from "./input";
+export * from "./label";
+export * from "./textarea";
+`],
+  ["packages/email/render/src/components/input.tsx.hbs", `import { Section, Text } from "react-email";
+import type { CSSProperties } from "react";
+
+export type InputProps = {
+  value?: string;
+  placeholder?: string;
+  style?: CSSProperties;
+};
+
+export function Input({ value, placeholder, style }: InputProps) {
+  const inputStyle = {
+    border: "1px solid #d4d4d8",
+    borderRadius: "6px",
+    paddingTop: "10px",
+    paddingBottom: "10px",
+    paddingLeft: "12px",
+    paddingRight: "12px",
+    ...style,
+  };
+
+  return (
+    <Section style={inputStyle}>
+      <Text style=\\{{ margin: 0, fontSize: "14px", color: value ? "#18181b" : "#a1a1aa" }}>
+        {value || placeholder || ""}
+      </Text>
+    </Section>
+  );
+}
+`],
+  ["packages/email/render/src/components/label.tsx.hbs", `import { Text } from "react-email";
+import type { CSSProperties, ReactNode } from "react";
+
+export type LabelProps = {
+  children: ReactNode;
+  style?: CSSProperties;
+};
+
+export function Label({ children, style }: LabelProps) {
+  const labelStyle = {
+    margin: "0 0 6px",
+    fontSize: "12px",
+    fontWeight: 600,
+    color: "#3f3f46",
+    ...style,
+  };
+
+  return <Text style={labelStyle}>{children}</Text>;
+}
+`],
+  ["packages/email/render/src/components/textarea.tsx.hbs", `import { Section, Text } from "react-email";
+import type { CSSProperties } from "react";
+
+export type TextareaProps = {
+  value?: string;
+  placeholder?: string;
+  rows?: number;
+  style?: CSSProperties;
+};
+
+export function Textarea({ value, placeholder, rows = 4, style }: TextareaProps) {
+  const textareaStyle = {
+    border: "1px solid #d4d4d8",
+    borderRadius: "6px",
+    paddingTop: "10px",
+    paddingBottom: "10px",
+    paddingLeft: "12px",
+    paddingRight: "12px",
+    ...style,
+  };
+
+  return (
+    <Section style={textareaStyle}>
+      <Text
+        style=\\{{ margin: 0, fontSize: "14px", lineHeight: "20px", minHeight: \`\${rows * 20}px\`, color: value ? "#18181b" : "#a1a1aa" }}
+      >
+        {value || placeholder || ""}
+      </Text>
+    </Section>
+  );
+}
+`],
+  ["packages/email/render/src/render.ts.hbs", `import { render, toPlainText } from "react-email";
+import type { ReactElement } from "react";
+
+import { ResetPasswordEmail } from "./templates/reset-password";
+import { VerifyEmail } from "./templates/verify-email";
+import { WelcomeEmail } from "./templates/welcome";
+
+export { render, toPlainText };
+
+export type RenderedEmail = {
+  html: string;
+  text: string;
+};
+
+export async function renderEmail(element: ReactElement): Promise<RenderedEmail> {
+  const html = await render(element);
+  const text = await render(element, { plainText: true });
+  return { html, text };
+}
+
+export function renderHtml(element: ReactElement): Promise<string> {
+  return render(element);
+}
+
+export function renderText(element: ReactElement): Promise<string> {
+  return render(element, { plainText: true });
+}
+
+export const emailTemplates = [
+  { id: "welcome", name: "Welcome", component: WelcomeEmail },
+  { id: "verify-email", name: "Verify email", component: VerifyEmail },
+  { id: "reset-password", name: "Reset password", component: ResetPasswordEmail },
+] as const;
+
+export type EmailTemplate = (typeof emailTemplates)[number];
+export type EmailTemplateId = EmailTemplate["id"];
+`],
+  ["packages/email/render/src/templates/index.ts.hbs", `export * from "./reset-password";
+export * from "./verify-email";
+export * from "./welcome";
+`],
+  ["packages/email/render/src/templates/reset-password.tsx.hbs", `import { Body, Container, Head, Hr, Html, Preview, Text } from "react-email";
+
+import { Button } from "../components/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from "../components/card";
+
+export type ResetPasswordEmailProps = {
+  name: string;
+  url: string;
+  expiresIn?: string;
+};
+
+export function ResetPasswordEmail({
+  name,
+  url,
+  expiresIn = "1 hour",
+}: ResetPasswordEmailProps) {
+  return (
+    <Html>
+      <Head />
+      <Preview>Reset your password</Preview>
+      <Body
+        style=\\{{ backgroundColor: "#f4f4f5", margin: 0, padding: "24px 0", fontFamily: "Arial, Helvetica, sans-serif" }}
+      >
+        <Container style=\\{{ maxWidth: "560px", margin: "0 auto" }}>
+          <Card>
+            <CardHeader>
+              <CardTitle>Reset your password</CardTitle>
+              <CardDescription>Hi {name}, we received a request to reset your password.</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <Text style=\\{{ margin: 0, fontSize: "14px", lineHeight: "22px", color: "#3f3f46" }}>
+                This link expires in {expiresIn}. If you did not request a reset, no action is
+                needed.
+              </Text>
+            </CardContent>
+            <CardFooter>
+              <Button href={url}>Reset password</Button>
+            </CardFooter>
+          </Card>
+          <Hr style=\\{{ borderColor: "#e4e4e7", margin: "24px 0" }} />
+          <Text style=\\{{ margin: 0, fontSize: "12px", color: "#71717a", textAlign: "center" }}>
+            For your security, never share this link with anyone.
+          </Text>
+        </Container>
+      </Body>
+    </Html>
+  );
+}
+
+export default ResetPasswordEmail;
+`],
+  ["packages/email/render/src/templates/verify-email.tsx.hbs", `import { Body, Container, Head, Heading, Hr, Html, Preview, Section, Text } from "react-email";
+
+import { Button } from "../components/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from "../components/card";
+
+export type VerifyEmailProps = {
+  name: string;
+  url: string;
+  otp?: string;
+  expiresIn?: string;
+};
+
+export function VerifyEmail({ name, url, otp, expiresIn = "10 minutes" }: VerifyEmailProps) {
+  return (
+    <Html>
+      <Head />
+      <Preview>Verify your email address</Preview>
+      <Body
+        style=\\{{ backgroundColor: "#f4f4f5", margin: 0, padding: "24px 0", fontFamily: "Arial, Helvetica, sans-serif" }}
+      >
+        <Container style=\\{{ maxWidth: "560px", margin: "0 auto" }}>
+          <Card>
+            <CardHeader>
+              <CardTitle>Verify your email</CardTitle>
+              <CardDescription>Hi {name}, confirm your email address to continue.</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <Text style=\\{{ margin: 0, fontSize: "14px", lineHeight: "22px", color: "#3f3f46" }}>
+                This link expires in {expiresIn}.
+              </Text>
+              {otp ? (
+                <Section
+                  style=\\{{ marginTop: "16px", backgroundColor: "#f4f4f5", borderRadius: "6px", paddingTop: "16px", paddingBottom: "16px", textAlign: "center" }}
+                >
+                  <Heading
+                    as="h2"
+                    style=\\{{ margin: 0, fontSize: "24px", letterSpacing: "6px", color: "#18181b" }}
+                  >
+                    {otp}
+                  </Heading>
+                </Section>
+              ) : null}
+            </CardContent>
+            <CardFooter>
+              <Button href={url}>Verify email</Button>
+            </CardFooter>
+          </Card>
+          <Hr style=\\{{ borderColor: "#e4e4e7", margin: "24px 0" }} />
+          <Text style=\\{{ margin: 0, fontSize: "12px", color: "#71717a", textAlign: "center" }}>
+            If you did not request this, you can safely ignore this email.
+          </Text>
+        </Container>
+      </Body>
+    </Html>
+  );
+}
+
+export default VerifyEmail;
+`],
+  ["packages/email/render/src/templates/welcome.tsx.hbs", `import { Body, Container, Head, Hr, Html, Preview, Text } from "react-email";
+
+import { Button } from "../components/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from "../components/card";
+
+export type WelcomeEmailProps = {
+  name: string;
+  url: string;
+  productName?: string;
+};
+
+export function WelcomeEmail({ name, url, productName = "Better T Stack" }: WelcomeEmailProps) {
+  return (
+    <Html>
+      <Head />
+      <Preview>Welcome to {productName}</Preview>
+      <Body
+        style=\\{{ backgroundColor: "#f4f4f5", margin: 0, padding: "24px 0", fontFamily: "Arial, Helvetica, sans-serif" }}
+      >
+        <Container style=\\{{ maxWidth: "560px", margin: "0 auto" }}>
+          <Card>
+            <CardHeader>
+              <CardTitle>Welcome, {name}</CardTitle>
+              <CardDescription>Your account is ready to go.</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <Text style=\\{{ margin: 0, fontSize: "14px", lineHeight: "22px", color: "#3f3f46" }}>
+                Thanks for signing up for {productName}. Use the button below to get started.
+              </Text>
+            </CardContent>
+            <CardFooter>
+              <Button href={url}>Get started</Button>
+            </CardFooter>
+          </Card>
+          <Hr style=\\{{ borderColor: "#e4e4e7", margin: "24px 0" }} />
+          <Text style=\\{{ margin: 0, fontSize: "12px", color: "#71717a", textAlign: "center" }}>
+            If you did not create an account, you can safely ignore this email.
+          </Text>
+        </Container>
+      </Body>
+    </Html>
+  );
+}
+
+export default WelcomeEmail;
+`],
+  ["packages/email/tsconfig.json.hbs", `{
+  "extends": "@{{projectName}}/config/tsconfig.base.json",
+  "compilerOptions": {
+    "jsx": "react-jsx",
+    "lib": ["ESNext", "DOM", "DOM.Iterable"],
+    "types": [],
+    "paths": {
+      "@{{projectName}}/email/*": ["./src/*"]
+    }
+  },
+  "include": ["src/**/*.ts", "src/**/*.tsx"],
+  "exclude": ["node_modules"]
+}
+`],
   ["packages/infra/package.json.hbs", `{
   "name": "@{{projectName}}/infra",
   "private": true,
@@ -45548,7 +49916,7 @@ export function createExtensionDemoLines(locale: Locale = initialExtensionLocale
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",
     "lucide-react": "^1.72.0",
-    "next-themes": "^0.4.6",
+    "@wrksz/themes": "^2.0.2",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "sonner": "^2.0.8",
@@ -46999,13 +51367,14 @@ export { Skeleton }
 `],
   ["packages/ui/src/components/sonner.tsx.hbs", `"use client"
 
-import { useTheme } from "next-themes"
+import { ThemeContext } from "@wrksz/themes/client"
 import { Toaster as Sonner, type ToasterProps } from "sonner"
+import { useContext } from "react"
 
 import { CircleCheckIcon, InfoIcon, Loader2Icon, OctagonXIcon, TriangleAlertIcon } from "lucide-react"
 
 const Toaster = ({ ...props }: ToasterProps) => {
-  const { theme = "system" } = useTheme()
+  const theme = useContext(ThemeContext)?.theme ?? "system"
 
   return (
     <Sonner
@@ -47161,6 +51530,8 @@ export { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider }
   --accent: oklch(0.97 0 0);
   --accent-foreground: oklch(0.205 0 0);
   --destructive: oklch(0.58 0.22 27);
+  --success: oklch(0.723 0.192 149.579);
+  --warning: oklch(0.75 0.183 55.934);
   --border: oklch(0.922 0 0);
   --input: oklch(0.922 0 0);
   --ring: oklch(0.708 0 0);
@@ -47196,6 +51567,8 @@ export { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider }
   --accent: oklch(0.371 0 0);
   --accent-foreground: oklch(0.985 0 0);
   --destructive: oklch(0.704 0.191 22.216);
+  --success: oklch(0.792 0.209 151.711);
+  --warning: oklch(0.828 0.189 84.429);
   --border: oklch(1 0 0 / 10%);
   --input: oklch(1 0 0 / 15%);
   --ring: oklch(0.556 0 0);
@@ -47233,6 +51606,8 @@ export { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider }
   --color-input: var(--input);
   --color-border: var(--border);
   --color-destructive: var(--destructive);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
   --color-accent-foreground: var(--accent-foreground);
   --color-accent: var(--accent);
   --color-muted-foreground: var(--muted-foreground);
@@ -47281,6 +51656,1628 @@ export { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider }
   "include": ["src/**/*.ts", "src/**/*.tsx"],
   "exclude": ["node_modules"]
 }
+`],
+  ["payments/autumn/web/react/base/src/lib/payments.ts.hbs", `import { useCustomer } from "autumn-js/react";
+
+export interface PaymentState {
+  isActive: boolean;
+  planLabel: string;
+}
+
+export function usePayment(): {
+  state: PaymentState;
+  isLoading: boolean;
+  checkout: () => Promise<void>;
+  portal: () => Promise<void>;
+} {
+  const { data, isLoading, attach, openCustomerPortal } = useCustomer();
+
+  const isActive =
+    data?.subscriptions?.some((subscription) => subscription.status === "active") ?? false;
+
+  const checkout = async (): Promise<void> => {
+    await attach({ planId: "pro", successUrl: "/success" });
+  };
+
+  const portal = async (): Promise<void> => {
+    await openCustomerPortal({ returnUrl: "/dashboard" });
+  };
+
+  return {
+    state: { isActive, planLabel: isActive ? "Pro" : "Free" },
+    isLoading,
+    checkout,
+    portal,
+  };
+}
+`],
+  ["payments/chargebee/server/base/src/lib/payments.ts.hbs", `import Chargebee from "chargebee";
+
+export function createChargebeeClient(config: { CHARGEBEE_API_KEY: string; CHARGEBEE_SITE: string }) {
+  return new Chargebee({
+    apiKey: config.CHARGEBEE_API_KEY,
+    site: config.CHARGEBEE_SITE,
+  });
+}
+`],
+  ["payments/chargebee/web/astro/src/lib/payments.ts.hbs", `import { authClient } from "./auth-client";
+
+const PRO_ITEM_PRICE_ID = "pro-USD-Monthly";
+const ACTIVE_STATUSES = ["active", "in_trial", "non_renewing"];
+
+export interface PaymentState {
+  isActive: boolean;
+  planLabel: string;
+}
+
+export async function getPaymentState(): Promise<PaymentState> {
+  const { data, error } = await authClient.subscription.list();
+  const isActive =
+    !error && (data ?? []).some((subscription) => ACTIVE_STATUSES.includes(subscription.status));
+  return { isActive, planLabel: isActive ? "Pro" : "Free" };
+}
+
+export async function checkout(): Promise<void> {
+  const { data, error } = await authClient.subscription.create({
+    itemPriceId: PRO_ITEM_PRICE_ID,
+    successUrl: "/success",
+    cancelUrl: "/dashboard",
+  });
+  if (error || !data?.url) return;
+  window.location.href = data.url;
+}
+
+export async function portal(): Promise<void> {
+  const { data, error } = await authClient.subscription.portal({ returnUrl: "/dashboard" });
+  if (error || !data?.url) return;
+  window.location.href = data.url;
+}
+`],
+  ["payments/chargebee/web/nuxt/app/lib/payments.ts.hbs", `import type { ComputedRef, Ref } from "vue";
+
+const PRO_ITEM_PRICE_ID = "pro-USD-Monthly";
+const ACTIVE_STATUSES = ["active", "in_trial", "non_renewing"];
+
+export interface PaymentState {
+  isActive: boolean;
+  planLabel: string;
+}
+
+export function usePayment(): {
+  state: ComputedRef<PaymentState>;
+  isLoading: Ref<boolean>;
+  checkout: () => Promise<void>;
+  portal: () => Promise<void>;
+} {
+  const { $authClient } = useNuxtApp();
+  const isActive = ref(false);
+  const isLoading = ref(true);
+
+  onMounted(async () => {
+    const { data, error } = await $authClient.subscription.list();
+    isActive.value =
+      !error &&
+      (data ?? []).some((subscription) => ACTIVE_STATUSES.includes(subscription.status));
+    isLoading.value = false;
+  });
+
+  const checkout = async () => {
+    const { data, error } = await $authClient.subscription.create({
+      itemPriceId: PRO_ITEM_PRICE_ID,
+      successUrl: "/success",
+      cancelUrl: "/dashboard",
+    });
+    if (error || !data?.url) return;
+    window.location.href = data.url;
+  };
+
+  const portal = async () => {
+    const { data, error } = await $authClient.subscription.portal({ returnUrl: "/dashboard" });
+    if (error || !data?.url) return;
+    window.location.href = data.url;
+  };
+
+  const state = computed<PaymentState>(() => ({
+    isActive: isActive.value,
+    planLabel: isActive.value ? "Pro" : "Free",
+  }));
+
+  return { state, isLoading, checkout, portal };
+}
+`],
+  ["payments/chargebee/web/react/base/src/lib/payments.ts.hbs", `import { useEffect, useState } from "react";
+import { authClient } from "@/lib/auth-client";
+
+const PRO_ITEM_PRICE_ID = "pro-USD-Monthly";
+const ACTIVE_STATUSES = ["active", "in_trial", "non_renewing"];
+
+export interface PaymentState {
+  isActive: boolean;
+  planLabel: string;
+}
+
+export function usePayment(): {
+  state: PaymentState;
+  isLoading: boolean;
+  checkout: () => Promise<void>;
+  portal: () => Promise<void>;
+} {
+  const [isActive, setIsActive] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function load() {
+      const { data, error } = await authClient.subscription.list();
+      if (cancelled) return;
+      setIsActive(
+        !error &&
+          (data ?? []).some((subscription) => ACTIVE_STATUSES.includes(subscription.status)),
+      );
+      setIsLoading(false);
+    }
+
+    void load();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const checkout = async () => {
+    const { data, error } = await authClient.subscription.create({
+      itemPriceId: PRO_ITEM_PRICE_ID,
+      successUrl: "/success",
+      cancelUrl: "/dashboard",
+    });
+    if (error || !data?.url) return;
+    window.location.href = data.url;
+  };
+
+  const portal = async () => {
+    const { data, error } = await authClient.subscription.portal({ returnUrl: "/dashboard" });
+    if (error || !data?.url) return;
+    window.location.href = data.url;
+  };
+
+  return {
+    state: { isActive, planLabel: isActive ? "Pro" : "Free" },
+    isLoading,
+    checkout,
+    portal,
+  };
+}
+`],
+  ["payments/chargebee/web/solid/src/lib/payments.ts.hbs", `import { createMemo, createSignal, onMount, type Accessor } from "solid-js";
+import { authClient } from "~/lib/auth-client";
+
+const PRO_ITEM_PRICE_ID = "pro-USD-Monthly";
+const ACTIVE_STATUSES = ["active", "in_trial", "non_renewing"];
+
+export interface PaymentState {
+  isActive: boolean;
+  planLabel: string;
+}
+
+export function usePayment(): {
+  state: Accessor<PaymentState>;
+  isLoading: Accessor<boolean>;
+  checkout: () => Promise<void>;
+  portal: () => Promise<void>;
+} {
+  const [isActive, setIsActive] = createSignal(false);
+  const [isLoading, setIsLoading] = createSignal(true);
+
+  onMount(async () => {
+    const { data, error } = await authClient.subscription.list();
+    setIsActive(
+      !error &&
+        (data ?? []).some((subscription) => ACTIVE_STATUSES.includes(subscription.status)),
+    );
+    setIsLoading(false);
+  });
+
+  const state = createMemo<PaymentState>(() => ({
+    isActive: isActive(),
+    planLabel: isActive() ? "Pro" : "Free",
+  }));
+
+  const checkout = async (): Promise<void> => {
+    const { data, error } = await authClient.subscription.create({
+      itemPriceId: PRO_ITEM_PRICE_ID,
+      successUrl: "/success",
+      cancelUrl: "/dashboard",
+    });
+    if (error || !data?.url) return;
+    window.location.href = data.url;
+  };
+
+  const portal = async (): Promise<void> => {
+    const { data, error } = await authClient.subscription.portal({ returnUrl: "/dashboard" });
+    if (error || !data?.url) return;
+    window.location.href = data.url;
+  };
+
+  return { state, isLoading, checkout, portal };
+}
+`],
+  ["payments/chargebee/web/svelte/src/lib/payments.ts.hbs", `import { derived, writable, type Readable } from "svelte/store";
+import { authClient } from "$lib/auth-client";
+
+const PRO_ITEM_PRICE_ID = "pro-USD-Monthly";
+const ACTIVE_STATUSES = ["active", "in_trial", "non_renewing"];
+
+export interface PaymentState {
+  isActive: boolean;
+  planLabel: string;
+}
+
+const isActive = writable(false);
+const isLoading = writable(true);
+
+const state = derived(isActive, ($isActive): PaymentState => ({
+  isActive: $isActive,
+  planLabel: $isActive ? "Pro" : "Free",
+}));
+
+let hasLoaded = false;
+
+function ensureLoaded(): void {
+  if (hasLoaded) return;
+  hasLoaded = true;
+
+  void authClient.subscription.list().then(({ data, error }) => {
+    isActive.set(
+      !error &&
+        (data ?? []).some((subscription) => ACTIVE_STATUSES.includes(subscription.status)),
+    );
+    isLoading.set(false);
+  });
+}
+
+async function checkout(): Promise<void> {
+  const { data, error } = await authClient.subscription.create({
+    itemPriceId: PRO_ITEM_PRICE_ID,
+    successUrl: "/success",
+    cancelUrl: "/dashboard",
+  });
+  if (error || !data?.url) return;
+  window.location.href = data.url;
+}
+
+async function portal(): Promise<void> {
+  const { data, error } = await authClient.subscription.portal({ returnUrl: "/dashboard" });
+  if (error || !data?.url) return;
+  window.location.href = data.url;
+}
+
+export function usePayment(): {
+  state: Readable<PaymentState>;
+  isLoading: Readable<boolean>;
+  checkout: () => Promise<void>;
+  portal: () => Promise<void>;
+} {
+  ensureLoaded();
+  return { state, isLoading, checkout, portal };
+}
+`],
+  ["payments/commet/fullstack/astro/src/pages/api/payments/commet/checkout.ts.hbs", `{{#if (or (eq runtime "workers") (eq serverDeploy "cloudflare") (and (eq backend "self") (eq webDeploy "cloudflare")))}}
+import { createAuth } from "@{{projectName}}/auth";
+{{else}}
+import { auth } from "@{{projectName}}/auth";
+{{/if}}
+import { createCommetCheckoutUrl } from "@{{projectName}}/auth/lib/payments";
+import type { APIRoute } from "astro";
+
+export const POST: APIRoute = async (ctx) => {
+{{#if (or (eq runtime "workers") (eq serverDeploy "cloudflare") (and (eq backend "self") (eq webDeploy "cloudflare")))}}
+  const authInstance = await createAuth();
+{{else}}
+  const authInstance = auth;
+{{/if}}
+  const session = await authInstance.api.getSession({ headers: ctx.request.headers });
+  if (!session?.user) {
+    return new Response(JSON.stringify({ error: "Unauthorized" }), {
+      status: 401,
+      headers: { "Content-Type": "application/json" },
+    });
+  }
+
+  let planCode = "pro";
+  try {
+    const body = (await ctx.request.json()) as { planCode?: string };
+    planCode = body.planCode ?? planCode;
+  } catch {
+    // No JSON body was provided; fall back to the default plan.
+  }
+
+  const successUrl = new URL("/success", ctx.request.url).toString();
+  const url = await createCommetCheckoutUrl({
+    userId: session.user.id,
+    planCode,
+    successUrl,
+  });
+  if (!url) {
+    return new Response(null, { status: 204 });
+  }
+  return new Response(JSON.stringify({ url }), {
+    status: 200,
+    headers: { "Content-Type": "application/json" },
+  });
+};
+`],
+  ["payments/commet/fullstack/next/src/app/api/payments/commet/checkout/route.ts.hbs", `{{#if (or (eq runtime "workers") (eq serverDeploy "cloudflare") (and (eq backend "self") (eq webDeploy "cloudflare")))}}
+import { createAuth } from "@{{projectName}}/auth";
+{{else}}
+import { auth } from "@{{projectName}}/auth";
+{{/if}}
+import { createCommetCheckoutUrl } from "@{{projectName}}/auth/lib/payments";
+
+export async function POST(request: Request) {
+{{#if (or (eq runtime "workers") (eq serverDeploy "cloudflare") (and (eq backend "self") (eq webDeploy "cloudflare")))}}
+	const auth = await createAuth();
+{{/if}}
+	const session = await auth.api.getSession({ headers: request.headers });
+	if (!session?.user) {
+		return Response.json({ error: "Unauthorized" }, { status: 401 });
+	}
+
+	let planCode = "pro";
+	try {
+		const body = (await request.json()) as { planCode?: string };
+		planCode = body.planCode ?? planCode;
+	} catch {
+		// No JSON body was provided; fall back to the default plan.
+	}
+
+	const successUrl = new URL("/success", request.url).toString();
+	const url = await createCommetCheckoutUrl({
+		userId: session.user.id,
+		planCode,
+		successUrl,
+	});
+	if (!url) {
+		return new Response(null, { status: 204 });
+	}
+	return Response.json({ url });
+}
+`],
+  ["payments/commet/fullstack/nuxt/server/api/payments/commet/checkout.post.ts.hbs", `{{#if (or (eq runtime "workers") (eq serverDeploy "cloudflare") (and (eq backend "self") (eq webDeploy "cloudflare")))}}
+import { createAuth } from "@{{projectName}}/auth";
+{{else}}
+import { auth } from "@{{projectName}}/auth";
+{{/if}}
+{{#if (eq webDeploy "cloudflare")}}
+import type { CloudflareEnv } from "../../../src/env.server";
+{{/if}}
+import { createCommetCheckoutUrl } from "@{{projectName}}/auth/lib/payments";
+
+export default defineEventHandler(async (event) => {
+{{#if (or (eq runtime "workers") (eq serverDeploy "cloudflare") (and (eq backend "self") (eq webDeploy "cloudflare")))}}
+  const auth = (await createAuth({{#if (eq webDeploy "cloudflare")}}(event.context.cloudflare as { env: CloudflareEnv }).env{{/if}}));
+{{/if}}
+  const session = await auth.api.getSession({ headers: toWebRequest(event).headers });
+  if (!session?.user) {
+    setResponseStatus(event, 401);
+    return { error: "Unauthorized" };
+  }
+
+  const body = await readBody<{ planCode?: string }>(event).catch(() => undefined);
+  const planCode = body?.planCode ?? "pro";
+  const successUrl = new URL("/success", toWebRequest(event).url).toString();
+  const url = await createCommetCheckoutUrl({
+    userId: session.user.id,
+    planCode,
+    successUrl,
+  });
+  if (!url) {
+    setResponseStatus(event, 204);
+    return null;
+  }
+  return { url };
+});
+`],
+  ["payments/commet/fullstack/solid/src/routes/api/payments/commet/checkout.ts.hbs", `{{#if (and (eq backend "self") (eq webDeploy "cloudflare"))}}
+import { createAuth } from "@{{projectName}}/auth";
+{{else}}
+import { auth } from "@{{projectName}}/auth";
+{{/if}}
+import { createCommetCheckoutUrl } from "@{{projectName}}/auth/lib/payments";
+import type { APIHandler } from "filesystem-routing/api";
+
+const handle: APIHandler = async ({ request }) => {
+{{#if (and (eq backend "self") (eq webDeploy "cloudflare"))}}
+	const authInstance = await createAuth();
+{{else}}
+	const authInstance = auth;
+{{/if}}
+	const session = await authInstance.api.getSession({ headers: request.headers });
+	if (!session?.user) {
+		return Response.json({ error: "Unauthorized" }, { status: 401 });
+	}
+
+	let planCode = "pro";
+	try {
+		const body = (await request.json()) as { planCode?: string };
+		planCode = body.planCode ?? planCode;
+	} catch {
+		// No JSON body was provided; fall back to the default plan.
+	}
+
+	const successUrl = new URL("/success", request.url).toString();
+	const url = await createCommetCheckoutUrl({
+		userId: session.user.id,
+		planCode,
+		successUrl,
+	});
+	if (!url) {
+		return new Response(null, { status: 204 });
+	}
+	return Response.json({ url });
+};
+
+export const POST = handle;
+`],
+  ["payments/commet/fullstack/svelte/src/routes/api/payments/commet/checkout/+server.ts.hbs", `{{#if (or (eq runtime "workers") (eq serverDeploy "cloudflare") (and (eq backend "self") (eq webDeploy "cloudflare")))}}
+import { createAuth } from "@{{projectName}}/auth";
+{{#if (and (eq backend "self") (eq webDeploy "cloudflare"))}}
+import { ENV } from "../../../../../env.server";
+{{/if}}
+{{else}}
+import { auth } from "@{{projectName}}/auth";
+{{/if}}
+import { createCommetCheckoutUrl } from "@{{projectName}}/auth/lib/payments";
+import { json } from "@sveltejs/kit";
+
+export async function POST({ request, platform }) {
+{{#if (or (eq runtime "workers") (eq serverDeploy "cloudflare") (and (eq backend "self") (eq webDeploy "cloudflare")))}}
+{{#if (and (eq backend "self") (eq webDeploy "cloudflare"))}}
+	const authInstance = await createAuth(platform?.env ?? ENV);
+{{else}}
+	const authInstance = await createAuth();
+{{/if}}
+{{else}}
+	const authInstance = auth;
+{{/if}}
+	const session = await authInstance.api.getSession({ headers: request.headers });
+	if (!session?.user) {
+		return json({ error: "Unauthorized" }, { status: 401 });
+	}
+
+	let planCode = "pro";
+	try {
+		const body = (await request.json()) as { planCode?: string };
+		planCode = body.planCode ?? planCode;
+	} catch {
+		// No JSON body was provided; fall back to the default plan.
+	}
+
+	const successUrl = new URL("/success", request.url).toString();
+	const url = await createCommetCheckoutUrl({
+		userId: session.user.id,
+		planCode,
+		successUrl,
+	});
+	if (!url) {
+		return new Response(null, { status: 204 });
+	}
+	return json({ url });
+}
+`],
+  ["payments/commet/fullstack/tanstack-start/src/routes/api/payments/commet/checkout.ts.hbs", `{{#if (or (eq runtime "workers") (eq serverDeploy "cloudflare") (and (eq backend "self") (eq webDeploy "cloudflare")))}}
+import { createAuth } from '@{{projectName}}/auth'
+{{else}}
+import { auth } from '@{{projectName}}/auth'
+{{/if}}
+import { createCommetCheckoutUrl } from '@{{projectName}}/auth/lib/payments'
+import { createFileRoute } from '@tanstack/react-router'
+
+export const Route = createFileRoute('/api/payments/commet/checkout')({
+  server: {
+    handlers: {
+      POST: async ({ request }) => {
+        {{#if (or (eq runtime "workers") (eq serverDeploy "cloudflare") (and (eq backend "self") (eq webDeploy "cloudflare")))}}
+        const auth = await createAuth()
+        {{/if}}
+        const session = await auth.api.getSession({ headers: request.headers })
+        if (!session?.user) {
+          return Response.json({ error: 'Unauthorized' }, { status: 401 })
+        }
+
+        let planCode = 'pro'
+        try {
+          const body = (await request.json()) as { planCode?: string }
+          planCode = body.planCode ?? planCode
+        } catch {
+          // No JSON body was provided; fall back to the default plan.
+        }
+
+        const successUrl = new URL('/success', request.url).toString()
+        const url = await createCommetCheckoutUrl({
+          userId: session.user.id,
+          planCode,
+          successUrl,
+        })
+        if (!url) {
+          return new Response(null, { status: 204 })
+        }
+        return Response.json({ url })
+      },
+    },
+  },
+})
+`],
+  ["payments/commet/server/base/src/lib/payments.ts.hbs", `import { Commet } from "@commet/node";
+
+export function createCommetClient(config: { COMMET_API_KEY: string }) {
+  return new Commet({ apiKey: config.COMMET_API_KEY });
+}
+
+let client: Commet | undefined;
+
+function getCommetClient(): Commet {
+  if (!client) {
+    const apiKey = process.env.COMMET_API_KEY;
+    if (!apiKey) {
+      throw new Error("COMMET_API_KEY is not set");
+    }
+    client = createCommetClient({ COMMET_API_KEY: apiKey });
+  }
+  return client;
+}
+
+export async function createCommetCheckoutUrl(params: {
+  userId: string;
+  planCode: string;
+  successUrl: string;
+}): Promise<string | null> {
+  const subscription = await getCommetClient().subscriptions.create({
+    customerId: params.userId,
+    planCode: params.planCode,
+    successUrl: params.successUrl,
+  });
+  return subscription.checkoutUrl ?? null;
+}
+`],
+  ["payments/commet/web/astro/src/lib/payments.ts.hbs", `{{#if (ne backend "self")}}
+import { ENV } from "../env{{#if (eq webDeploy "cloudflare")}}.public{{/if}}";
+{{/if}}
+import { authClient } from "./auth-client";
+
+const PRO_PLAN_CODE = "pro";
+const ACTIVE_STATUSES = ["active", "trialing"];
+
+{{#if (eq backend "self")}}
+const COMMET_CHECKOUT_URL = "/api/payments/commet/checkout";
+{{else}}
+const COMMET_CHECKOUT_URL = \`\${ENV.PUBLIC_SERVER_URL.replace(/\\/$/, "")}/api/payments/commet/checkout\`;
+{{/if}}
+
+export interface PaymentState {
+  isActive: boolean;
+  planLabel: string;
+}
+
+export async function getPaymentState(): Promise<PaymentState> {
+  const { data, error } = await authClient.subscription.get();
+  const isActive = !error && ACTIVE_STATUSES.includes(data?.status ?? "");
+  return { isActive, planLabel: isActive ? "Pro" : "Free" };
+}
+
+export async function checkout(): Promise<void> {
+  const response = await fetch(COMMET_CHECKOUT_URL, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ planCode: PRO_PLAN_CODE }),
+  });
+  if (response.status === 204 || !response.ok) return;
+  const data = (await response.json()) as { url?: string };
+  if (!data.url) return;
+  window.location.href = data.url;
+}
+
+export async function portal(): Promise<void> {
+  const { data, error } = await authClient.customer.portal();
+  if (error || !data?.url) return;
+  window.location.href = data.url;
+}
+`],
+  ["payments/commet/web/nuxt/app/lib/payments.ts.hbs", `import type { ComputedRef, Ref } from "vue";
+
+const PRO_PLAN_CODE = "pro";
+const ACTIVE_STATUSES = ["active", "trialing"];
+
+export interface PaymentState {
+  isActive: boolean;
+  planLabel: string;
+}
+
+export function usePayment(): {
+  state: ComputedRef<PaymentState>;
+  isLoading: Ref<boolean>;
+  checkout: () => Promise<void>;
+  portal: () => Promise<void>;
+} {
+  const { $authClient } = useNuxtApp();
+{{#if (eq backend "self")}}
+  const serverUrl = "";
+{{else}}
+  const serverUrl = useRuntimeConfig().public.serverUrl;
+{{/if}}
+  const isActive = ref(false);
+  const isLoading = ref(true);
+
+  onMounted(async () => {
+    const { data, error } = await $authClient.subscription.get();
+    isActive.value = !error && ACTIVE_STATUSES.includes(data?.status ?? "");
+    isLoading.value = false;
+  });
+
+  const checkout = async () => {
+    const response = await fetch(\`\${serverUrl.replace(/\\/$/, "")}/api/payments/commet/checkout\`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ planCode: PRO_PLAN_CODE }),
+    });
+    if (response.status === 204 || !response.ok) return;
+    const data = (await response.json()) as { url?: string };
+    if (!data.url) return;
+    window.location.href = data.url;
+  };
+
+  const portal = async () => {
+    const { data, error } = await $authClient.customer.portal();
+    if (error || !data?.url) return;
+    window.location.href = data.url;
+  };
+
+  const state = computed<PaymentState>(() => ({
+    isActive: isActive.value,
+    planLabel: isActive.value ? "Pro" : "Free",
+  }));
+
+  return { state, isLoading, checkout, portal };
+}
+`],
+  ["payments/commet/web/react/base/src/lib/payments.ts.hbs", `import { useEffect, useState } from "react";
+{{#if (ne backend "self")}}
+{{#unless (includes frontend "next")}}
+import { ENV } from "../env{{#if (eq webDeploy "cloudflare")}}.public{{/if}}";
+{{/unless}}
+{{/if}}
+import { authClient } from "@/lib/auth-client";
+
+const PRO_PLAN_CODE = "pro";
+const ACTIVE_STATUSES = ["active", "trialing"];
+
+{{#if (eq backend "self")}}
+const COMMET_CHECKOUT_URL = "/api/payments/commet/checkout";
+{{else if (includes frontend "next")}}
+const COMMET_CHECKOUT_URL = \`\${process.env.NEXT_PUBLIC_SERVER_URL!}/api/payments/commet/checkout\`;
+{{else}}
+const COMMET_CHECKOUT_URL = \`\${ENV.VITE_SERVER_URL.replace(/\\/$/, "")}/api/payments/commet/checkout\`;
+{{/if}}
+
+export interface PaymentState {
+  isActive: boolean;
+  planLabel: string;
+}
+
+export function usePayment(): {
+  state: PaymentState;
+  isLoading: boolean;
+  checkout: () => Promise<void>;
+  portal: () => Promise<void>;
+} {
+  const [isActive, setIsActive] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function load() {
+      const { data, error } = await authClient.subscription.get();
+      if (cancelled) return;
+      setIsActive(!error && ACTIVE_STATUSES.includes(data?.status ?? ""));
+      setIsLoading(false);
+    }
+
+    void load();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const checkout = async () => {
+    const response = await fetch(COMMET_CHECKOUT_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ planCode: PRO_PLAN_CODE }),
+    });
+    if (response.status === 204 || !response.ok) return;
+    const data = (await response.json()) as { url?: string };
+    if (!data.url) return;
+    window.location.href = data.url;
+  };
+
+  const portal = async () => {
+    const { data, error } = await authClient.customer.portal();
+    if (error || !data?.url) return;
+    window.location.href = data.url;
+  };
+
+  return {
+    state: { isActive, planLabel: isActive ? "Pro" : "Free" },
+    isLoading,
+    checkout,
+    portal,
+  };
+}
+`],
+  ["payments/commet/web/solid/src/lib/payments.ts.hbs", `{{#if (ne backend "self")}}
+import { ENV } from "../env{{#if (eq webDeploy "cloudflare")}}.public{{/if}}";
+{{/if}}
+import { createMemo, createSignal, onMount, type Accessor } from "solid-js";
+import { authClient } from "~/lib/auth-client";
+
+const PRO_PLAN_CODE = "pro";
+const ACTIVE_STATUSES = ["active", "trialing"];
+
+{{#if (eq backend "self")}}
+const COMMET_CHECKOUT_URL = "/api/payments/commet/checkout";
+{{else}}
+const COMMET_CHECKOUT_URL = \`\${ENV.VITE_SERVER_URL.replace(/\\/$/, "")}/api/payments/commet/checkout\`;
+{{/if}}
+
+export interface PaymentState {
+  isActive: boolean;
+  planLabel: string;
+}
+
+export function usePayment(): {
+  state: Accessor<PaymentState>;
+  isLoading: Accessor<boolean>;
+  checkout: () => Promise<void>;
+  portal: () => Promise<void>;
+} {
+  const [isActive, setIsActive] = createSignal(false);
+  const [isLoading, setIsLoading] = createSignal(true);
+
+  onMount(async () => {
+    const { data, error } = await authClient.subscription.get();
+    setIsActive(!error && ACTIVE_STATUSES.includes(data?.status ?? ""));
+    setIsLoading(false);
+  });
+
+  const state = createMemo<PaymentState>(() => ({
+    isActive: isActive(),
+    planLabel: isActive() ? "Pro" : "Free",
+  }));
+
+  const checkout = async (): Promise<void> => {
+    const response = await fetch(COMMET_CHECKOUT_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ planCode: PRO_PLAN_CODE }),
+    });
+    if (response.status === 204 || !response.ok) return;
+    const data = (await response.json()) as { url?: string };
+    if (!data.url) return;
+    window.location.href = data.url;
+  };
+
+  const portal = async (): Promise<void> => {
+    const { data, error } = await authClient.customer.portal();
+    if (error || !data?.url) return;
+    window.location.href = data.url;
+  };
+
+  return { state, isLoading, checkout, portal };
+}
+`],
+  ["payments/commet/web/svelte/src/lib/payments.ts.hbs", `{{#if (ne backend "self")}}
+import { ENV } from "../env{{#if (eq webDeploy "cloudflare")}}.public{{else}}.generated{{/if}}";
+{{/if}}
+import { derived, writable, type Readable } from "svelte/store";
+import { authClient } from "$lib/auth-client";
+
+const PRO_PLAN_CODE = "pro";
+const ACTIVE_STATUSES = ["active", "trialing"];
+
+{{#if (eq backend "self")}}
+const COMMET_CHECKOUT_URL = "/api/payments/commet/checkout";
+{{else}}
+const COMMET_CHECKOUT_URL = \`\${ENV.PUBLIC_SERVER_URL.replace(/\\/$/, "")}/api/payments/commet/checkout\`;
+{{/if}}
+
+export interface PaymentState {
+  isActive: boolean;
+  planLabel: string;
+}
+
+const isActive = writable(false);
+const isLoading = writable(true);
+
+const state = derived(isActive, ($isActive): PaymentState => ({
+  isActive: $isActive,
+  planLabel: $isActive ? "Pro" : "Free",
+}));
+
+let hasLoaded = false;
+
+function ensureLoaded(): void {
+  if (hasLoaded) return;
+  hasLoaded = true;
+
+  void authClient.subscription.get().then(({ data, error }) => {
+    isActive.set(!error && ACTIVE_STATUSES.includes(data?.status ?? ""));
+    isLoading.set(false);
+  });
+}
+
+async function checkout(): Promise<void> {
+  const response = await fetch(COMMET_CHECKOUT_URL, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ planCode: PRO_PLAN_CODE }),
+  });
+  if (response.status === 204 || !response.ok) return;
+  const data = (await response.json()) as { url?: string };
+  if (!data.url) return;
+  window.location.href = data.url;
+}
+
+async function portal(): Promise<void> {
+  const { data, error } = await authClient.customer.portal();
+  if (error || !data?.url) return;
+  window.location.href = data.url;
+}
+
+export function usePayment(): {
+  state: Readable<PaymentState>;
+  isLoading: Readable<boolean>;
+  checkout: () => Promise<void>;
+  portal: () => Promise<void>;
+} {
+  ensureLoaded();
+  return { state, isLoading, checkout, portal };
+}
+`],
+  ["payments/common/web/astro/src/pages/success.astro.hbs", `---
+const checkoutId = Astro.url.searchParams.get("checkout_id");
+---
+
+<div class="container mx-auto px-4 py-8">
+  <h1>Payment Successful!</h1>
+  {checkoutId ? <p>Checkout ID: {checkoutId}</p> : null}
+</div>
+`],
+  ["payments/common/web/nuxt/app/pages/success.vue.hbs", `<script setup lang="ts">
+const route = useRoute()
+const checkout_id = route.query.checkout_id as string
+</script>
+
+<template>
+  <div class="container mx-auto px-4 py-8">
+    <h1 class="text-2xl font-bold mb-4">Payment Successful!</h1>
+    <p v-if="checkout_id">Checkout ID: \\{{ checkout_id }}</p>
+  </div>
+</template>
+`],
+  ["payments/common/web/react/next/src/app/success/page.tsx.hbs", `export default async function SuccessPage({
+    searchParams,
+}: {
+    searchParams: Promise<{ checkout_id: string }>
+}) {
+    const params = await searchParams;
+    const checkout_id = params.checkout_id;
+
+    return (
+        <div className="px-4 py-8">
+            <h1>Payment Successful!</h1>
+            {checkout_id && <p>Checkout ID: {checkout_id}</p>}
+        </div>
+    );
+}
+`],
+  ["payments/common/web/react/react-router/src/routes/success.tsx.hbs", `import { useSearchParams } from "react-router";
+
+export default function SuccessPage() {
+    const [searchParams] = useSearchParams();
+    const checkout_id = searchParams.get("checkout_id");
+
+    return (
+        <div className="container mx-auto px-4 py-8">
+            <h1>Payment Successful!</h1>
+            {checkout_id && <p>Checkout ID: {checkout_id}</p>}
+        </div>
+    );
+}
+`],
+  ["payments/common/web/react/tanstack-router/src/routes/success.tsx.hbs", `import { createFileRoute, useSearch } from "@tanstack/react-router";
+
+export const Route = createFileRoute("/success")({
+	component: SuccessPage,
+	validateSearch: (search) => ({
+		checkout_id: search.checkout_id as string,
+	}),
+});
+
+function SuccessPage() {
+	const { checkout_id } = useSearch({ from: "/success" });
+
+	return (
+		<div className="container mx-auto px-4 py-8">
+			<h1>Payment Successful!</h1>
+			{checkout_id && <p>Checkout ID: {checkout_id}</p>}
+		</div>
+	);
+}
+`],
+  ["payments/common/web/react/tanstack-start/src/routes/success.tsx.hbs", `import { createFileRoute, useSearch } from "@tanstack/react-router";
+
+export const Route = createFileRoute("/success")({
+	component: SuccessPage,
+	validateSearch: (search) => ({
+		checkout_id: search.checkout_id as string,
+	}),
+});
+
+function SuccessPage() {
+	const { checkout_id } = useSearch({ from: "/success" });
+
+	return (
+		<div className="container mx-auto px-4 py-8">
+			<h1>Payment Successful!</h1>
+			{checkout_id && <p>Checkout ID: {checkout_id}</p>}
+		</div>
+	);
+}
+`],
+  ["payments/common/web/solid/src/routes/success.tsx.hbs", `import { useSearchParams } from "@solidjs/router";
+import { Show } from "solid-js";
+
+export default function Success() {
+	const [searchParams] = useSearchParams();
+	const checkoutId = () => searchParams.checkout_id;
+
+	return (
+		<div class="container mx-auto px-4 py-8">
+			<h1>Payment Successful!</h1>
+			<Show when={checkoutId()}>
+				<p>Checkout ID: {checkoutId()}</p>
+			</Show>
+		</div>
+	);
+}
+`],
+  ["payments/common/web/svelte/src/routes/success/+page.svelte.hbs", `<script lang="ts">
+	import { page } from '$app/state';
+	
+	const checkout_id = $derived(page.url.searchParams.get('checkout_id'));
+</script>
+
+<div class="container mx-auto px-4 py-8">
+	<h1>Payment Successful!</h1>
+	{#if checkout_id}
+		<p>Checkout ID: {checkout_id}</p>
+	{/if}
+</div>
+`],
+  ["payments/creem/web/astro/src/lib/payments.ts.hbs", `import { authClient } from "./auth-client";
+
+export interface PaymentState {
+  isActive: boolean;
+  planLabel: string;
+}
+
+export async function getPaymentState(): Promise<PaymentState> {
+  const { data, error } = await authClient.creem.hasAccessGranted();
+  const isActive = !error && (data?.hasAccessGranted ?? false);
+  return { isActive, planLabel: isActive ? "Pro" : "Free" };
+}
+
+export async function checkout(): Promise<void> {
+  // Replace "prod_..." with the Creem product ID for your Pro plan.
+  const { data, error } = await authClient.creem.createCheckout({
+    productId: "prod_...",
+    successUrl: "/success",
+  });
+  if (error || !data?.url) return;
+  window.location.href = data.url;
+}
+
+export async function portal(): Promise<void> {
+  const { data, error } = await authClient.creem.createPortal();
+  if (error || !data?.url) return;
+  window.location.href = data.url;
+}
+`],
+  ["payments/creem/web/nuxt/app/lib/payments.ts.hbs", `import type { ComputedRef, Ref } from "vue";
+
+export interface PaymentState {
+  isActive: boolean;
+  planLabel: string;
+}
+
+export function usePayment(): {
+  state: ComputedRef<PaymentState>;
+  isLoading: Ref<boolean>;
+  checkout: () => Promise<void>;
+  portal: () => Promise<void>;
+} {
+  const { $authClient } = useNuxtApp();
+  const isActive = ref(false);
+  const isLoading = ref(true);
+
+  onMounted(async () => {
+    const { data, error } = await $authClient.creem.hasAccessGranted();
+    isActive.value = !error && (data?.hasAccessGranted ?? false);
+    isLoading.value = false;
+  });
+
+  const checkout = async () => {
+    // Replace "prod_..." with the Creem product ID for your Pro plan.
+    const { data, error } = await $authClient.creem.createCheckout({
+      productId: "prod_...",
+      successUrl: "/success",
+    });
+    if (error || !data?.url) return;
+    window.location.href = data.url;
+  };
+
+  const portal = async () => {
+    const { data, error } = await $authClient.creem.createPortal();
+    if (error || !data?.url) return;
+    window.location.href = data.url;
+  };
+
+  const state = computed<PaymentState>(() => ({
+    isActive: isActive.value,
+    planLabel: isActive.value ? "Pro" : "Free",
+  }));
+
+  return { state, isLoading, checkout, portal };
+}
+`],
+  ["payments/creem/web/react/base/src/lib/payments.ts.hbs", `import { useEffect, useState } from "react";
+import { authClient } from "@/lib/auth-client";
+
+export interface PaymentState {
+  isActive: boolean;
+  planLabel: string;
+}
+
+export function usePayment(): {
+  state: PaymentState;
+  isLoading: boolean;
+  checkout: () => Promise<void>;
+  portal: () => Promise<void>;
+} {
+  const [isActive, setIsActive] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function load() {
+      const { data, error } = await authClient.creem.hasAccessGranted();
+      if (cancelled) return;
+      setIsActive(!error && (data?.hasAccessGranted ?? false));
+      setIsLoading(false);
+    }
+
+    void load();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const checkout = async () => {
+    // Replace "prod_..." with the Creem product ID for your Pro plan.
+    const { data, error } = await authClient.creem.createCheckout({
+      productId: "prod_...",
+      successUrl: "/success",
+    });
+    if (error || !data?.url) return;
+    window.location.href = data.url;
+  };
+
+  const portal = async () => {
+    const { data, error } = await authClient.creem.createPortal();
+    if (error || !data?.url) return;
+    window.location.href = data.url;
+  };
+
+  return {
+    state: { isActive, planLabel: isActive ? "Pro" : "Free" },
+    isLoading,
+    checkout,
+    portal,
+  };
+}
+`],
+  ["payments/creem/web/solid/src/lib/payments.ts.hbs", `import { createMemo, createSignal, onMount, type Accessor } from "solid-js";
+import { authClient } from "~/lib/auth-client";
+
+export interface PaymentState {
+  isActive: boolean;
+  planLabel: string;
+}
+
+export function usePayment(): {
+  state: Accessor<PaymentState>;
+  isLoading: Accessor<boolean>;
+  checkout: () => Promise<void>;
+  portal: () => Promise<void>;
+} {
+  const [isActive, setIsActive] = createSignal(false);
+  const [isLoading, setIsLoading] = createSignal(true);
+
+  onMount(async () => {
+    const { data, error } = await authClient.creem.hasAccessGranted();
+    setIsActive(!error && (data?.hasAccessGranted ?? false));
+    setIsLoading(false);
+  });
+
+  const state = createMemo<PaymentState>(() => ({
+    isActive: isActive(),
+    planLabel: isActive() ? "Pro" : "Free",
+  }));
+
+  const checkout = async (): Promise<void> => {
+    // Replace "prod_..." with the Creem product ID for your Pro plan.
+    const { data, error } = await authClient.creem.createCheckout({
+      productId: "prod_...",
+      successUrl: "/success",
+    });
+    if (error || !data?.url) return;
+    window.location.href = data.url;
+  };
+
+  const portal = async (): Promise<void> => {
+    const { data, error } = await authClient.creem.createPortal();
+    if (error || !data?.url) return;
+    window.location.href = data.url;
+  };
+
+  return { state, isLoading, checkout, portal };
+}
+`],
+  ["payments/creem/web/svelte/src/lib/payments.ts.hbs", `import { derived, writable, type Readable } from "svelte/store";
+import { authClient } from "$lib/auth-client";
+
+export interface PaymentState {
+  isActive: boolean;
+  planLabel: string;
+}
+
+const isActive = writable(false);
+const isLoading = writable(true);
+
+const state = derived(isActive, ($isActive): PaymentState => ({
+  isActive: $isActive,
+  planLabel: $isActive ? "Pro" : "Free",
+}));
+
+let hasLoaded = false;
+
+function ensureLoaded(): void {
+  if (hasLoaded) return;
+  hasLoaded = true;
+
+  void authClient.creem.hasAccessGranted().then(({ data, error }) => {
+    isActive.set(!error && (data?.hasAccessGranted ?? false));
+    isLoading.set(false);
+  });
+}
+
+async function checkout(): Promise<void> {
+  // Replace "prod_..." with the Creem product ID for your Pro plan.
+  const { data, error } = await authClient.creem.createCheckout({
+    productId: "prod_...",
+    successUrl: "/success",
+  });
+  if (error || !data?.url) return;
+  window.location.href = data.url;
+}
+
+async function portal(): Promise<void> {
+  const { data, error } = await authClient.creem.createPortal();
+  if (error || !data?.url) return;
+  window.location.href = data.url;
+}
+
+export function usePayment(): {
+  state: Readable<PaymentState>;
+  isLoading: Readable<boolean>;
+  checkout: () => Promise<void>;
+  portal: () => Promise<void>;
+} {
+  ensureLoaded();
+  return { state, isLoading, checkout, portal };
+}
+`],
+  ["payments/dodo/server/base/src/lib/payments.ts.hbs", `import { DodoPayments } from "dodopayments";
+
+export function createDodoPayments(config: { DODO_PAYMENTS_API_KEY: string }) {
+  return new DodoPayments({
+    bearerToken: config.DODO_PAYMENTS_API_KEY,
+    environment: "test_mode",
+  });
+}
+`],
+  ["payments/dodo/web/astro/src/lib/payments.ts.hbs", `import { authClient } from "./auth-client";
+
+export interface PaymentState {
+  isActive: boolean;
+  planLabel: string;
+}
+
+export async function getPaymentState(): Promise<PaymentState> {
+  const { data, error } = await authClient.dodopayments.customer.subscriptions.list({
+    query: { status: "active" },
+  });
+  const isActive = !error && (data?.items?.length ?? 0) > 0;
+  return { isActive, planLabel: isActive ? "Pro" : "Free" };
+}
+
+export async function checkout(): Promise<void> {
+  const { data, error } = await authClient.dodopayments.checkoutSession({ slug: "pro" });
+  if (error || !data?.url) return;
+  window.location.href = data.url;
+}
+
+export async function portal(): Promise<void> {
+  const { data, error } = await authClient.dodopayments.customer.portal();
+  if (error || !data?.url) return;
+  window.location.href = data.url;
+}
+`],
+  ["payments/dodo/web/nuxt/app/lib/payments.ts.hbs", `import type { ComputedRef, Ref } from "vue";
+
+export interface PaymentState {
+  isActive: boolean;
+  planLabel: string;
+}
+
+export function usePayment(): {
+  state: ComputedRef<PaymentState>;
+  isLoading: Ref<boolean>;
+  checkout: () => Promise<void>;
+  portal: () => Promise<void>;
+} {
+  const { $authClient } = useNuxtApp();
+  const isActive = ref(false);
+  const isLoading = ref(true);
+
+  onMounted(async () => {
+    const { data, error } = await $authClient.dodopayments.customer.subscriptions.list({
+      query: { status: "active" },
+    });
+    isActive.value = !error && (data?.items?.length ?? 0) > 0;
+    isLoading.value = false;
+  });
+
+  const checkout = async () => {
+    const { data, error } = await $authClient.dodopayments.checkoutSession({ slug: "pro" });
+    if (error || !data?.url) return;
+    window.location.href = data.url;
+  };
+
+  const portal = async () => {
+    const { data, error } = await $authClient.dodopayments.customer.portal();
+    if (error || !data?.url) return;
+    window.location.href = data.url;
+  };
+
+  const state = computed<PaymentState>(() => ({
+    isActive: isActive.value,
+    planLabel: isActive.value ? "Pro" : "Free",
+  }));
+
+  return { state, isLoading, checkout, portal };
+}
+`],
+  ["payments/dodo/web/react/base/src/lib/payments.ts.hbs", `import { useEffect, useState } from "react";
+import { authClient } from "@/lib/auth-client";
+
+export interface PaymentState {
+  isActive: boolean;
+  planLabel: string;
+}
+
+export function usePayment(): {
+  state: PaymentState;
+  isLoading: boolean;
+  checkout: () => Promise<void>;
+  portal: () => Promise<void>;
+} {
+  const [isActive, setIsActive] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function load() {
+      const { data, error } = await authClient.dodopayments.customer.subscriptions.list({
+        query: { status: "active" },
+      });
+      if (cancelled) return;
+      setIsActive(!error && (data?.items?.length ?? 0) > 0);
+      setIsLoading(false);
+    }
+
+    void load();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const checkout = async () => {
+    const { data, error } = await authClient.dodopayments.checkoutSession({ slug: "pro" });
+    if (error || !data?.url) return;
+    window.location.href = data.url;
+  };
+
+  const portal = async () => {
+    const { data, error } = await authClient.dodopayments.customer.portal();
+    if (error || !data?.url) return;
+    window.location.href = data.url;
+  };
+
+  return {
+    state: { isActive, planLabel: isActive ? "Pro" : "Free" },
+    isLoading,
+    checkout,
+    portal,
+  };
+}
+`],
+  ["payments/dodo/web/solid/src/lib/payments.ts.hbs", `import { createMemo, createSignal, onMount, type Accessor } from "solid-js";
+import { authClient } from "~/lib/auth-client";
+
+export interface PaymentState {
+  isActive: boolean;
+  planLabel: string;
+}
+
+export function usePayment(): {
+  state: Accessor<PaymentState>;
+  isLoading: Accessor<boolean>;
+  checkout: () => Promise<void>;
+  portal: () => Promise<void>;
+} {
+  const [isActive, setIsActive] = createSignal(false);
+  const [isLoading, setIsLoading] = createSignal(true);
+
+  onMount(async () => {
+    const { data, error } = await authClient.dodopayments.customer.subscriptions.list({
+      query: { status: "active" },
+    });
+    setIsActive(!error && (data?.items?.length ?? 0) > 0);
+    setIsLoading(false);
+  });
+
+  const state = createMemo<PaymentState>(() => ({
+    isActive: isActive(),
+    planLabel: isActive() ? "Pro" : "Free",
+  }));
+
+  const checkout = async (): Promise<void> => {
+    const { data, error } = await authClient.dodopayments.checkoutSession({ slug: "pro" });
+    if (error || !data?.url) return;
+    window.location.href = data.url;
+  };
+
+  const portal = async (): Promise<void> => {
+    const { data, error } = await authClient.dodopayments.customer.portal();
+    if (error || !data?.url) return;
+    window.location.href = data.url;
+  };
+
+  return { state, isLoading, checkout, portal };
+}
+`],
+  ["payments/dodo/web/svelte/src/lib/payments.ts.hbs", `import { derived, writable, type Readable } from "svelte/store";
+import { authClient } from "$lib/auth-client";
+
+export interface PaymentState {
+  isActive: boolean;
+  planLabel: string;
+}
+
+const isActive = writable(false);
+const isLoading = writable(true);
+
+const state = derived(isActive, ($isActive): PaymentState => ({
+  isActive: $isActive,
+  planLabel: $isActive ? "Pro" : "Free",
+}));
+
+let hasLoaded = false;
+
+function ensureLoaded(): void {
+  if (hasLoaded) return;
+  hasLoaded = true;
+
+  void authClient.dodopayments.customer.subscriptions
+    .list({ query: { status: "active" } })
+    .then(({ data, error }) => {
+      isActive.set(!error && (data?.items?.length ?? 0) > 0);
+      isLoading.set(false);
+    });
+}
+
+async function checkout(): Promise<void> {
+  const { data, error } = await authClient.dodopayments.checkoutSession({ slug: "pro" });
+  if (error || !data?.url) return;
+  window.location.href = data.url;
+}
+
+async function portal(): Promise<void> {
+  const { data, error } = await authClient.dodopayments.customer.portal();
+  if (error || !data?.url) return;
+  window.location.href = data.url;
+}
+
+export function usePayment(): {
+  state: Readable<PaymentState>;
+  isLoading: Readable<boolean>;
+  checkout: () => Promise<void>;
+  portal: () => Promise<void>;
+} {
+  ensureLoaded();
+  return { state, isLoading, checkout, portal };
+}
+`],
+  ["payments/generic/web/astro/src/components/PaymentActions.astro.hbs", `---
+interface Props {
+  planLabel?: string;
+  isActive?: boolean;
+  pending?: boolean;
+}
+
+const { planLabel = "Free", isActive = false, pending = false } = Astro.props;
+---
+
+<div class="flex items-center justify-between" data-payment-actions>
+  <p id="payment-plan-label" class="text-white">Plan: {planLabel}</p>
+  <button
+    id="payment-portal"
+    type="button"
+    class="rounded px-3 py-1.5 text-sm bg-neutral-700 hover:bg-neutral-600 text-white transition-colors"
+    disabled={pending}
+    hidden={!isActive}
+  >
+    Manage Subscription
+  </button>
+  <button
+    id="payment-checkout"
+    type="button"
+    class="rounded px-3 py-1.5 text-sm bg-indigo-600 hover:bg-indigo-700 text-white transition-colors"
+    disabled={pending}
+    hidden={isActive}
+  >
+    Upgrade to Pro
+  </button>
+</div>
+`],
+  ["payments/generic/web/nuxt/app/components/PaymentActions.vue.hbs", `<script setup lang="ts">
+defineProps<{
+  isActive: boolean;
+  planLabel: string;
+  pending: boolean;
+}>();
+
+const emit = defineEmits<{
+  checkout: [];
+  portal: [];
+}>();
+</script>
+
+<template>
+  <div class="flex items-center justify-between">
+    <div class="flex items-center gap-2">
+      <UIcon
+        :name="isActive ? 'i-lucide-crown' : 'i-lucide-user'"
+        :class="isActive ? 'text-warning' : 'text-muted'"
+      />
+      <span>Plan: \\{{ planLabel }}</span>
+    </div>
+    <UButton v-if="isActive" variant="outline" :loading="pending" @click="emit('portal')">
+      Manage Subscription
+    </UButton>
+    <UButton v-else :loading="pending" @click="emit('checkout')"> Upgrade to Pro </UButton>
+  </div>
+</template>
+`],
+  ["payments/generic/web/react/base/src/components/payment-actions.tsx.hbs", `import { Button } from "@{{projectName}}/ui/components/button";
+
+export interface PaymentActionsProps {
+  isActive: boolean;
+  planLabel: string;
+  pending: boolean;
+  onCheckout: () => Promise<void>;
+  onPortal: () => Promise<void>;
+}
+
+export function PaymentActions({
+  isActive,
+  planLabel,
+  pending,
+  onCheckout,
+  onPortal,
+}: PaymentActionsProps) {
+  return (
+    <div>
+      <p>Plan: {planLabel}</p>
+      {isActive ? (
+        <Button disabled={pending} onClick={() => void onPortal()}>
+          Manage Subscription
+        </Button>
+      ) : (
+        <Button disabled={pending} onClick={() => void onCheckout()}>
+          Upgrade to Pro
+        </Button>
+      )}
+    </div>
+  );
+}
+`],
+  ["payments/generic/web/solid/src/components/payment-actions.tsx.hbs", `export interface PaymentActionsProps {
+  isActive: boolean;
+  planLabel: string;
+  pending: boolean;
+  onCheckout: () => Promise<void>;
+  onPortal: () => Promise<void>;
+}
+
+export function PaymentActions(props: PaymentActionsProps) {
+  return (
+    <div>
+      <p>Plan: {props.planLabel}</p>
+      {props.isActive ? (
+        <button disabled={props.pending} onClick={() => void props.onPortal()}>
+          Manage Subscription
+        </button>
+      ) : (
+        <button disabled={props.pending} onClick={() => void props.onCheckout()}>
+          Upgrade to Pro
+        </button>
+      )}
+    </div>
+  );
+}
+`],
+  ["payments/generic/web/svelte/src/lib/components/PaymentActions.svelte.hbs", `<script lang="ts">
+	interface Props {
+		isActive: boolean;
+		planLabel: string;
+		pending: boolean;
+		onCheckout: () => Promise<void>;
+		onPortal: () => Promise<void>;
+	}
+
+	let { isActive, planLabel, pending, onCheckout, onPortal }: Props = $props();
+</script>
+
+<div>
+	<p>Plan: {planLabel}</p>
+	{#if isActive}
+		<button disabled={pending} onclick={() => void onPortal()}>
+			Manage Subscription
+		</button>
+	{:else}
+		<button disabled={pending} onclick={() => void onCheckout()}>
+			Upgrade to Pro
+		</button>
+	{/if}
+</div>
 `],
   ["payments/polar/convex/backend/convex/polar.ts.hbs", `import { Polar } from "@convex-dev/polar";
 
@@ -47353,68 +53350,6 @@ export function createPolarClient(config: { POLAR_ACCESS_TOKEN: string }) {
   return createPolarCore({ accessToken: config.POLAR_ACCESS_TOKEN, environment: "sandbox" });
 }
 `],
-  ["payments/polar/web/nuxt/app/pages/success.vue.hbs", `<script setup lang="ts">
-const route = useRoute()
-const checkout_id = route.query.checkout_id as string
-</script>
-
-<template>
-  <div class="container mx-auto px-4 py-8">
-    <h1 class="text-2xl font-bold mb-4">Payment Successful!</h1>
-    <p v-if="checkout_id">Checkout ID: \\{{ checkout_id }}</p>
-  </div>
-</template>
-`],
-  ["payments/polar/web/react/next/src/app/success/page.tsx.hbs", `export default async function SuccessPage({
-    searchParams,
-}: {
-    searchParams: Promise<{ checkout_id: string }>
-}) {
-    const params = await searchParams;
-    const checkout_id = params.checkout_id;
-
-    return (
-        <div className="px-4 py-8">
-            <h1>Payment Successful!</h1>
-            {checkout_id && <p>Checkout ID: {checkout_id}</p>}
-        </div>
-    );
-}
-`],
-  ["payments/polar/web/react/react-router/src/routes/success.tsx.hbs", `import { useSearchParams } from "react-router";
-
-export default function SuccessPage() {
-    const [searchParams] = useSearchParams();
-    const checkout_id = searchParams.get("checkout_id");
-
-    return (
-        <div className="container mx-auto px-4 py-8">
-            <h1>Payment Successful!</h1>
-            {checkout_id && <p>Checkout ID: {checkout_id}</p>}
-        </div>
-    );
-}
-`],
-  ["payments/polar/web/react/tanstack-router/src/routes/success.tsx.hbs", `import { createFileRoute, useSearch } from "@tanstack/react-router";
-
-export const Route = createFileRoute("/success")({
-	component: SuccessPage,
-	validateSearch: (search) => ({
-		checkout_id: search.checkout_id as string,
-	}),
-});
-
-function SuccessPage() {
-	const { checkout_id } = useSearch({ from: "/success" });
-
-	return (
-		<div className="container mx-auto px-4 py-8">
-			<h1>Payment Successful!</h1>
-			{checkout_id && <p>Checkout ID: {checkout_id}</p>}
-		</div>
-	);
-}
-`],
   ["payments/polar/web/react/tanstack-start/src/functions/get-payment.ts.hbs", `import { authClient } from "@/lib/auth-client";
 import { authMiddleware } from "@/middleware/auth";
 import { createServerFn } from "@tanstack/react-start";
@@ -47432,56 +53367,273 @@ export const getPayment = createServerFn({ method: "GET" })
         return (customerState?.active_subscriptions.length ?? 0) > 0;
     });
 `],
-  ["payments/polar/web/react/tanstack-start/src/routes/success.tsx.hbs", `import { createFileRoute, useSearch } from "@tanstack/react-router";
+  ["payments/stripe/server/base/src/lib/payments.ts.hbs", `import Stripe from "stripe";
 
-export const Route = createFileRoute("/success")({
-	component: SuccessPage,
-	validateSearch: (search) => ({
-		checkout_id: search.checkout_id as string,
-	}),
-});
-
-function SuccessPage() {
-	const { checkout_id } = useSearch({ from: "/success" });
-
-	return (
-		<div className="container mx-auto px-4 py-8">
-			<h1>Payment Successful!</h1>
-			{checkout_id && <p>Checkout ID: {checkout_id}</p>}
-		</div>
-	);
+export function createStripeClient(config: { STRIPE_SECRET_KEY: string }) {
+  return new Stripe(config.STRIPE_SECRET_KEY, {
+    apiVersion: "2026-08-26.dahlia",
+  });
 }
 `],
-  ["payments/polar/web/solid/src/routes/success.tsx.hbs", `import { useSearchParams } from "@solidjs/router";
-import { Show } from "solid-js";
+  ["payments/stripe/web/astro/src/lib/payments.ts.hbs", `import { authClient } from "./auth-client";
 
-export default function Success() {
-	const [searchParams] = useSearchParams();
-	const checkoutId = () => searchParams.checkout_id;
+export interface PaymentState {
+  isActive: boolean;
+  planLabel: string;
+}
 
-	return (
-		<div class="container mx-auto px-4 py-8">
-			<h1>Payment Successful!</h1>
-			<Show when={checkoutId()}>
-				<p>Checkout ID: {checkoutId()}</p>
-			</Show>
-		</div>
-	);
+export async function getPaymentState(): Promise<PaymentState> {
+  const { data, error } = await authClient.subscription.list();
+  const isActive =
+    !error &&
+    (data?.some(
+      (subscription) => subscription.status === "active" || subscription.status === "trialing",
+    ) ?? false);
+  return { isActive, planLabel: isActive ? "Pro" : "Free" };
+}
+
+export async function checkout(): Promise<void> {
+  const { error } = await authClient.subscription.upgrade({
+    plan: "pro",
+    successUrl: "/success",
+    cancelUrl: "/dashboard",
+  });
+  if (error) return;
+}
+
+export async function portal(): Promise<void> {
+  const { error } = await authClient.subscription.billingPortal({
+    returnUrl: "/dashboard",
+  });
+  if (error) return;
 }
 `],
-  ["payments/polar/web/svelte/src/routes/success/+page.svelte.hbs", `<script lang="ts">
-	import { page } from '$app/state';
-	
-	const checkout_id = $derived(page.url.searchParams.get('checkout_id'));
-</script>
+  ["payments/stripe/web/nuxt/app/lib/payments.ts.hbs", `import type { ComputedRef, Ref } from "vue";
 
-<div class="container mx-auto px-4 py-8">
-	<h1>Payment Successful!</h1>
-	{#if checkout_id}
-		<p>Checkout ID: {checkout_id}</p>
-	{/if}
-</div>
+export interface PaymentState {
+  isActive: boolean;
+  planLabel: string;
+}
+
+export function usePayment(): {
+  state: ComputedRef<PaymentState>;
+  isLoading: Ref<boolean>;
+  checkout: () => Promise<void>;
+  portal: () => Promise<void>;
+} {
+  const { $authClient } = useNuxtApp();
+  const isActive = ref(false);
+  const isLoading = ref(true);
+
+  onMounted(async () => {
+    const { data, error } = await $authClient.subscription.list();
+    isActive.value =
+      !error &&
+      (data?.some(
+        (subscription) => subscription.status === "active" || subscription.status === "trialing",
+      ) ?? false);
+    isLoading.value = false;
+  });
+
+  const checkout = async () => {
+    const { error } = await $authClient.subscription.upgrade({
+      plan: "pro",
+      successUrl: "/success",
+      cancelUrl: "/dashboard",
+    });
+    if (error) return;
+  };
+
+  const portal = async () => {
+    const { error } = await $authClient.subscription.billingPortal({
+      returnUrl: "/dashboard",
+    });
+    if (error) return;
+  };
+
+  const state = computed<PaymentState>(() => ({
+    isActive: isActive.value,
+    planLabel: isActive.value ? "Pro" : "Free",
+  }));
+
+  return { state, isLoading, checkout, portal };
+}
+`],
+  ["payments/stripe/web/react/base/src/lib/payments.ts.hbs", `import { useEffect, useState } from "react";
+import { authClient } from "@/lib/auth-client";
+
+export interface PaymentState {
+  isActive: boolean;
+  planLabel: string;
+}
+
+export function usePayment(): {
+  state: PaymentState;
+  isLoading: boolean;
+  checkout: () => Promise<void>;
+  portal: () => Promise<void>;
+} {
+  const [isActive, setIsActive] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function load() {
+      const { data, error } = await authClient.subscription.list();
+      if (cancelled) return;
+      setIsActive(
+        !error &&
+          (data?.some(
+            (subscription) =>
+              subscription.status === "active" || subscription.status === "trialing",
+          ) ?? false),
+      );
+      setIsLoading(false);
+    }
+
+    void load();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const checkout = async () => {
+    const { error } = await authClient.subscription.upgrade({
+      plan: "pro",
+      successUrl: "/success",
+      cancelUrl: "/dashboard",
+    });
+    if (error) return;
+  };
+
+  const portal = async () => {
+    const { error } = await authClient.subscription.billingPortal({
+      returnUrl: "/dashboard",
+    });
+    if (error) return;
+  };
+
+  return {
+    state: { isActive, planLabel: isActive ? "Pro" : "Free" },
+    isLoading,
+    checkout,
+    portal,
+  };
+}
+`],
+  ["payments/stripe/web/solid/src/lib/payments.ts.hbs", `import { createMemo, createSignal, onMount, type Accessor } from "solid-js";
+import { authClient } from "~/lib/auth-client";
+
+export interface PaymentState {
+  isActive: boolean;
+  planLabel: string;
+}
+
+export function usePayment(): {
+  state: Accessor<PaymentState>;
+  isLoading: Accessor<boolean>;
+  checkout: () => Promise<void>;
+  portal: () => Promise<void>;
+} {
+  const [isActive, setIsActive] = createSignal(false);
+  const [isLoading, setIsLoading] = createSignal(true);
+
+  onMount(async () => {
+    const { data, error } = await authClient.subscription.list();
+    setIsActive(
+      !error &&
+        (data?.some(
+          (subscription) => subscription.status === "active" || subscription.status === "trialing",
+        ) ?? false),
+    );
+    setIsLoading(false);
+  });
+
+  const state = createMemo<PaymentState>(() => ({
+    isActive: isActive(),
+    planLabel: isActive() ? "Pro" : "Free",
+  }));
+
+  const checkout = async (): Promise<void> => {
+    const { error } = await authClient.subscription.upgrade({
+      plan: "pro",
+      successUrl: "/success",
+      cancelUrl: "/dashboard",
+    });
+    if (error) return;
+  };
+
+  const portal = async (): Promise<void> => {
+    const { error } = await authClient.subscription.billingPortal({
+      returnUrl: "/dashboard",
+    });
+    if (error) return;
+  };
+
+  return { state, isLoading, checkout, portal };
+}
+`],
+  ["payments/stripe/web/svelte/src/lib/payments.ts.hbs", `import { derived, writable, type Readable } from "svelte/store";
+import { authClient } from "$lib/auth-client";
+
+export interface PaymentState {
+  isActive: boolean;
+  planLabel: string;
+}
+
+const isActive = writable(false);
+const isLoading = writable(true);
+
+const state = derived(isActive, ($isActive): PaymentState => ({
+  isActive: $isActive,
+  planLabel: $isActive ? "Pro" : "Free",
+}));
+
+let hasLoaded = false;
+
+function ensureLoaded(): void {
+  if (hasLoaded) return;
+  hasLoaded = true;
+
+  void authClient.subscription.list().then(({ data, error }) => {
+    isActive.set(
+      !error &&
+        (data?.some(
+          (subscription) => subscription.status === "active" || subscription.status === "trialing",
+        ) ?? false),
+    );
+    isLoading.set(false);
+  });
+}
+
+async function checkout(): Promise<void> {
+  const { error } = await authClient.subscription.upgrade({
+    plan: "pro",
+    successUrl: "/success",
+    cancelUrl: "/dashboard",
+  });
+  if (error) return;
+}
+
+async function portal(): Promise<void> {
+  const { error } = await authClient.subscription.billingPortal({
+    returnUrl: "/dashboard",
+  });
+  if (error) return;
+}
+
+export function usePayment(): {
+  state: Readable<PaymentState>;
+  isLoading: Readable<boolean>;
+  checkout: () => Promise<void>;
+  portal: () => Promise<void>;
+} {
+  ensureLoaded();
+  return { state, isLoading, checkout, portal };
+}
 `]
 ]);
 
-export const TEMPLATE_COUNT = 759;
+export const TEMPLATE_COUNT = 873;

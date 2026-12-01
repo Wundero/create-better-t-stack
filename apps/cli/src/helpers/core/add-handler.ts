@@ -167,97 +167,6 @@ const HOOK_LINTER_ADDONS = [
   "eslint",
   "vite-plus",
 ] as const satisfies readonly Addons[];
-const fileExistsErrorSchema = z.object({ code: z.literal("EEXIST") });
-const configPackageScopeSchema = z
-  .object({
-    name: z.string().regex(/^@[a-z0-9](?:[a-z0-9._-]*[a-z0-9])?\/config$/),
-  })
-  .transform(({ name }) => name.slice(0, -"/config".length));
-const rootTypescriptVersionSchema = z
-    devDependencies: z.object({ typescript: z.string().min(1) }),
-  .transform(({ devDependencies }) => devDependencies.typescript);
-
-function isFileExistsError(cause: unknown): boolean {
-  return fileExistsErrorSchema.safeParse(cause).success;
-}
-
-async function reserveWorkspacePackage(
-  projectDir: string,
-  packageName: string,
-): Promise<Result<string, CLIError>> {
-  const packageDir = path.join(projectDir, "packages", packageName);
-
-  return Result.tryPromise({
-    try: async () => {
-      await fs.mkdir(packageDir);
-      return packageDir;
-    },
-    catch: (cause: unknown) =>
-      new CLIError({
-        message: isFileExistsError(cause)
-          ? `Workspace package already exists: packages/${packageName}`
-          : `Failed to reserve workspace package: packages/${packageName}`,
-        cause,
-      }),
-  });
-
-async function addWorkspacePackage(
-  vfs: VirtualFileSystem,
-  packageManager: ProjectConfig["packageManager"],
-): Promise<Result<void, CLIError>> {
-  if (await fs.pathExists(packageDir)) {
-    return Result.err(
-        message: `Workspace package already exists: packages/${packageName}`,
-    );
-  }
-
-  const configPackagePath = path.join(projectDir, "packages", "config", "package.json");
-  const packageScopeResult = await Result.tryPromise({
-    try: async () => configPackageScopeSchema.parse(await fs.readJson(configPackagePath)),
-        message:
-          "Cannot determine the workspace package scope. Expected packages/config/package.json to have a name like @my-app/config.",
-  if (packageScopeResult.isErr()) {
-    return Result.err(packageScopeResult.error);
-
-  const typescriptVersionResult = await Result.tryPromise({
-    try: async () =>
-      rootTypescriptVersionSchema.parse(await fs.readJson(path.join(projectDir, "package.json"))),
-          "Cannot determine the TypeScript version. Expected package.json to declare devDependencies.typescript.",
-  if (typescriptVersionResult.isErr()) {
-    return Result.err(typescriptVersionResult.error);
-
-  const packageScope = packageScopeResult.value;
-  const fullPackageName = `${packageScope}/${packageName}`;
-  if (fullPackageName.length > 214) {
-        message: "Workspace package name must not exceed 214 characters including its scope.",
-
-  const packagePath = `packages/${packageName}`;
-  vfs.writeFile(
-    `${packagePath}/package.json`,
-    `${JSON.stringify(
-      {
-        name: fullPackageName,
-        version: "0.0.0",
-        private: true,
-        type: "module",
-        exports: { ".": "./src/index.ts" },
-        scripts: { "check-types": "tsc --noEmit" },
-        devDependencies: {
-          [`${packageScope}/config`]: packageManager === "npm" ? "*" : "workspace:*",
-          typescript: typescriptVersionResult.value,
-        },
-      },
-      null,
-      2,
-    )}\n`,
-  );
-    `${packagePath}/tsconfig.json`,
-        extends: `${packageScope}/config/tsconfig.base.json`,
-        include: ["src/**/*.ts"],
-  vfs.writeFile(`${packagePath}/src/index.ts`, "export {};\n");
-
-  return Result.ok(undefined);
-const HOOK_LINTER_ADDONS = ["biome", "oxlint", "vite-plus"] as const satisfies readonly Addons[];
 
 function mergeAddonOptions(
   existingAddonOptions?: AddonOptions,
@@ -602,8 +511,10 @@ async function addHandlerInternal(
     existingLibrary,
     compatInput,
     allowPrompt: !isSilent() && !input.package,
+  });
   if (i18nRequestResult.isErr()) {
     return Result.err(i18nRequestResult.error);
+  }
   const requestedI18n = i18nRequestResult.value;
 
   if (addonsToAdd.length === 0 && !input.package && requestedI18n === undefined) {
@@ -615,6 +526,7 @@ async function addHandlerInternal(
       addedAddons: [],
       projectDir,
     });
+  }
 
   if (
     requestedI18n !== undefined &&
@@ -622,6 +534,7 @@ async function addHandlerInternal(
     requestedI18n.library !== existingLibrary
   ) {
     return Result.err(i18nLibrarySwitchError(existingLibrary, requestedI18n.library));
+  }
 
   // Add-locales (design D9): union the request onto the existing options so
   // `bts add --i18n-locales fr,de` extends the locale set instead of replacing
@@ -669,7 +582,7 @@ async function addHandlerInternal(
     payments: existingConfig.payments,
     emailRenderer: existingConfig.emailRenderer ?? "none",
     emailDeploy: existingConfig.emailDeploy ?? "none",
-    i18n: mergedRequestedI18n?.library ?? existingConfig.i18n,
+    i18n: mergedRequestedI18n?.library ?? existingConfig.i18n ?? "none",
     git: false,
     packageManager: input.packageManager || existingConfig.packageManager,
     install: input.install ?? false,
@@ -1003,8 +916,10 @@ async function addHandlerInternal(
       log.message(
         pc.yellow(`${i18nResult.summary.manual} manual step(s) required — see I18N_SETUP.md`),
       );
+    }
 
     if (mergedRequestedI18n !== undefined) {
+      log.message(
         `${pc.dim("Next")} ${pc.cyan("Run the i18n-adopt skill to wrap your existing strings")}`,
       );
     }

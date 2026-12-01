@@ -203,8 +203,12 @@ export function generateStackCommand(stack: StackState) {
     }
     if (shadcn.rtl) {
       flags.push("--shadcn-rtl");
+    }
     if (shadcn.pointer) {
       flags.push("--shadcn-pointer");
+    }
+  }
+
   if (stack.i18n !== "none") {
     flags.push(`--i18n ${stack.i18n}`);
     const options = stack.i18nOptions;
@@ -219,11 +223,10 @@ export function generateStackCommand(stack: StackState) {
         for (const [locale, host] of Object.entries(options.routing.domains)) {
           flags.push(`--i18n-domain ${locale}=${host}`);
         }
+      }
       if (options.translateSkill === false) {
         flags.push("--no-i18n-skill");
       }
-  }
-
     }
   }
 

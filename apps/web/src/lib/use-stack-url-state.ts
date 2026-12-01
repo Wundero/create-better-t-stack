@@ -61,6 +61,7 @@ export const stackParsers = {
   sourceLocale: parseAsString.withDefault(DEFAULT_I18N_OPTIONS.sourceLocale),
   routing: parseAsStringEnum([...I18N_ROUTING_STRATEGIES]).withDefault(
     DEFAULT_I18N_OPTIONS.routing.strategy,
+  ),
   domains: parseAsString.withDefault(""),
   packageManager: parseAsStringEnum<StackState["packageManager"]>(
     getStackOptionIds("packageManager"),

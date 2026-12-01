@@ -751,20 +751,26 @@ describe("payments-checkout-locale", () => {
   });
 
   test("passes the negotiated locale to the Polar CheckoutLink on Convex", () => {
+    const vfs = withFiles({
       "apps/web/src/app/dashboard/page.tsx": POLAR_CONVEX_DASHBOARD_STUB,
+    });
     run(vfs, baseConfig({ auth: "better-auth", payments: "polar", backend: "convex" }));
 
     const dashboard = vfs.readFile("apps/web/src/app/dashboard/page.tsx") ?? "";
     expect(dashboard).toContain('import { getClientLocale } from "@demo/i18n/client";');
     expect(dashboard).toContain("locale={getClientLocale()}");
+  });
 
   test("passes the negotiated locale to the Stripe Checkout Session", () => {
+    const vfs = withFiles({
       "apps/web/src/lib/payments.ts": STRIPE_PAYMENTS_LIB_STUB,
+    });
     run(vfs, baseConfig({ auth: "better-auth", payments: "stripe", frontend: ["next"] }));
 
     const payments = vfs.readFile("apps/web/src/lib/payments.ts") ?? "";
     expect(payments).toContain('import { getClientLocale } from "@demo/i18n/client";');
     expect(payments).toContain('    plan: "pro",\n    locale: getClientLocale(),');
+  });
 
   test("leaves providers without a verified checkout locale untouched", () => {
     for (const payments of ["autumn", "dodo", "creem", "chargebee", "commet"] as const) {
@@ -778,6 +784,8 @@ describe("payments-checkout-locale", () => {
       expect(vfs.readFile("packages/auth/src/lib/payments.ts")).toBe(POLAR_PAYMENTS_LIB_STUB);
       expect(vfs.readFile("apps/web/src/lib/payments.ts")).toBe(STRIPE_PAYMENTS_LIB_STUB);
     }
+  });
+});
 describe("turnstile-language", () => {
   const helperPath = "packages/i18n/src/integrations/turnstile.ts";
 

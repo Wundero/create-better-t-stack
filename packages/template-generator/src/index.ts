@@ -17,6 +17,7 @@ export type {
   PlanWorkspacePackageResult,
 } from "./generators/workspace-package";
 export { planWorkspaceApp } from "./generators/workspace-app";
+export type {
   PlanWorkspaceAppInput,
   PlanWorkspaceAppResult,
   WorkspaceAppKind,

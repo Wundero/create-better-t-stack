@@ -234,12 +234,18 @@ export async function gatherConfig(
       sections: [
         { label: "App", prompts: ["frontend", "backend", "runtime", "api"] },
         { label: "Data", prompts: ["database", "orm", "dbSetup"] },
-        { label: "Product", prompts: ["auth", "payments", "addons", "examples", "shadcn"] },
-        { label: "Product", prompts: ["auth", "payments", "emails", "addons", "examples"] },
         {
           label: "Product",
-          prompts: ["auth", "payments", "emails", "addons", "i18n", "i18nOptions", "examples"],
-          prompts: ["auth", "payments", "addons", "i18n", "i18nOptions", "examples", "shadcn"],
+          prompts: [
+            "auth",
+            "payments",
+            "emails",
+            "addons",
+            "i18n",
+            "i18nOptions",
+            "examples",
+            "shadcn",
+          ],
         },
         {
           label: "Ship",

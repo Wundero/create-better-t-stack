@@ -90,6 +90,7 @@ export function getI18nJsonSchema() {
 
 export function getI18nOptionsJsonSchema() {
   return z.toJSONSchema(I18nOptionsSchema);
+}
 
 export function getEmailRendererJsonSchema() {
   return z.toJSONSchema(EmailRendererSchema);
@@ -97,7 +98,6 @@ export function getEmailRendererJsonSchema() {
 
 export function getEmailDeployJsonSchema() {
   return z.toJSONSchema(EmailDeploySchema);
-
 }
 
 export function getWebDeployJsonSchema() {

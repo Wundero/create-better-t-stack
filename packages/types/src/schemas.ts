@@ -191,9 +191,6 @@ export const I18nOptionsSchema = z
     translateSkill: z.boolean().default(true).describe("Generate the i18n-translate agent skill"),
   })
   .describe("Internationalization options");
-export const EmailRendererSchema = z.enum(["react-email", "none"]).describe("Email renderer");
-
-export const EmailDeploySchema = z.enum(["cloudflare", "ses", "none"]).describe("Email deploy");
 
 export const WebDeploySchema = z
   .enum(["cloudflare", "prisma", "aws", "docker", "vercel", "hetzner", "none"])
@@ -692,6 +689,8 @@ export const AddInputSchema = z
     package: WorkspacePackageNameSchema.optional(),
     envValidation: z.boolean().optional(),
     addonOptions: AddonOptionsSchema.optional(),
+    i18n: I18nSchema.optional(),
+    i18nOptions: I18nOptionsSchema.optional(),
     webDeploy: WebDeploySchema.optional(),
     serverDeploy: ServerDeploySchema.optional(),
     serverCompute: ServerComputeSchema.optional(),
@@ -879,6 +878,8 @@ export const BetterTStackConfigSchema = z.object({
   payments: PaymentsSchema,
   emailRenderer: EmailRendererSchema.optional(),
   emailDeploy: EmailDeploySchema.optional(),
+  i18n: I18nSchema.optional(),
+  i18nOptions: I18nOptionsSchema.optional(),
   packageManager: PackageManagerSchema,
   dbSetup: DatabaseSetupSchema,
   api: APISchema,

@@ -52,7 +52,6 @@ export type TechCategory = Exclude<
   | "shadcnRtl"
   | "shadcnPointer"
 >;
-export type TechCategory = Exclude<keyof StackState, "projectName" | "yolo" | "i18nOptions">;
 type StackOptionIds = {
   [K in TechCategory]: Extract<StackState[K] extends (infer Id)[] ? Id : StackState[K], string>;
 };

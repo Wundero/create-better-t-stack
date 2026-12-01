@@ -168,8 +168,6 @@ function getStackGuidance() {
         "serverDeploy",
         "i18n",
       ],
-      optionalFields: ["addonOptions", "dbSetupOptions", "shadcn", "directoryConflict"],
-      optionalFields: ["addonOptions", "dbSetupOptions", "i18nOptions", "directoryConflict"],
       optionalFields: [
         "addonOptions",
         "dbSetupOptions",

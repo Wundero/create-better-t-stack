@@ -1,7 +1,12 @@
 import type { ProjectConfig } from "@better-t-stack/types";
 
 import type { VirtualFileSystem } from "../../core/virtual-fs";
-import { writeAddonImports, writeAddonResources, writeAddonStackResources } from "./addons";
+import {
+  hasAddonRenderers,
+  writeAddonImports,
+  writeAddonResources,
+  writeAddonStackResources,
+} from "./addons";
 import { writeAwsNetworkResources } from "./aws";
 import { writeDatabaseResources } from "./database";
 import { writeEmailResources } from "./email";
@@ -126,11 +131,9 @@ function writeStackOptions(writer: AlchemyWriter, plan: AlchemyDeploymentPlan): 
           ? "state: AWS.state(),"
           : plan.hasCloudflare
             ? "state: Cloudflare.state(),"
-        plan.hasCloudflare
-          ? "state: Cloudflare.state(),"
-          : plan.emailSes
-            ? "state: AWS.state(),"
-            : "state: Alchemy.localState(),",
+            : plan.emailSes
+              ? "state: AWS.state(),"
+              : "state: Alchemy.localState(),",
       );
     },
     "},",
@@ -200,6 +203,7 @@ function writeStack(writer: AlchemyWriter, plan: AlchemyDeploymentPlan): void {
       }
       if (plan.hasTurnstile) {
         writer.writeLine("const turnstileResources = yield* turnstileWidget;");
+      }
       if (plan.emailSes) {
         writer.writeLine("yield* emailResources;");
       }
@@ -255,7 +259,6 @@ export function generateAlchemyRun(config: ProjectConfig): string {
   }
   writeObservabilityResources(writer, plan);
   if (plan.hasAxiom) writer.blankLine();
-  if (writeAddonResources(writer, plan)) writer.blankLine();
   writeAddonResources(writer, plan);
   if (hasAddonRenderers(plan)) writer.blankLine();
   writeTurnstileResources(writer, plan);

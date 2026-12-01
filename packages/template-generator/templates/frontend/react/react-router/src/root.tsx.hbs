@@ -14,7 +14,7 @@ import { ThemeScript } from "@wrksz/themes/script";
 import { Toaster } from "@{{projectName}}/ui/components/sonner";
 {{#if (usesShadcnDirection shadcn i18n i18nOptions)}}import { LocaleDirectionProvider } from "./components/locale-direction-provider";
 {{else if shadcn.rtl}}import { DirectionProvider } from "@{{projectName}}/ui/components/direction";
-{{/if}}{{#if (eq auth "clerk")}}
+{{/if}}
 {{#if (eq payments "autumn")}}
 import { AutumnProvider } from "autumn-js/react";
 {{/if}}

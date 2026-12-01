@@ -46,10 +46,9 @@ import {
   validatePortlessCompatibility,
   validateTurnstileCompatibility,
 } from "./compatibility-rules";
-import { ValidationError } from "./errors";
-import { hasReactWebFrontend, isValidShadcnPresetValue } from "./shadcn";
 import { CLIError, ValidationError } from "./errors";
 import { validateI18nConfig } from "./i18n-cli";
+import { hasReactWebFrontend, isValidShadcnPresetValue } from "./shadcn";
 
 type ValidationResult = Result<void, ValidationError>;
 type ConfigValidationResult = Result<void, ValidationError | CLIError>;

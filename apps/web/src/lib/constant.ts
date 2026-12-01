@@ -27,6 +27,7 @@ export const DEFAULT_I18N_OPTIONS: I18nOptionsDefaults = {
   locales: ["en", "es", "fr"],
   routing: { strategy: "cookie", prefixDefaultLocale: false },
   translateSkill: true,
+};
 
 export const TECH_OPTIONS: TechOptions = {
   api: [
@@ -645,38 +646,52 @@ export const TECH_OPTIONS: TechOptions = {
       color: meta.color,
       className: meta.iconClassName,
       default: false,
-    },
-    {
-      id: "none",
-      name: "No Payments",
-      description: "Skip payments integration",
-      icon: "",
-      color: "from-gray-400 to-gray-600",
-      default: true,
-  ],
+    };
+  }),
   emailRenderer: [
+    {
       id: "react-email",
       name: "React Email",
       description: "Render emails with React Email",
       icon: "/icon/react.svg",
       color: "from-slate-400 to-slate-600",
       default: false,
+    },
+    {
+      id: "none",
       name: "None",
       description: "Skip email rendering",
+      icon: "",
+      color: "from-gray-400 to-gray-600",
+      default: true,
+    },
+  ],
   emailDeploy: [
+    {
       id: "cloudflare",
       name: "Cloudflare",
       description: "Cloudflare Email Sending via Alchemy",
       icon: `${ICON_BASE_URL}/workers.svg`,
       color: "from-orange-400 to-orange-600",
+      default: false,
+    },
+    {
       id: "ses",
       name: "SES",
       description: "SES on AWS via Alchemy",
       icon: "/icon/ses.svg",
       color: "from-amber-400 to-amber-600",
+      default: false,
+    },
+    {
+      id: "none",
+      name: "None",
       description: "None",
-    };
-  }),
+      icon: "",
+      color: "from-gray-400 to-gray-600",
+      default: true,
+    },
+  ],
   packageManager: [
     {
       id: "npm",
@@ -1068,6 +1083,9 @@ export const PRESET_TEMPLATES: {
       dbSetup: "none",
       auth: "better-auth",
       payments: "none",
+      emailRenderer: "none",
+      emailDeploy: "none",
+      i18n: "none",
       packageManager: "bun",
       addons: ["turborepo"],
       examples: ["todo"],
@@ -1077,6 +1095,11 @@ export const PRESET_TEMPLATES: {
       webDeploy: "none",
       serverDeploy: "none",
       yolo: "false",
+      portless: "false",
+      shadcnPreset: "",
+      shadcnBase: "baseui",
+      shadcnRtl: false,
+      shadcnPointer: false,
     },
   },
   {
@@ -1094,6 +1117,9 @@ export const PRESET_TEMPLATES: {
       dbSetup: "none",
       auth: "better-auth",
       payments: "none",
+      emailRenderer: "none",
+      emailDeploy: "none",
+      i18n: "none",
       packageManager: "bun",
       addons: ["biome", "turborepo"],
       examples: ["none"],
@@ -1103,6 +1129,11 @@ export const PRESET_TEMPLATES: {
       webDeploy: "none",
       serverDeploy: "none",
       yolo: "false",
+      portless: "false",
+      shadcnPreset: "",
+      shadcnBase: "baseui",
+      shadcnRtl: false,
+      shadcnPointer: false,
     },
   },
   {
@@ -1120,6 +1151,9 @@ export const PRESET_TEMPLATES: {
       dbSetup: "none",
       auth: "none",
       payments: "none",
+      emailRenderer: "none",
+      emailDeploy: "none",
+      i18n: "none",
       packageManager: "bun",
       addons: ["none"],
       examples: ["none"],
@@ -1129,6 +1163,11 @@ export const PRESET_TEMPLATES: {
       webDeploy: "none",
       serverDeploy: "none",
       yolo: "false",
+      portless: "false",
+      shadcnPreset: "",
+      shadcnBase: "baseui",
+      shadcnRtl: false,
+      shadcnPointer: false,
     },
   },
 ];

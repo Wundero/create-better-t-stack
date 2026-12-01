@@ -1,7 +1,14 @@
 import { getPaymentProvider, isPaymentProviderId } from "@better-t-stack/types";
 import pc from "picocolors";
 
-import { PROVIDER_ADDONS, PROVIDER_ADDON_META, type Addons, type ProjectConfig } from "../types";
+import {
+  getI18nIntegrations,
+  I18N_LIBRARY_META,
+  PROVIDER_ADDONS,
+  PROVIDER_ADDON_META,
+  type Addons,
+  type ProjectConfig,
+} from "../types";
 
 const PROVIDER_ADDON_LABELS: Record<Addons, string> = Object.assign(
   {},
@@ -11,7 +18,6 @@ const PROVIDER_ADDON_LABELS: Record<Addons, string> = Object.assign(
 function isProviderAddonLabel(value: string): value is Addons {
   return Object.hasOwn(PROVIDER_ADDON_LABELS, value);
 }
-import { getI18nIntegrations, I18N_LIBRARY_META, type ProjectConfig } from "../types";
 
 export type ConfigDisplayRow = {
   label: string;

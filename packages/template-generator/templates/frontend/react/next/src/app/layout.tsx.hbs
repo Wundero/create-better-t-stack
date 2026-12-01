@@ -38,7 +38,9 @@ export default async function RootLayout({
       <body
         className={`${geistSans.variable} ${geistMono.variable} antialiased`}
       >
-        <ThemeProvider
+        {{#if (usesShadcnDirection shadcn i18n i18nOptions)}}<LocaleDirectionProvider>
+        {{else if shadcn.rtl}}<DirectionProvider direction="rtl">
+        {{/if}}<ThemeProvider
           attribute="class"
           defaultTheme="system"
           enableSystem
@@ -51,16 +53,7 @@ export default async function RootLayout({
               {children}
             </div>
           </Providers>
-        </ThemeProvider>
-        {{#if shadcn.rtl}}<DirectionProvider direction="rtl">
-        {{#if (usesShadcnDirection shadcn i18n i18nOptions)}}<LocaleDirectionProvider>
-        {{else if shadcn.rtl}}<DirectionProvider direction="rtl">
-        {{/if}}<Providers initialToken={token}>
-          <div className="grid grid-rows-[auto_1fr] h-svh">
-            <Header />
-            {children}
-          </div>
-        </Providers>{{#if (usesShadcnDirection shadcn i18n i18nOptions)}}
+        </ThemeProvider>{{#if (usesShadcnDirection shadcn i18n i18nOptions)}}
         </LocaleDirectionProvider>
         {{else if shadcn.rtl}}
         </DirectionProvider>{{/if}}
@@ -79,6 +72,9 @@ export default function RootLayout({
 			<body
 				className={`${geistSans.variable} ${geistMono.variable} antialiased`}
 			>
+				{{#if (usesShadcnDirection shadcn i18n i18nOptions)}}<LocaleDirectionProvider>
+				{{else if shadcn.rtl}}<DirectionProvider direction="rtl">
+				{{/if}}
 				<ThemeProvider
 					attribute="class"
 					defaultTheme="system"
@@ -94,24 +90,13 @@ export default function RootLayout({
 							</div>
 						</Providers>
 					</ClerkProvider>{{else}}<Providers>
-				{{#if shadcn.rtl}}<DirectionProvider direction="rtl">
-				{{#if (usesShadcnDirection shadcn i18n i18nOptions)}}<LocaleDirectionProvider>
-				{{else if shadcn.rtl}}<DirectionProvider direction="rtl">
-				{{/if}}{{#if (eq auth "clerk")}}<ClerkProvider>
-					<Providers>
 						<div className="grid grid-rows-[auto_1fr] h-svh">
 							<Header />
 							{children}
 						</div>
 					</Providers>{{/if}}
 				</ThemeProvider>
-					</Providers>
-				</ClerkProvider>{{else}}<Providers>
-					<div className="grid grid-rows-[auto_1fr] h-svh">
-						<Header />
-						{children}
-					</div>
-				</Providers>{{/if}}{{#if (usesShadcnDirection shadcn i18n i18nOptions)}}
+				{{#if (usesShadcnDirection shadcn i18n i18nOptions)}}
 				</LocaleDirectionProvider>
 				{{else if shadcn.rtl}}
 				</DirectionProvider>{{/if}}

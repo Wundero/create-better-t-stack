@@ -33,24 +33,6 @@ type PackageInfo = {
   devDependencies: Record<string, string>;
 };
 
-const PACKAGE_PATHS = [
-  ".",
-  "apps/server",
-  "apps/web",
-  "apps/native",
-  "apps/desktop",
-  "apps/fumadocs",
-  "apps/docs",
-  "packages/api",
-  "packages/db",
-  "packages/auth",
-  "packages/backend",
-  "packages/config",
-  "packages/infra",
-  "packages/i18n",
-  "packages/ui",
-  "packages/email",
-];
 type PnpmWorkspaceYaml = {
   catalog?: Record<string, string>;
 };

@@ -1068,6 +1068,7 @@ const POLAR_CONVEX_DASHBOARDS = [
   "apps/web/src/app/dashboard/page.tsx",
   "apps/web/src/routes/_auth/dashboard.tsx",
   "apps/web/src/routes/dashboard.tsx",
+] as const;
 
 function patchStripeCheckoutLocale(vfs: VirtualFileSystem, config: ProjectConfig): void {
   const importStatement = `import { getClientLocale } from "@${config.projectName}/i18n/client";`;
@@ -1112,30 +1113,42 @@ function patchPolarAuthClient(vfs: VirtualFileSystem, config: ProjectConfig): vo
     if (!withImports) return undefined;
     return replaceOnce(withImports, original, replacement);
   });
+}
 
 function patchPolarConvexDashboards(vfs: VirtualFileSystem, config: ProjectConfig): void {
+  const importStatement = `import { getClientLocale } from "@${config.projectName}/i18n/client";`;
   const productIdsLine = /^([ \t]*)productIds=\{\[product\.id\]\}$/m;
 
   for (const path of POLAR_CONVEX_DASHBOARDS) {
+    patchFile(vfs, path, (content) => {
+      if (content.includes("getClientLocale")) return undefined;
       if (countOccurrences(content, "productIds={[product.id]}") !== 1) return undefined;
       const withImport = insertAfterOnce(
         content,
         'import { CheckoutLink, CustomerPortalLink } from "@convex-dev/polar/react";',
         `\n${importStatement}`,
+      );
       if (!withImport) return undefined;
       const match = productIdsLine.exec(withImport);
+      if (!match) return undefined;
+      const indent = match[1] ?? "";
       return withImport.replace(
         productIdsLine,
         `${indent}productIds={[product.id]}\n${indent}locale={getClientLocale()}`,
+      );
+    });
+  }
+}
 
 function processPolarCheckoutLocale(ctx: IntegrationContext): void {
   const { vfs, config } = ctx;
   if (config.backend === "convex") {
     patchPolarConvexDashboards(vfs, config);
     return;
+  }
   addWorkspaceDependency(vfs, "packages/auth/package.json", config);
   patchPolarAuthClient(vfs, config);
-
+}
 type PaymentsCheckoutLocaleHandlers = Partial<
   Record<PaymentProviderId, (ctx: IntegrationContext) => void>
 >;
@@ -1151,6 +1164,7 @@ function processPaymentsCheckoutLocale(ctx: IntegrationContext): void {
   const { checkoutLocale } = getPaymentProvider(payments);
   if (checkoutLocale === "none") return;
   PAYMENTS_CHECKOUT_LOCALE_HANDLERS[payments]?.(ctx);
+}
 // --- shadcn-direction --------------------------------------------------------
 
 /**
@@ -1171,6 +1185,8 @@ function emitShadcnDirectionFiles(ctx: IntegrationContext): void {
       i18nOptions: config.i18nOptions,
     })
   ) {
+    return;
+  }
 
   processSingleTemplate(
     vfs,
@@ -1182,8 +1198,13 @@ function emitShadcnDirectionFiles(ctx: IntegrationContext): void {
 
   const library = config.i18n;
   if (library === undefined || library === "none") return;
+  processSingleTemplate(
+    vfs,
+    templates,
     `i18n/integrations/shadcn/${library}/locale-direction-provider.tsx`,
     "apps/web/src/components/locale-direction-provider.tsx",
+    config,
+  );
 }
 
 // --- dispatch ----------------------------------------------------------------

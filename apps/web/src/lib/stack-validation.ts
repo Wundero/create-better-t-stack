@@ -6,7 +6,6 @@ import {
   supportsRuntimeDatabase,
   supportsDatabaseSetupRuntime,
   supportsServerDeployRuntime,
-  supportsPaymentsAuth,
   NATIVE_FRONTENDS,
   PORTLESS_BLOCKED_ADDONS,
   supportsCloudflareEmailDeploy,
@@ -119,19 +118,24 @@ const getPortlessDisabledReason = (stack: StackState): string | null => {
   );
   if (nativeFrontend) {
     return "Portless mode is not compatible with native frontends";
+  }
 
   const blockedAddon = stack.addons.find((addon) =>
     PORTLESS_BLOCKED_ADDONS.some((blocked) => blocked === addon),
+  );
   if (blockedAddon) {
     const addonName =
       TECH_OPTIONS.addons.find((option) => option.id === blockedAddon)?.name ?? blockedAddon;
     return `Portless mode is not compatible with the ${addonName} addon`;
+  }
 
   if (getStackBackend(stack.backend) === "convex") {
     return "Portless mode is not compatible with the Convex backend";
+  }
 
   if (stack.runtime === "workers") {
     return "Portless mode is not compatible with the Workers runtime";
+  }
 
   return "Portless mode is not compatible with Docker deployment";
 };
@@ -174,6 +178,8 @@ function getAddonIssue(stack: StackState, addon: StackState["addons"][number]) {
       backend: getStackBackend(stack.backend),
     });
     if (!deployResult.isCompatible) return deployResult.reason ?? "Incompatible addon";
+  }
+
   if (
     isProviderAddon(addon) &&
     !isProviderAddonAvailable(addon, {
@@ -753,6 +759,9 @@ export const analyzeStackCompatibility = (stack: StackState): CompatibilityResul
     changes.push({
       category: "portless",
       message: "Portless mode set to 'false' (incompatible with the selected stack)",
+    });
+  }
+
   if (
     nextStack.emailDeploy === "cloudflare" &&
     !supportsCloudflareEmailDeploy(
@@ -762,6 +771,8 @@ export const analyzeStackCompatibility = (stack: StackState): CompatibilityResul
     )
   ) {
     nextStack.emailDeploy = "none";
+    changed = true;
+    changes.push({
       category: "emailDeploy",
       message:
         "Email deploy set to 'None' (Cloudflare Email Sending requires a Cloudflare Workers deployment)",
@@ -1149,6 +1160,8 @@ export const getDisabledReason = (
   if (category === "portless" && optionId === "true") {
     const reason = getPortlessDisabledReason(currentStack);
     if (reason) return reason;
+  }
+
   if (category === "emailDeploy" && optionId === "cloudflare") {
     if (
       !supportsCloudflareEmailDeploy(

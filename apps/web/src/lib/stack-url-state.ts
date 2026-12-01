@@ -64,6 +64,7 @@ const serverStackParsers = {
   sourceLocale: parseAsStringServer.withDefault(DEFAULT_I18N_OPTIONS.sourceLocale),
   routing: parseAsStringEnumServer([...I18N_ROUTING_STRATEGIES]).withDefault(
     DEFAULT_I18N_OPTIONS.routing.strategy,
+  ),
   domains: parseAsStringServer.withDefault(""),
   packageManager: parseAsStringEnumServer<StackState["packageManager"]>(
     getStackOptionIds("packageManager"),

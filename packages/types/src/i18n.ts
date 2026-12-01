@@ -127,7 +127,9 @@ const RTL_LANGUAGE_CODES: ReadonlySet<string> = new Set([
  */
 export function getTextDirection(locale: string): TextDirection {
   try {
-    const { direction } = new Intl.Locale(locale).getTextInfo();
+    const localeInfo: Intl.Locale & { getTextInfo?: () => { direction?: string } } =
+      new Intl.Locale(locale);
+    const direction = localeInfo.getTextInfo?.().direction;
     if (direction === "rtl" || direction === "ltr") return direction;
   } catch {
     // Invalid tag or a runtime without getTextInfo: use the fallback table.

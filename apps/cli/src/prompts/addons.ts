@@ -254,8 +254,8 @@ export async function getAddonsToAdd(config: AddonProjectConfig) {
 
   const compatibleAddons = getCompatibleAddons(
     AddonsSchema.options.filter(
-      (addon) => addon !== "none" && addon !== "axiom" && addon !== "turnstile",
-      (addon) => addon !== "none" && addon !== "axiom" && !isProviderAddon(addon),
+      (addon) =>
+        addon !== "none" && addon !== "axiom" && addon !== "turnstile" && !isProviderAddon(addon),
     ),
     frontendArray,
     config.addons,

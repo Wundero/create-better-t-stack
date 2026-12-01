@@ -125,6 +125,7 @@ export function processFlags(options: ShadcnFlaggedInput, projectName?: string) 
 
   if (options.i18nOptions !== undefined) {
     config.i18nOptions = options.i18nOptions;
+  }
 
   if (options.emailRenderer !== undefined) {
     config.emailRenderer = options.emailRenderer as EmailRenderer;
@@ -132,7 +133,6 @@ export function processFlags(options: ShadcnFlaggedInput, projectName?: string) 
 
   if (options.emailDeploy !== undefined) {
     config.emailDeploy = options.emailDeploy as EmailDeploy;
-
   }
 
   if (options.git !== undefined) {

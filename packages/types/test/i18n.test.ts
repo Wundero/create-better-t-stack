@@ -417,11 +417,17 @@ describe("getI18nIntegrations", () => {
 
     const withoutEmail = getI18nIntegrations(
       { frontend: ["next"], auth: "better-auth" },
+      "lingui",
+    ).map((i) => i.id);
     expect(withoutEmail).not.toContain("react-email-locale");
 
     const rendererOff = getI18nIntegrations(
       { frontend: ["next"], auth: "better-auth", emailRenderer: "none" },
+      "lingui",
+    ).map((i) => i.id);
     expect(rendererOff).not.toContain("react-email-locale");
+  });
+
   test("enables payments-checkout-locale only for providers with a checkout locale", () => {
     const activeFor = (payments?: "polar" | "stripe" | "autumn" | "dodo" | "commet"): string[] =>
       getI18nIntegrations(

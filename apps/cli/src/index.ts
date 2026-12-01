@@ -734,8 +734,6 @@ export async function createVirtual(
   }
 
   return generateProject({
-    config,
-  return generate({
     config: resolvedI18nConfig,
     templates: EMBEDDED_TEMPLATES,
   });

@@ -56,20 +56,25 @@ export type AuthConfig = {
 {{/if}}
 {{#if (eq payments "autumn")}}
   AUTUMN_SECRET_KEY: string;
+{{/if}}
 {{#if (eq payments "dodo")}}
   DODO_PAYMENTS_API_KEY: string;
   DODO_PAYMENTS_WEBHOOK_SECRET: string;
+{{/if}}
 {{#if (eq payments "creem")}}
   CREEM_API_KEY: string;
   CREEM_WEBHOOK_SECRET: string;
+{{/if}}
 {{#if (eq payments "chargebee")}}
   CHARGEBEE_API_KEY: string;
   CHARGEBEE_SITE: string;
   CHARGEBEE_WEBHOOK_USERNAME: string;
   CHARGEBEE_WEBHOOK_PASSWORD: string;
+{{/if}}
 {{#if (eq payments "commet")}}
   COMMET_API_KEY: string;
   COMMET_WEBHOOK_SECRET: string;
+{{/if}}
 {{#if (includes addons "turnstile")}}
   TURNSTILE_SECRET_KEY: string;
 {{/if}}

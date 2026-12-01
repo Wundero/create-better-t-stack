@@ -98,16 +98,18 @@ export function processInfraDeps(vfs: VirtualFileSystem, config: ProjectConfig):
       dependencies: ["@aws-sdk/client-sesv2"],
     });
   }
-  if (
-    ["cloudflare", "prisma"].includes(serverDeploy) ||
-    ["cloudflare", "prisma"].includes(webDeploy) ||
-    config.addons.includes("axiom") ||
-    config.emailDeploy === "ses"
   if (webDeploy === "aws") {
+    addPackageDependency({
+      vfs,
+      packagePath: infraPath,
       devDependencies: ["@alchemy.run/frontend-frameworks"],
+    });
+  }
+  if (
     isAlchemyDeployTarget(serverDeploy) ||
     isAlchemyDeployTarget(webDeploy) ||
-    config.addons.includes("axiom")
+    config.addons.includes("axiom") ||
+    config.emailDeploy === "ses"
   ) {
     addPackageDependency({
       vfs,
