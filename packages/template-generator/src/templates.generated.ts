@@ -422,6 +422,758 @@ export default defineConfig({
   images: ["public/logo.png"],
 });
 `],
+  ["addons/turnstile/astro/apps/web/src/components/Turnstile.astro.hbs", `{{#if (includes addons "turnstile")}}
+---
+interface Props {
+  action?: string;
+}
+
+const { action } = Astro.props;
+---
+
+<div class="cf-turnstile-container" data-action={action}></div>
+
+<script>
+{{#if (and i18n (ne i18n "none"))}}
+  import { LOCALE_COOKIE, negotiateLocale } from "@{{projectName}}/i18n/config";
+  import { getTurnstileLanguage } from "@{{projectName}}/i18n/integrations/turnstile";
+
+{{/if}}
+  type TurnstileWidgetId = string;
+
+  interface TurnstileRenderOptions {
+    sitekey: string;
+    action?: string;
+{{#if (and i18n (ne i18n "none"))}}
+    language?: string;
+{{/if}}
+    callback: (token: string) => void;
+    "expired-callback": () => void;
+    "error-callback": () => void;
+  }
+
+  interface TurnstileApi {
+    render: (container: HTMLElement, options: TurnstileRenderOptions) => TurnstileWidgetId;
+    remove: (widgetId: TurnstileWidgetId) => void;
+    reset: (widgetId: TurnstileWidgetId) => void;
+    getResponse: (widgetId?: TurnstileWidgetId) => string | undefined;
+  }
+
+  declare global {
+    interface Window {
+      turnstile?: TurnstileApi;
+      __resetTurnstile?: () => void;
+    }
+  }
+
+  const TURNSTILE_SCRIPT_SRC =
+    "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+
+  let turnstileScriptPromise: Promise<void> | null = null;
+
+  function loadTurnstileScript(): Promise<void> {
+    if (window.turnstile) {
+      return Promise.resolve();
+    }
+
+    if (turnstileScriptPromise) {
+      return turnstileScriptPromise;
+    }
+
+    turnstileScriptPromise = new Promise<void>((resolve, reject) => {
+      const existingScript = document.querySelector<HTMLScriptElement>(
+        \`script[src="\${TURNSTILE_SCRIPT_SRC}"]\`,
+      );
+
+      if (existingScript) {
+        existingScript.addEventListener("load", () => resolve());
+        existingScript.addEventListener("error", () => {
+          turnstileScriptPromise = null;
+          reject(new Error("Failed to load the Turnstile script"));
+        });
+        return;
+      }
+
+      const script = document.createElement("script");
+      script.src = TURNSTILE_SCRIPT_SRC;
+      script.async = true;
+      script.defer = true;
+      script.addEventListener("load", () => resolve());
+      script.addEventListener("error", () => {
+        turnstileScriptPromise = null;
+        reject(new Error("Failed to load the Turnstile script"));
+      });
+      document.head.appendChild(script);
+    });
+
+    return turnstileScriptPromise;
+  }
+
+{{#if (and i18n (ne i18n "none"))}}
+  function turnstileLanguage(): string {
+    if (typeof window === "undefined") {
+      return "auto";
+    }
+    return getTurnstileLanguage(
+      negotiateLocale({
+        pathname: window.location.pathname,
+        host: window.location.host,
+        stored: window.localStorage.getItem(LOCALE_COOKIE) ?? undefined,
+        system: navigator.language,
+      }),
+    );
+  }
+
+{{/if}}
+  function renderWidget(container: HTMLElement): void {
+    if (container.dataset.turnstileRendered === "true") {
+      return;
+    }
+
+    container.dataset.turnstileRendered = "true";
+
+    void loadTurnstileScript()
+      .then(() => {
+        if (!window.turnstile) {
+          return;
+        }
+
+        const widgetId = window.turnstile.render(container, {
+          sitekey: import.meta.env.PUBLIC_TURNSTILE_SITE_KEY,
+          action: container.dataset.action,
+{{#if (and i18n (ne i18n "none"))}}
+          language: turnstileLanguage(),
+{{/if}}
+          callback: (token) => {
+            document.dispatchEvent(
+              new CustomEvent("turnstile-token", { detail: { token } }),
+            );
+          },
+          "expired-callback": () => {
+            document.dispatchEvent(
+              new CustomEvent("turnstile-token", { detail: { token: null } }),
+            );
+          },
+          "error-callback": () => {
+            document.dispatchEvent(
+              new CustomEvent("turnstile-token", { detail: { token: null } }),
+            );
+          },
+        });
+
+        container.dataset.turnstileWidgetId = widgetId;
+        window.__resetTurnstile = () => {
+          window.turnstile?.reset(widgetId);
+        };
+      })
+      .catch((error) => {
+        container.dataset.turnstileRendered = "false";
+        console.error(error);
+      });
+  }
+
+  function initTurnstileWidgets(): void {
+    document
+      .querySelectorAll<HTMLElement>(".cf-turnstile-container")
+      .forEach(renderWidget);
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", initTurnstileWidgets);
+  } else {
+    initTurnstileWidgets();
+  }
+
+  document.addEventListener("astro:page-load", initTurnstileWidgets);
+</script>
+{{/if}}
+`],
+  ["addons/turnstile/nuxt/apps/web/app/components/Turnstile.client.vue.hbs", `{{#if (includes addons "turnstile")}}
+<script setup lang="ts">
+{{#if (and i18n (ne i18n "none"))}}
+import { LOCALE_COOKIE, negotiateLocale } from "@{{projectName}}/i18n/config"
+import { getTurnstileLanguage } from "@{{projectName}}/i18n/integrations/turnstile"
+{{/if}}
+
+const props = withDefaults(
+  defineProps<{
+    siteKey: string
+    action?: string
+    resetKey?: number
+  }>(),
+  {
+    resetKey: 0,
+  },
+)
+
+const emit = defineEmits<{
+  "update:token": [token: string | null]
+}>()
+
+type TurnstileWidgetId = string
+
+interface TurnstileRenderOptions {
+  sitekey: string
+  action?: string
+{{#if (and i18n (ne i18n "none"))}}
+  language?: string
+{{/if}}
+  callback: (token: string) => void
+  "expired-callback": () => void
+  "error-callback": () => void
+}
+
+interface TurnstileApi {
+  render: (container: HTMLElement, options: TurnstileRenderOptions) => TurnstileWidgetId
+  remove: (widgetId: TurnstileWidgetId) => void
+  reset: (widgetId: TurnstileWidgetId) => void
+}
+
+const TURNSTILE_SCRIPT_SRC = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"
+
+let turnstileScriptPromise: Promise<void> | null = null
+
+function getTurnstile(): TurnstileApi | undefined {
+  if (typeof window === "undefined") {
+    return undefined
+  }
+
+  return (window as Window & { turnstile?: TurnstileApi }).turnstile
+}
+
+function loadTurnstileScript(): Promise<void> {
+  if (typeof window === "undefined") {
+    return Promise.reject(new Error("Turnstile can only load in the browser"))
+  }
+
+  if (getTurnstile()) {
+    return Promise.resolve()
+  }
+
+  if (turnstileScriptPromise) {
+    return turnstileScriptPromise
+  }
+
+  turnstileScriptPromise = new Promise<void>((resolve, reject) => {
+    const existingScript = document.querySelector<HTMLScriptElement>(
+      \`script[src="\${TURNSTILE_SCRIPT_SRC}"]\`,
+    )
+
+    if (existingScript) {
+      existingScript.addEventListener("load", () => resolve())
+      existingScript.addEventListener("error", () => {
+        turnstileScriptPromise = null
+        reject(new Error("Failed to load the Turnstile script"))
+      })
+      return
+    }
+
+    const script = document.createElement("script")
+    script.src = TURNSTILE_SCRIPT_SRC
+    script.async = true
+    script.defer = true
+    script.addEventListener("load", () => resolve())
+    script.addEventListener("error", () => {
+      turnstileScriptPromise = null
+      reject(new Error("Failed to load the Turnstile script"))
+    })
+    document.head.appendChild(script)
+  })
+
+  return turnstileScriptPromise
+}
+
+{{#if (and i18n (ne i18n "none"))}}
+function turnstileLanguage(): string {
+  if (typeof window === "undefined") {
+    return "auto"
+  }
+  return getTurnstileLanguage(
+    negotiateLocale({
+      pathname: window.location.pathname,
+      host: window.location.host,
+      stored: window.localStorage.getItem(LOCALE_COOKIE) ?? undefined,
+      system: navigator.language,
+    }),
+  )
+}
+{{/if}}
+
+const container = ref<HTMLDivElement | null>(null)
+let widgetId: TurnstileWidgetId | null = null
+
+onMounted(() => {
+  if (!container.value) {
+    return
+  }
+
+  void loadTurnstileScript()
+    .then(() => {
+      const turnstile = getTurnstile()
+
+      if (!turnstile || !container.value) {
+        return
+      }
+
+      widgetId = turnstile.render(container.value, {
+        sitekey: props.siteKey,
+        action: props.action,
+{{#if (and i18n (ne i18n "none"))}}
+        language: turnstileLanguage(),
+{{/if}}
+        callback: (token) => emit("update:token", token),
+        "expired-callback": () => emit("update:token", null),
+        "error-callback": () => emit("update:token", null),
+      })
+    })
+    .catch(() => {
+      emit("update:token", null)
+    })
+})
+
+onBeforeUnmount(() => {
+  const turnstile = getTurnstile()
+
+  if (widgetId !== null && turnstile) {
+    turnstile.remove(widgetId)
+  }
+
+  widgetId = null
+})
+
+watch(
+  () => props.resetKey,
+  () => {
+    emit("update:token", null)
+
+    const turnstile = getTurnstile()
+
+    if (widgetId !== null && turnstile) {
+      turnstile.reset(widgetId)
+    }
+  },
+)
+</script>
+
+<template>
+  <div ref="container"></div>
+</template>
+{{/if}}
+`],
+  ["addons/turnstile/react/apps/web/src/components/turnstile-widget.tsx.hbs", `"use client";
+
+import { useEffect, useRef } from "react";
+{{#if (and i18n (ne i18n "none"))}}
+import { LOCALE_COOKIE, negotiateLocale } from "@{{projectName}}/i18n/config";
+import { getTurnstileLanguage } from "@{{projectName}}/i18n/integrations/turnstile";
+{{/if}}
+
+const TURNSTILE_SCRIPT_SRC =
+  "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+
+type TurnstileWidgetId = string;
+
+interface TurnstileRenderOptions {
+  sitekey: string;
+  action?: string;
+{{#if (and i18n (ne i18n "none"))}}
+  language?: string;
+{{/if}}
+  callback: (token: string) => void;
+  "expired-callback": () => void;
+  "error-callback": () => void;
+}
+
+interface TurnstileApi {
+  render: (container: HTMLElement, options: TurnstileRenderOptions) => TurnstileWidgetId;
+  remove: (widgetId: TurnstileWidgetId) => void;
+  reset: (widgetId: TurnstileWidgetId) => void;
+}
+
+declare global {
+  interface Window {
+    turnstile?: TurnstileApi;
+  }
+}
+
+interface TurnstileWidgetProps {
+  siteKey: string;
+  action?: string;
+  onToken: (token: string | null) => void;
+  resetKey?: number;
+}
+
+let turnstileScriptPromise: Promise<void> | null = null;
+
+function loadTurnstileScript(): Promise<void> {
+  if (typeof window === "undefined") {
+    return Promise.resolve();
+  }
+
+  if (window.turnstile) {
+    return Promise.resolve();
+  }
+
+  if (turnstileScriptPromise) {
+    return turnstileScriptPromise;
+  }
+
+  turnstileScriptPromise = new Promise<void>((resolve, reject) => {
+    const existingScript = document.querySelector<HTMLScriptElement>(
+      \`script[src="\${TURNSTILE_SCRIPT_SRC}"]\`,
+    );
+
+    if (existingScript) {
+      existingScript.addEventListener("load", () => resolve());
+      existingScript.addEventListener("error", () => {
+        turnstileScriptPromise = null;
+        reject(new Error("Failed to load the Turnstile script"));
+      });
+      return;
+    }
+
+    const script = document.createElement("script");
+    script.src = TURNSTILE_SCRIPT_SRC;
+    script.async = true;
+    script.defer = true;
+    script.addEventListener("load", () => resolve());
+    script.addEventListener("error", () => {
+      turnstileScriptPromise = null;
+      reject(new Error("Failed to load the Turnstile script"));
+    });
+    document.head.appendChild(script);
+  });
+
+  return turnstileScriptPromise;
+}
+
+{{#if (and i18n (ne i18n "none"))}}
+function turnstileLanguage(): string {
+  if (typeof window === "undefined") {
+    return "auto";
+  }
+  return getTurnstileLanguage(
+    negotiateLocale({
+      pathname: window.location.pathname,
+      host: window.location.host,
+      stored: window.localStorage.getItem(LOCALE_COOKIE) ?? undefined,
+      system: navigator.language,
+    }),
+  );
+}
+{{/if}}
+
+export function TurnstileWidget({ siteKey, action, onToken, resetKey }: TurnstileWidgetProps) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const widgetIdRef = useRef<TurnstileWidgetId | null>(null);
+  const onTokenRef = useRef(onToken);
+  const previousResetKeyRef = useRef(resetKey);
+
+  useEffect(() => {
+    onTokenRef.current = onToken;
+  }, [onToken]);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    if (typeof window === "undefined") {
+      return;
+    }
+
+    loadTurnstileScript()
+      .then(() => {
+        if (cancelled || !containerRef.current || !window.turnstile) {
+          return;
+        }
+
+        widgetIdRef.current = window.turnstile.render(containerRef.current, {
+          sitekey: siteKey,
+          action,
+{{#if (and i18n (ne i18n "none"))}}
+          language: turnstileLanguage(),
+{{/if}}
+          callback: (token) => onTokenRef.current(token),
+          "expired-callback": () => onTokenRef.current(null),
+          "error-callback": () => onTokenRef.current(null),
+        });
+      })
+      .catch(() => {
+        onTokenRef.current(null);
+      });
+
+    return () => {
+      cancelled = true;
+      if (widgetIdRef.current !== null && window.turnstile) {
+        window.turnstile.remove(widgetIdRef.current);
+      }
+      widgetIdRef.current = null;
+    };
+  }, [siteKey, action]);
+
+  useEffect(() => {
+    if (previousResetKeyRef.current === resetKey) {
+      return;
+    }
+
+    previousResetKeyRef.current = resetKey;
+    onTokenRef.current(null);
+
+    if (widgetIdRef.current !== null && window.turnstile) {
+      window.turnstile.reset(widgetIdRef.current);
+    }
+  }, [resetKey]);
+
+  return <div ref={containerRef} />;
+}
+`],
+  ["addons/turnstile/solid/apps/web/src/components/Turnstile.tsx.hbs", `import { createEffect, on, onCleanup, onMount } from "solid-js";
+{{#if (and i18n (ne i18n "none"))}}
+import { LOCALE_COOKIE, negotiateLocale } from "@{{projectName}}/i18n/config";
+import { getTurnstileLanguage } from "@{{projectName}}/i18n/integrations/turnstile";
+{{/if}}
+
+type TurnstileWidgetOptions = {
+  sitekey: string;
+  action?: string;
+{{#if (and i18n (ne i18n "none"))}}
+  language?: string;
+{{/if}}
+  callback?: (token: string) => void;
+  "expired-callback"?: () => void;
+  "error-callback"?: () => void;
+};
+
+type TurnstileApi = {
+  render: (container: HTMLElement, options: TurnstileWidgetOptions) => string;
+  reset: (widgetId?: string) => void;
+  remove: (widgetId?: string) => void;
+};
+
+declare global {
+  interface Window {
+    turnstile?: TurnstileApi;
+  }
+}
+
+const SCRIPT_URL = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+
+// Module-level singleton so multiple widgets share one script load.
+let scriptPromise: Promise<void> | null = null;
+
+function loadScript(): Promise<void> {
+  if (typeof window === "undefined") return Promise.resolve();
+  if (window.turnstile) return Promise.resolve();
+  if (scriptPromise) return scriptPromise;
+
+  scriptPromise = new Promise<void>((resolve, reject) => {
+    const existing = document.querySelector<HTMLScriptElement>(\`script[src="\${SCRIPT_URL}"]\`);
+    if (existing) {
+      existing.addEventListener("load", () => resolve(), { once: true });
+      return;
+    }
+
+    const script = document.createElement("script");
+    script.src = SCRIPT_URL;
+    script.async = true;
+    script.defer = true;
+    script.addEventListener("load", () => resolve(), { once: true });
+    script.addEventListener("error", () => reject(new Error("Failed to load Turnstile")), {
+      once: true,
+    });
+    document.head.appendChild(script);
+  });
+
+  return scriptPromise;
+}
+
+{{#if (and i18n (ne i18n "none"))}}
+function turnstileLanguage(): string {
+  if (typeof window === "undefined") return "auto";
+  return getTurnstileLanguage(
+    negotiateLocale({
+      pathname: window.location.pathname,
+      host: window.location.host,
+      stored: window.localStorage.getItem(LOCALE_COOKIE) ?? undefined,
+      system: navigator.language,
+    }),
+  );
+}
+{{/if}}
+
+export default function Turnstile(props: {
+  siteKey: string;
+  action?: string;
+  onToken: (token: string | null) => void;
+  resetKey?: number;
+}) {
+  let container: HTMLDivElement | undefined;
+  let widgetId: string | undefined;
+  let disposed = false;
+
+  onMount(() => {
+    loadScript()
+      .then(() => {
+        if (disposed || !container || typeof window === "undefined" || !window.turnstile) {
+          return;
+        }
+        widgetId = window.turnstile.render(container, {
+          sitekey: props.siteKey,
+          action: props.action,
+{{#if (and i18n (ne i18n "none"))}}
+          language: turnstileLanguage(),
+{{/if}}
+          callback: (token) => props.onToken(token),
+          "expired-callback": () => props.onToken(null),
+          "error-callback": () => props.onToken(null),
+        });
+      })
+      .catch(() => props.onToken(null));
+  });
+
+  onCleanup(() => {
+    disposed = true;
+    if (widgetId && typeof window !== "undefined" && window.turnstile) {
+      window.turnstile.remove(widgetId);
+    }
+  });
+
+  createEffect(
+    on(
+      () => props.resetKey,
+      () => {
+        if (!widgetId || typeof window === "undefined" || !window.turnstile) return;
+        props.onToken(null);
+        window.turnstile.reset(widgetId);
+      },
+      { defer: true },
+    ),
+  );
+
+  return <div ref={container} />;
+}
+`],
+  ["addons/turnstile/svelte/apps/web/src/components/Turnstile.svelte.hbs", `<script lang="ts">
+	import { onDestroy, onMount } from 'svelte';
+{{#if (and i18n (ne i18n "none"))}}
+	import { LOCALE_COOKIE, negotiateLocale } from '@{{projectName}}/i18n/config';
+	import { getTurnstileLanguage } from '@{{projectName}}/i18n/integrations/turnstile';
+{{/if}}
+
+	export let siteKey: string;
+	export let action: string | undefined = undefined;
+	export let resetKey = 0;
+	export let onToken: (token: string | null) => void = () => {};
+
+	type TurnstileWidgetOptions = {
+		sitekey: string;
+		action?: string;
+{{#if (and i18n (ne i18n "none"))}}
+		language?: string;
+{{/if}}
+		callback?: (token: string) => void;
+		'expired-callback'?: () => void;
+		'error-callback'?: () => void;
+	};
+
+	type TurnstileApi = {
+		render: (container: HTMLElement, options: TurnstileWidgetOptions) => string;
+		reset: (widgetId?: string) => void;
+		remove: (widgetId?: string) => void;
+	};
+
+	declare global {
+		interface Window {
+			turnstile?: TurnstileApi;
+		}
+	}
+
+	const SCRIPT_URL = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+
+	let scriptPromise: Promise<void> | null = null;
+
+	let container: HTMLDivElement | undefined = undefined;
+	let widgetId: string | undefined = undefined;
+
+	function loadScript(): Promise<void> {
+		if (typeof window === 'undefined') return Promise.resolve();
+		if (window.turnstile) return Promise.resolve();
+		if (scriptPromise) return scriptPromise;
+
+		scriptPromise = new Promise<void>((resolve, reject) => {
+			const existing = document.querySelector<HTMLScriptElement>(\`script[src="\${SCRIPT_URL}"]\`);
+			if (existing) {
+				existing.addEventListener('load', () => resolve(), { once: true });
+				return;
+			}
+
+			const script = document.createElement('script');
+			script.src = SCRIPT_URL;
+			script.async = true;
+			script.defer = true;
+			script.addEventListener('load', () => resolve(), { once: true });
+			script.addEventListener('error', () => reject(new Error('Failed to load Turnstile')), {
+				once: true,
+			});
+			document.head.appendChild(script);
+		});
+
+		return scriptPromise;
+	}
+
+{{#if (and i18n (ne i18n "none"))}}
+	function turnstileLanguage(): string {
+		if (typeof window === 'undefined') return 'auto';
+		return getTurnstileLanguage(
+			negotiateLocale({
+				pathname: window.location.pathname,
+				host: window.location.host,
+				stored: window.localStorage.getItem(LOCALE_COOKIE) ?? undefined,
+				system: navigator.language,
+			}),
+		);
+	}
+{{/if}}
+
+	onMount(() => {
+		let cancelled = false;
+
+		loadScript()
+			.then(() => {
+				if (cancelled || !container || typeof window === 'undefined' || !window.turnstile) {
+					return;
+				}
+				widgetId = window.turnstile.render(container, {
+					sitekey: siteKey,
+					action,
+{{#if (and i18n (ne i18n "none"))}}
+					language: turnstileLanguage(),
+{{/if}}
+					callback: (token) => onToken(token),
+					'expired-callback': () => onToken(null),
+					'error-callback': () => onToken(null),
+				});
+			})
+			.catch(() => onToken(null));
+
+		return () => {
+			cancelled = true;
+		};
+	});
+
+	onDestroy(() => {
+		if (widgetId && typeof window !== 'undefined' && window.turnstile) {
+			window.turnstile.remove(widgetId);
+		}
+	});
+
+	$: if (resetKey > 0 && widgetId && typeof window !== 'undefined' && window.turnstile) {
+		onToken(null);
+		window.turnstile.reset(widgetId);
+	}
+</script>
+
+<div bind:this={container}></div>
+`],
   ["api/orpc/context.ts.hbs", `import type { Context as ApiContext } from "@{{projectName}}/api/context";
 {{#if (ne database "none")}}
 import { {{#if (or (eq runtime "workers") (eq serverDeploy "cloudflare") (and (eq backend "self") (eq webDeploy "cloudflare")))}}getDb{{else}}db{{/if}} } from "@{{projectName}}/app-services";
@@ -3042,41 +3794,11 @@ export const trpc = createTRPCOptionsProxy<AppRouter>({
 {{#if (eq payments "polar")}}
 import { polarClient } from "@polar-sh/better-auth/client";
 {{/if}}
-{{#if (eq payments "stripe")}}
-import { stripeClient } from "@better-auth/stripe/client";
-{{/if}}
-{{#if (eq payments "dodo")}}
-import { dodopaymentsClient } from "@dodopayments/better-auth/client";
-{{/if}}
-{{#if (eq payments "creem")}}
-import { creemClient } from "@creem_io/better-auth/client";
-{{/if}}
-{{#if (eq payments "chargebee")}}
-import { chargebeeClient } from "@chargebee/better-auth/client";
-{{/if}}
-{{#if (eq payments "commet")}}
-import { commetClient } from "@commet/better-auth/client";
-{{/if}}
 
 type ClientOptions = {
   baseURL?: string;
 {{#if (eq payments "polar")}}
   plugins: ReturnType<typeof polarClient>[];
-{{/if}}
-{{#if (eq payments "stripe")}}
-  plugins: ReturnType<typeof stripeClient>[];
-{{/if}}
-{{#if (eq payments "dodo")}}
-  plugins: ReturnType<typeof dodopaymentsClient>[];
-{{/if}}
-{{#if (eq payments "creem")}}
-  plugins: ReturnType<typeof creemClient>[];
-{{/if}}
-{{#if (eq payments "chargebee")}}
-  plugins: ReturnType<typeof chargebeeClient>[];
-{{/if}}
-{{#if (eq payments "commet")}}
-  plugins: ReturnType<typeof commetClient>[];
 {{/if}}
 };
 
@@ -3085,21 +3807,6 @@ export function createClient(baseURL?: string): ReturnType<typeof createAuthClie
     baseURL,
 {{#if (eq payments "polar")}}
     plugins: [polarClient()],
-{{/if}}
-{{#if (eq payments "stripe")}}
-    plugins: [stripeClient({ subscription: true })],
-{{/if}}
-{{#if (eq payments "dodo")}}
-    plugins: [dodopaymentsClient()],
-{{/if}}
-{{#if (eq payments "creem")}}
-    plugins: [creemClient()],
-{{/if}}
-{{#if (eq payments "chargebee")}}
-    plugins: [chargebeeClient({ subscription: true })],
-{{/if}}
-{{#if (eq payments "commet")}}
-    plugins: [commetClient()],
 {{/if}}
   });
 }
@@ -8698,6 +9405,9 @@ report.[0-9]_.[0-9]_.[0-9]_.[0-9]_.json
   "devDependencies": {}
 }`],
   ["auth/better-auth/server/base/src/index.ts.hbs", `import { betterAuth } from "better-auth";
+{{#if (includes addons "turnstile")}}
+import { captcha } from "better-auth/plugins";
+{{/if}}
 {{#if (eq orm "prisma")}}
 import { prismaAdapter } from "better-auth/adapters/prisma";
 {{else if (eq orm "drizzle")}}
@@ -8713,28 +9423,6 @@ import type { Database } from "@{{projectName}}/db";
 import { polar, checkout, portal } from "@polar-sh/better-auth";
 import { createPolarClient } from "./lib/payments";
 {{/if}}
-{{#if (eq payments "stripe")}}
-import { stripe } from "@better-auth/stripe";
-import Stripe from "stripe";
-{{/if}}
-{{#if (eq payments "autumn")}}
-import { autumn } from "autumn-js/better-auth";
-{{/if}}
-{{#if (eq payments "dodo")}}
-import { dodopayments, checkout, portal, webhooks } from "@dodopayments/better-auth";
-import DodoPayments from "dodopayments";
-{{/if}}
-{{#if (eq payments "creem")}}
-import { creem } from "@creem_io/better-auth";
-{{/if}}
-{{#if (eq payments "chargebee")}}
-import { chargebee } from "@chargebee/better-auth";
-import Chargebee from "chargebee";
-{{/if}}
-{{#if (eq payments "commet")}}
-import { commet, portal, subscriptions, features, usage, seats } from "@commet/better-auth";
-import { Commet } from "@commet/node";
-{{/if}}
 
 export type AuthConfig = {
   BETTER_AUTH_URL: string;
@@ -8746,54 +9434,12 @@ export type AuthConfig = {
   POLAR_ACCESS_TOKEN: string;
   POLAR_SUCCESS_URL: string;
 {{/if}}
-{{#if (eq payments "stripe")}}
-  STRIPE_SECRET_KEY: string;
-  STRIPE_WEBHOOK_SECRET: string;
-{{/if}}
-{{#if (eq payments "autumn")}}
-  AUTUMN_SECRET_KEY: string;
-{{/if}}
-{{#if (eq payments "dodo")}}
-  DODO_PAYMENTS_API_KEY: string;
-  DODO_PAYMENTS_WEBHOOK_SECRET: string;
-{{/if}}
-{{#if (eq payments "creem")}}
-  CREEM_API_KEY: string;
-  CREEM_WEBHOOK_SECRET: string;
-{{/if}}
-{{#if (eq payments "chargebee")}}
-  CHARGEBEE_API_KEY: string;
-  CHARGEBEE_SITE: string;
-  CHARGEBEE_WEBHOOK_USERNAME: string;
-  CHARGEBEE_WEBHOOK_PASSWORD: string;
-{{/if}}
-{{#if (eq payments "commet")}}
-  COMMET_API_KEY: string;
-  COMMET_WEBHOOK_SECRET: string;
+{{#if (includes addons "turnstile")}}
+  TURNSTILE_SECRET_KEY: string;
 {{/if}}
 };
 
 export function createAuth(env: AuthConfig{{#if (ne database "none")}}, database: Database{{/if}}{{#if (ne backend "self")}}, desktopOrigins: readonly string[] = []{{/if}}) {
-{{#if (eq payments "stripe")}}
-  const stripeClient = new Stripe(env.STRIPE_SECRET_KEY, {
-    apiVersion: "2026-08-26.dahlia",
-  });
-{{/if}}
-{{#if (eq payments "dodo")}}
-  const dodoPayments = new DodoPayments({
-    bearerToken: env.DODO_PAYMENTS_API_KEY,
-    environment: "test_mode",
-  });
-{{/if}}
-{{#if (eq payments "chargebee")}}
-  const chargebeeClient = new Chargebee({
-    apiKey: env.CHARGEBEE_API_KEY,
-    site: env.CHARGEBEE_SITE,
-  });
-{{/if}}
-{{#if (eq payments "commet")}}
-  const commetClient = new Commet({ apiKey: env.COMMET_API_KEY });
-{{/if}}
   return betterAuth({
 {{#if (eq orm "prisma")}}
     database: prismaAdapter(database, {
@@ -8829,6 +9475,13 @@ export function createAuth(env: AuthConfig{{#if (ne database "none")}}, database
     },
 {{/if}}
     plugins: [
+{{#if (includes addons "turnstile")}}
+      captcha({
+        provider: "cloudflare-turnstile",
+        secretKey: env.TURNSTILE_SECRET_KEY,
+        endpoints: ["/sign-in/email", "/sign-up/email"],
+      }),
+{{/if}}
 {{#if (eq payments "polar")}}
       polar({
         client: createPolarClient(env),
@@ -8840,78 +9493,6 @@ export function createAuth(env: AuthConfig{{#if (ne database "none")}}, database
             authenticatedUsersOnly: true,
           }),
           portal(),
-        ],
-      }),
-{{/if}}
-{{#if (eq payments "stripe")}}
-      stripe({
-        stripeClient,
-        stripeWebhookSecret: env.STRIPE_WEBHOOK_SECRET,
-        createCustomerOnSignUp: true,
-        subscription: {
-          enabled: true,
-          plans: [
-            {
-              name: "pro",
-              priceId: "price_...",
-              annualDiscountPriceId: "price_...",
-            },
-          ],
-        },
-      }),
-{{/if}}
-{{#if (eq payments "autumn")}}
-      autumn(),
-{{/if}}
-{{#if (eq payments "dodo")}}
-      dodopayments({
-        client: dodoPayments,
-        createCustomerOnSignUp: true,
-        use: [
-          checkout({
-            products: [{ productId: "pdt_...", slug: "pro" }],
-            successUrl: "/success",
-            authenticatedUsersOnly: true,
-          }),
-          portal(),
-          webhooks({
-            webhookKey: env.DODO_PAYMENTS_WEBHOOK_SECRET,
-          }),
-        ],
-      }),
-{{/if}}
-{{#if (eq payments "creem")}}
-      creem({
-        apiKey: env.CREEM_API_KEY,
-        webhookSecret: env.CREEM_WEBHOOK_SECRET,
-        testMode: true,
-        defaultSuccessUrl: "/success",
-        persistSubscriptions: true,
-      }),
-{{/if}}
-{{#if (eq payments "chargebee")}}
-      chargebee({
-        chargebeeClient,
-        webhookUsername: env.CHARGEBEE_WEBHOOK_USERNAME,
-        webhookPassword: env.CHARGEBEE_WEBHOOK_PASSWORD,
-        subscription: {
-          enabled: true,
-          plans: [{ name: "pro", itemPriceId: "pro-USD-Monthly", type: "plan" }],
-        },
-      }),
-{{/if}}
-{{#if (eq payments "commet")}}
-      commet({
-        client: commetClient,
-        createCustomerOnSignUp: true,
-        use: [
-          portal({ returnUrl: "/dashboard" }),
-          subscriptions({
-            plans: [{ planId: "pln_...", slug: "pro" }],
-          }),
-          features(),
-          usage(),
-          seats(),
         ],
       }),
 {{/if}}
@@ -9598,6 +10179,9 @@ model Verification {
 `],
   ["auth/better-auth/web/astro/src/components/SignInForm.astro.hbs", `---
 import { authClient } from "../lib/auth-client";
+{{#if (includes addons "turnstile")}}
+import Turnstile from "./Turnstile.astro";
+{{/if}}
 ---
 
 <div class="mx-auto mt-10 w-full max-w-md p-6">
@@ -9629,6 +10213,9 @@ import { authClient } from "../lib/auth-client";
       />
       <p id="password-error" class="text-sm text-red-500 hidden"></p>
     </div>
+    {{#if (includes addons "turnstile")}}
+    <Turnstile action="sign-in" />
+    {{/if}}
 
     <p id="form-error" class="text-sm text-red-500 hidden"></p>
 
@@ -9655,6 +10242,14 @@ import { authClient } from "../lib/auth-client";
   const passwordInput = document.getElementById("password") as HTMLInputElement;
   const formError = document.getElementById("form-error") as HTMLParagraphElement;
   const submitButton = form.querySelector('button[type="submit"]') as HTMLButtonElement;
+{{#if (includes addons "turnstile")}}
+  const getTurnstileToken = () => window.turnstile?.getResponse?.() ?? null;
+  submitButton.disabled = !getTurnstileToken();
+  document.addEventListener("turnstile-token", (event) => {
+    const token = (event as CustomEvent<{ token: string | null }>).detail?.token ?? null;
+    submitButton.disabled = !token;
+  });
+{{/if}}
 
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -9664,10 +10259,16 @@ import { authClient } from "../lib/auth-client";
     submitButton.textContent = "Signing in...";
 
     try {
+{{#if (includes addons "turnstile")}}
+      const token = getTurnstileToken();
+{{/if}}
       await authClient.signIn.email(
         {
           email: emailInput.value,
           password: passwordInput.value,
+{{#if (includes addons "turnstile")}}
+          fetchOptions: { headers: token ? { "x-captcha-response": token } : undefined },
+{{/if}}
         },
         {
           onSuccess: () => {
@@ -9676,6 +10277,9 @@ import { authClient } from "../lib/auth-client";
           onError: (ctx) => {
             formError.textContent = ctx.error.message || "Sign in failed. Please try again.";
             formError.classList.remove("hidden");
+{{#if (includes addons "turnstile")}}
+            window.__resetTurnstile?.();
+{{/if}}
           },
         }
       );
@@ -9683,7 +10287,11 @@ import { authClient } from "../lib/auth-client";
       formError.textContent = "An unexpected error occurred.";
       formError.classList.remove("hidden");
     } finally {
+{{#if (includes addons "turnstile")}}
+      submitButton.disabled = !getTurnstileToken();
+{{else}}
       submitButton.disabled = false;
+{{/if}}
       submitButton.textContent = "Sign In";
     }
   });
@@ -9691,6 +10299,9 @@ import { authClient } from "../lib/auth-client";
 `],
   ["auth/better-auth/web/astro/src/components/SignUpForm.astro.hbs", `---
 import { authClient } from "../lib/auth-client";
+{{#if (includes addons "turnstile")}}
+import Turnstile from "./Turnstile.astro";
+{{/if}}
 ---
 
 <div class="mx-auto mt-10 w-full max-w-md p-6">
@@ -9734,6 +10345,9 @@ import { authClient } from "../lib/auth-client";
       />
       <p class="text-xs text-neutral-500">Must be at least 8 characters</p>
     </div>
+    {{#if (includes addons "turnstile")}}
+    <Turnstile action="sign-up" />
+    {{/if}}
 
     <p id="form-error" class="text-sm text-red-500 hidden"></p>
 
@@ -9761,6 +10375,14 @@ import { authClient } from "../lib/auth-client";
   const passwordInput = document.getElementById("password") as HTMLInputElement;
   const formError = document.getElementById("form-error") as HTMLParagraphElement;
   const submitButton = form.querySelector('button[type="submit"]') as HTMLButtonElement;
+{{#if (includes addons "turnstile")}}
+  const getTurnstileToken = () => window.turnstile?.getResponse?.() ?? null;
+  submitButton.disabled = !getTurnstileToken();
+  document.addEventListener("turnstile-token", (event) => {
+    const token = (event as CustomEvent<{ token: string | null }>).detail?.token ?? null;
+    submitButton.disabled = !token;
+  });
+{{/if}}
 
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -9770,11 +10392,17 @@ import { authClient } from "../lib/auth-client";
     submitButton.textContent = "Creating account...";
 
     try {
+{{#if (includes addons "turnstile")}}
+      const token = getTurnstileToken();
+{{/if}}
       await authClient.signUp.email(
         {
           name: nameInput.value,
           email: emailInput.value,
           password: passwordInput.value,
+{{#if (includes addons "turnstile")}}
+          fetchOptions: { headers: token ? { "x-captcha-response": token } : undefined },
+{{/if}}
         },
         {
           onSuccess: () => {
@@ -9783,6 +10411,9 @@ import { authClient } from "../lib/auth-client";
           onError: (ctx) => {
             formError.textContent = ctx.error.message || "Sign up failed. Please try again.";
             formError.classList.remove("hidden");
+{{#if (includes addons "turnstile")}}
+            window.__resetTurnstile?.();
+{{/if}}
           },
         }
       );
@@ -9790,7 +10421,11 @@ import { authClient } from "../lib/auth-client";
       formError.textContent = "An unexpected error occurred.";
       formError.classList.remove("hidden");
     } finally {
+{{#if (includes addons "turnstile")}}
+      submitButton.disabled = !getTurnstileToken();
+{{else}}
       submitButton.disabled = false;
+{{/if}}
       submitButton.textContent = "Sign Up";
     }
   });
@@ -9802,21 +10437,6 @@ import { localeFetch } from "@{{projectName}}/i18n/client";
 {{/if}}
 {{#if (eq payments "polar")}}
 import { polarClient } from "@polar-sh/better-auth/client";
-{{/if}}
-{{#if (eq payments "stripe")}}
-import { stripeClient } from "@better-auth/stripe/client";
-{{/if}}
-{{#if (eq payments "dodo")}}
-import { dodopaymentsClient } from "@dodopayments/better-auth/client";
-{{/if}}
-{{#if (eq payments "creem")}}
-import { creemClient } from "@creem_io/better-auth/client";
-{{/if}}
-{{#if (eq payments "chargebee")}}
-import { chargebeeClient } from "@chargebee/better-auth/client";
-{{/if}}
-{{#if (eq payments "commet")}}
-import { commetClient } from "@commet/better-auth/client";
 {{/if}}
 {{#if (ne backend "self")}}
 import { ENV } from "../env{{#if (eq webDeploy "cloudflare")}}.public{{/if}}";
@@ -9842,28 +10462,10 @@ export const authClient = createAuthClient({
 {{#if (eq payments "polar")}}
   plugins: [polarClient()],
 {{/if}}
-{{#if (eq payments "stripe")}}
-  plugins: [stripeClient({ subscription: true })],
-{{/if}}
-{{#if (eq payments "dodo")}}
-  plugins: [dodopaymentsClient()],
-{{/if}}
-{{#if (eq payments "creem")}}
-  plugins: [creemClient()],
-{{/if}}
-{{#if (eq payments "chargebee")}}
-  plugins: [chargebeeClient({ subscription: true })],
-{{/if}}
-{{#if (eq payments "commet")}}
-  plugins: [commetClient()],
-{{/if}}
 });
 `],
   ["auth/better-auth/web/astro/src/pages/dashboard.astro.hbs", `---
 import Layout from "../layouts/Layout.astro";
-{{#if (and (ne payments "none") (ne payments "polar"))}}
-import PaymentActions from "../components/PaymentActions.astro";
-{{/if}}
 ---
 
 <Layout title="Dashboard - {{projectName}}">
@@ -9897,11 +10499,6 @@ import PaymentActions from "../components/PaymentActions.astro";
               <p class="text-white">Loading...</p>
             </div>
           </div>
-          {{else if (and (ne payments "none") (ne payments "polar"))}}
-          <div class="rounded-lg bg-neutral-800/50 p-4">
-            <p class="text-sm text-neutral-400 mb-2">Subscription</p>
-            <PaymentActions />
-          </div>
           {{/if}}
         </div>
       </div>
@@ -9921,9 +10518,6 @@ import PaymentActions from "../components/PaymentActions.astro";
   import { authClient } from "../lib/auth-client";
   {{#if (eq api "orpc")}}
   import { orpc } from "../lib/orpc";
-  {{/if}}
-  {{#if (and (ne payments "none") (ne payments "polar"))}}
-  import { checkout, getPaymentState, portal } from "../lib/payments";
   {{/if}}
 
   const dashboardContent = document.getElementById("dashboard-content")!;
@@ -9992,30 +10586,6 @@ import PaymentActions from "../components/PaymentActions.astro";
       } catch (e) {
         console.error("Failed to load subscription info", e);
       }
-      {{else if (and (ne payments "none") (ne payments "polar"))}}
-      try {
-        const paymentState = await getPaymentState();
-        const planLabel = document.getElementById("payment-plan-label");
-        const checkoutButton = document.getElementById("payment-checkout");
-        const portalButton = document.getElementById("payment-portal");
-        if (planLabel) {
-          planLabel.textContent = \`Plan: \${paymentState.planLabel}\`;
-        }
-        if (checkoutButton) {
-          checkoutButton.hidden = paymentState.isActive;
-          checkoutButton.addEventListener("click", () => {
-            void checkout();
-          });
-        }
-        if (portalButton) {
-          portalButton.hidden = !paymentState.isActive;
-          portalButton.addEventListener("click", () => {
-            void portal();
-          });
-        }
-      } catch (e) {
-        console.error("Failed to load payment info", e);
-      }
       {{/if}}
 
       loading.classList.add("hidden");
@@ -10062,6 +10632,11 @@ const emit = defineEmits(['switchToSignUp'])
 
 const toast = useToast()
 const loading = ref(false)
+{{#if (includes addons "turnstile")}}
+const turnstileToken = ref<string | null>(null)
+const turnstileResetKey = ref(0)
+const turnstileSiteKey = useRuntimeConfig().public.turnstileSiteKey
+{{/if}}
 
 const fields: AuthFormField[] = [
   {
@@ -10096,6 +10671,11 @@ async function onSubmit(event: FormSubmitEvent<Schema>) {
       {
         email: event.data.email,
         password: event.data.password,
+{{#if (includes addons "turnstile")}}
+        fetchOptions: turnstileToken.value
+          ? { headers: { "x-captcha-response": turnstileToken.value } }
+          : undefined,
+{{/if}}
       },
       {
         onSuccess: () => {
@@ -10104,6 +10684,10 @@ async function onSubmit(event: FormSubmitEvent<Schema>) {
         },
         onError: (error) => {
           toast.add({ title: 'Sign in failed', description: error.error.message })
+{{#if (includes addons "turnstile")}}
+          turnstileToken.value = null
+          turnstileResetKey.value += 1
+{{/if}}
         },
       },
     )
@@ -10123,7 +10707,7 @@ async function onSubmit(event: FormSubmitEvent<Schema>) {
         :fields="fields"
         title="Welcome Back"
         icon="i-lucide-log-in"
-        :submit="{ label: 'Sign In', loading }"
+        :submit="{ label: 'Sign In', loading{{#if (includes addons "turnstile")}}, disabled: !turnstileToken{{/if}} }"
         @submit="onSubmit"
       >
         <template #description>
@@ -10132,6 +10716,16 @@ async function onSubmit(event: FormSubmitEvent<Schema>) {
             Sign Up
           </ULink>
         </template>
+{{#if (includes addons "turnstile")}}
+        <template #footer>
+          <Turnstile
+            :site-key="turnstileSiteKey"
+            action="sign-in"
+            @update:token="(t) => (turnstileToken = t)"
+            :reset-key="turnstileResetKey"
+          />
+        </template>
+{{/if}}
       </UAuthForm>
     </UPageCard>
   </div>
@@ -10147,6 +10741,11 @@ const emit = defineEmits(['switchToSignIn'])
 
 const toast = useToast()
 const loading = ref(false)
+{{#if (includes addons "turnstile")}}
+const turnstileToken = ref<string | null>(null)
+const turnstileResetKey = ref(0)
+const turnstileSiteKey = useRuntimeConfig().public.turnstileSiteKey
+{{/if}}
 
 const fields: AuthFormField[] = [
   {
@@ -10191,6 +10790,11 @@ async function onSubmit(event: FormSubmitEvent<Schema>) {
         name: event.data.name,
         email: event.data.email,
         password: event.data.password,
+{{#if (includes addons "turnstile")}}
+        fetchOptions: turnstileToken.value
+          ? { headers: { "x-captcha-response": turnstileToken.value } }
+          : undefined,
+{{/if}}
       },
       {
         onSuccess: () => {
@@ -10199,6 +10803,10 @@ async function onSubmit(event: FormSubmitEvent<Schema>) {
         },
         onError: (error) => {
           toast.add({ title: 'Sign up failed', description: error.error.message })
+{{#if (includes addons "turnstile")}}
+          turnstileToken.value = null
+          turnstileResetKey.value += 1
+{{/if}}
         },
       },
     )
@@ -10218,7 +10826,7 @@ async function onSubmit(event: FormSubmitEvent<Schema>) {
         :fields="fields"
         title="Create Account"
         icon="i-lucide-user-plus"
-        :submit="{ label: 'Sign Up', loading }"
+        :submit="{ label: 'Sign Up', loading{{#if (includes addons "turnstile")}}, disabled: !turnstileToken{{/if}} }"
         @submit="onSubmit"
       >
         <template #description>
@@ -10227,6 +10835,16 @@ async function onSubmit(event: FormSubmitEvent<Schema>) {
             Sign In
           </ULink>
         </template>
+{{#if (includes addons "turnstile")}}
+        <template #footer>
+          <Turnstile
+            :site-key="turnstileSiteKey"
+            action="sign-up"
+            @update:token="(t) => (turnstileToken = t)"
+            :reset-key="turnstileResetKey"
+          />
+        </template>
+{{/if}}
       </UAuthForm>
     </UPageCard>
   </div>
@@ -10290,9 +10908,6 @@ const handleSignOut = async () => {
   ["auth/better-auth/web/nuxt/app/pages/dashboard.vue.hbs", `<script setup lang="ts">
 {{#if (eq payments "polar")}}
 import type { models } from "@polar-sh/sdk/2026-10";
-{{else if (and (ne payments "none") (ne payments "polar"))}}
-import PaymentActions from "~/components/PaymentActions.vue";
-import { usePayment } from "~/lib/payments";
 {{/if}}
 
 {{#if (eq api "orpc")}}
@@ -10309,8 +10924,6 @@ const { data: session } = await useAuthSession()
 
 {{#if (eq payments "polar")}}
 const customerState = ref<models.CustomerState | null>(null)
-{{else if (and (ne payments "none") (ne payments "polar"))}}
-const { state, isLoading, checkout, portal } = usePayment()
 {{/if}}
 
 {{#if (eq api "orpc")}}
@@ -10395,20 +11008,6 @@ const hasProSubscription = computed(() =>
           </UButton>
         </div>
       </UCard>
-      {{else if (and (ne payments "none") (ne payments "polar"))}}
-      <UCard>
-        <template #header>
-          <div class="font-medium">Subscription</div>
-        </template>
-
-        <PaymentActions
-          :is-active="state.isActive"
-          :plan-label="state.planLabel"
-          :pending="isLoading"
-          @checkout="checkout"
-          @portal="portal"
-        />
-      </UCard>
       {{/if}}
     </div>
   </UContainer>
@@ -10446,21 +11045,6 @@ import { localeFetch, localeHeader } from "@{{projectName}}/i18n/client";
 {{#if (eq payments "polar")}}
 import { polarClient } from "@polar-sh/better-auth/client";
 {{/if}}
-{{#if (eq payments "stripe")}}
-import { stripeClient } from "@better-auth/stripe/client";
-{{/if}}
-{{#if (eq payments "dodo")}}
-import { dodopaymentsClient } from "@dodopayments/better-auth/client";
-{{/if}}
-{{#if (eq payments "creem")}}
-import { creemClient } from "@creem_io/better-auth/client";
-{{/if}}
-{{#if (eq payments "chargebee")}}
-import { chargebeeClient } from "@chargebee/better-auth/client";
-{{/if}}
-{{#if (eq payments "commet")}}
-import { commetClient } from "@commet/better-auth/client";
-{{/if}}
 
 {{> getServerUrlSpaces}}
 
@@ -10495,21 +11079,6 @@ export default defineNuxtPlugin(() => {
     {{#if (eq payments "polar")}}
     plugins: [polarClient()],
     {{/if}}
-    {{#if (eq payments "stripe")}}
-    plugins: [stripeClient({ subscription: true })],
-    {{/if}}
-    {{#if (eq payments "dodo")}}
-    plugins: [dodopaymentsClient()],
-    {{/if}}
-    {{#if (eq payments "creem")}}
-    plugins: [creemClient()],
-    {{/if}}
-    {{#if (eq payments "chargebee")}}
-    plugins: [chargebeeClient({ subscription: true })],
-    {{/if}}
-    {{#if (eq payments "commet")}}
-    plugins: [commetClient()],
-    {{/if}}
   });
 
   return {
@@ -10525,21 +11094,6 @@ import { localeFetch } from "@{{projectName}}/i18n/client";
 {{/if}}
 {{#if (eq payments "polar")}}
 import { polarClient } from "@polar-sh/better-auth/client";
-{{/if}}
-{{#if (eq payments "stripe")}}
-import { stripeClient } from "@better-auth/stripe/client";
-{{/if}}
-{{#if (eq payments "dodo")}}
-import { dodopaymentsClient } from "@dodopayments/better-auth/client";
-{{/if}}
-{{#if (eq payments "creem")}}
-import { creemClient } from "@creem_io/better-auth/client";
-{{/if}}
-{{#if (eq payments "chargebee")}}
-import { chargebeeClient } from "@chargebee/better-auth/client";
-{{/if}}
-{{#if (eq payments "commet")}}
-import { commetClient } from "@commet/better-auth/client";
 {{/if}}
 {{#unless (eq backend "self")}}
 {{#unless (includes frontend "next")}}
@@ -10563,21 +11117,6 @@ export const authClient = createAuthClient({
 {{#if (eq payments "polar")}}
 	plugins: [polarClient()]
 {{/if}}
-{{#if (eq payments "stripe")}}
-	plugins: [stripeClient({ subscription: true })]
-{{/if}}
-{{#if (eq payments "dodo")}}
-	plugins: [dodopaymentsClient()]
-{{/if}}
-{{#if (eq payments "creem")}}
-	plugins: [creemClient()]
-{{/if}}
-{{#if (eq payments "chargebee")}}
-	plugins: [chargebeeClient({ subscription: true })]
-{{/if}}
-{{#if (eq payments "commet")}}
-	plugins: [commetClient()]
-{{/if}}
 });
 `],
   ["auth/better-auth/web/react/next/src/app/dashboard/dashboard.tsx.hbs", `"use client";
@@ -10587,9 +11126,6 @@ import type { models } from "@polar-sh/sdk/2026-10";
 
 {{#if (eq payments "polar")}}
 import { Button } from "@{{projectName}}/ui/components/button";
-{{else if (and (ne payments "none") (ne payments "polar"))}}
-import { PaymentActions } from "@/components/payment-actions";
-import { usePayment } from "@/lib/payments";
 {{/if}}
 import { authClient } from "@/lib/auth-client";
 {{#if (eq api "orpc")}}
@@ -10622,8 +11158,6 @@ export default function Dashboard({
 
 	{{#if (eq payments "polar")}}
 	const hasProSubscription = (customerState?.active_subscriptions?.length ?? 0) > 0;
-	{{else if (and (ne payments "none") (ne payments "polar"))}}
-	const { state, isLoading, checkout, portal } = usePayment();
 	{{/if}}
 
 	return (
@@ -10645,14 +11179,6 @@ export default function Dashboard({
 					Upgrade to Pro
 				</Button>
 			)}
-			{{else if (and (ne payments "none") (ne payments "polar"))}}
-			<PaymentActions
-				isActive={state.isActive}
-				planLabel={state.planLabel}
-				pending={isLoading}
-				onCheckout={checkout}
-				onPortal={portal}
-			/>
 			{{/if}}
 		</>
 	);
@@ -10679,8 +11205,6 @@ export default function DashboardPage() {
 		queryFn: async () => (await authClient.customer.state()).data,
 		enabled: Boolean(session?.user),
 	});
-{{else if (and (ne payments "none") (ne payments "polar"))}}
-	// Payment state is resolved inside the client dashboard component.
 {{/if}}
 
 	useEffect(() => {
@@ -10740,8 +11264,6 @@ export default async function DashboardPage() {
 			headers: await headers(),
 		},
 	});
-	{{else if (and (ne payments "none") (ne payments "polar"))}}
-	// Payment state is resolved inside the client dashboard component.
 	{{/if}}
 
 	return (
@@ -10780,6 +11302,10 @@ import { Button } from "@{{projectName}}/ui/components/button";
 import { Input } from "@{{projectName}}/ui/components/input";
 import { Label } from "@{{projectName}}/ui/components/label";
 import { useRouter } from "next/navigation";
+{{#if (includes addons "turnstile")}}
+import { useState } from "react";
+import { TurnstileWidget } from "./turnstile-widget";
+{{/if}}
 
 export default function SignInForm({
   onSwitchToSignUp,
@@ -10788,6 +11314,10 @@ export default function SignInForm({
 }) {
   const router = useRouter()
   const { isPending } = authClient.useSession();
+{{#if (includes addons "turnstile")}}
+  const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
+  const [turnstileResetKey, setTurnstileResetKey] = useState(0);
+{{/if}}
 
   const form = useForm({
     defaultValues: {
@@ -10799,6 +11329,9 @@ export default function SignInForm({
         {
           email: value.email,
           password: value.password,
+{{#if (includes addons "turnstile")}}
+          fetchOptions: turnstileToken ? { headers: { "x-captcha-response": turnstileToken } } : undefined,
+{{/if}}
         },
         {
           onSuccess: () => {
@@ -10807,6 +11340,10 @@ export default function SignInForm({
           },
           onError: (error) => {
             toast.error(error.error.message || error.error.statusText);
+{{#if (includes addons "turnstile")}}
+            setTurnstileToken(null);
+            setTurnstileResetKey((key) => key + 1);
+{{/if}}
           },
         },
       );
@@ -10881,12 +11418,24 @@ export default function SignInForm({
           </form.Field>
         </div>
 
+{{#if (includes addons "turnstile")}}
+        <TurnstileWidget
+          siteKey={process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY!}
+          action="sign-in"
+          onToken={setTurnstileToken}
+          resetKey={turnstileResetKey}
+        />
+{{/if}}
         <form.Subscribe selector={(state) => ({ canSubmit: state.canSubmit, isSubmitting: state.isSubmitting })}>
           {({ canSubmit, isSubmitting }) => (
             <Button
               type="submit"
               className="w-full"
+{{#if (includes addons "turnstile")}}
+              disabled={!canSubmit || isSubmitting || !turnstileToken}
+{{else}}
               disabled={!canSubmit || isSubmitting}
+{{/if}}
             >
               {isSubmitting ? "Submitting..." : "Sign In"}
             </Button>
@@ -10916,6 +11465,10 @@ import { Button } from "@{{projectName}}/ui/components/button";
 import { Input } from "@{{projectName}}/ui/components/input";
 import { Label } from "@{{projectName}}/ui/components/label";
 import { useRouter } from "next/navigation";
+{{#if (includes addons "turnstile")}}
+import { useState } from "react";
+import { TurnstileWidget } from "./turnstile-widget";
+{{/if}}
 
 export default function SignUpForm({
   onSwitchToSignIn,
@@ -10924,6 +11477,10 @@ export default function SignUpForm({
 }) {
   const router = useRouter();
   const { isPending } = authClient.useSession();
+{{#if (includes addons "turnstile")}}
+  const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
+  const [turnstileResetKey, setTurnstileResetKey] = useState(0);
+{{/if}}
 
   const form = useForm({
     defaultValues: {
@@ -10937,6 +11494,9 @@ export default function SignUpForm({
           email: value.email,
           password: value.password,
           name: value.name,
+{{#if (includes addons "turnstile")}}
+          fetchOptions: turnstileToken ? { headers: { "x-captcha-response": turnstileToken } } : undefined,
+{{/if}}
         },
         {
           onSuccess: () => {
@@ -10945,6 +11505,10 @@ export default function SignUpForm({
           },
           onError: (error) => {
             toast.error(error.error.message || error.error.statusText);
+{{#if (includes addons "turnstile")}}
+            setTurnstileToken(null);
+            setTurnstileResetKey((key) => key + 1);
+{{/if}}
           },
         },
       );
@@ -11042,12 +11606,24 @@ export default function SignUpForm({
           </form.Field>
         </div>
 
+{{#if (includes addons "turnstile")}}
+        <TurnstileWidget
+          siteKey={process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY!}
+          action="sign-up"
+          onToken={setTurnstileToken}
+          resetKey={turnstileResetKey}
+        />
+{{/if}}
         <form.Subscribe selector={(state) => ({ canSubmit: state.canSubmit, isSubmitting: state.isSubmitting })}>
           {({ canSubmit, isSubmitting }) => (
             <Button
               type="submit"
               className="w-full"
+{{#if (includes addons "turnstile")}}
+              disabled={!canSubmit || isSubmitting || !turnstileToken}
+{{else}}
               disabled={!canSubmit || isSubmitting}
+{{/if}}
             >
               {isSubmitting ? "Submitting..." : "Sign Up"}
             </Button>
@@ -11140,6 +11716,10 @@ import Loader from "./loader";
 import { Button } from "@{{projectName}}/ui/components/button";
 import { Input } from "@{{projectName}}/ui/components/input";
 import { Label } from "@{{projectName}}/ui/components/label";
+{{#if (includes addons "turnstile")}}
+import { useState } from "react";
+import { TurnstileWidget } from "./turnstile-widget";
+{{/if}}
 
 export default function SignInForm({
   onSwitchToSignUp,
@@ -11148,6 +11728,10 @@ export default function SignInForm({
 }) {
   const navigate = useNavigate();
   const { isPending, refetch } = authClient.useSession();
+{{#if (includes addons "turnstile")}}
+  const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
+  const [turnstileResetKey, setTurnstileResetKey] = useState(0);
+{{/if}}
 
   const form = useForm({
     defaultValues: {
@@ -11159,6 +11743,9 @@ export default function SignInForm({
         {
           email: value.email,
           password: value.password,
+{{#if (includes addons "turnstile")}}
+          fetchOptions: turnstileToken ? { headers: { "x-captcha-response": turnstileToken } } : undefined,
+{{/if}}
         },
         {
           onSuccess: async () => {
@@ -11168,6 +11755,10 @@ export default function SignInForm({
           },
           onError: (error) => {
             toast.error(error.error.message || error.error.statusText);
+{{#if (includes addons "turnstile")}}
+            setTurnstileToken(null);
+            setTurnstileResetKey((key) => key + 1);
+{{/if}}
           },
         }
       );
@@ -11242,12 +11833,24 @@ export default function SignInForm({
           </form.Field>
         </div>
 
+{{#if (includes addons "turnstile")}}
+        <TurnstileWidget
+          siteKey={import.meta.env.VITE_TURNSTILE_SITE_KEY}
+          action="sign-in"
+          onToken={setTurnstileToken}
+          resetKey={turnstileResetKey}
+        />
+{{/if}}
         <form.Subscribe selector={(state) => ({ canSubmit: state.canSubmit, isSubmitting: state.isSubmitting })}>
           {({ canSubmit, isSubmitting }) => (
             <Button
               type="submit"
               className="w-full"
+{{#if (includes addons "turnstile")}}
+              disabled={!canSubmit || isSubmitting || !turnstileToken}
+{{else}}
               disabled={!canSubmit || isSubmitting}
+{{/if}}
             >
               {isSubmitting ? "Submitting..." : "Sign In"}
             </Button>
@@ -11277,6 +11880,10 @@ import Loader from "./loader";
 import { Button } from "@{{projectName}}/ui/components/button";
 import { Input } from "@{{projectName}}/ui/components/input";
 import { Label } from "@{{projectName}}/ui/components/label";
+{{#if (includes addons "turnstile")}}
+import { useState } from "react";
+import { TurnstileWidget } from "./turnstile-widget";
+{{/if}}
 
 export default function SignUpForm({
   onSwitchToSignIn,
@@ -11285,6 +11892,10 @@ export default function SignUpForm({
 }) {
   const navigate = useNavigate();
   const { isPending, refetch } = authClient.useSession();
+{{#if (includes addons "turnstile")}}
+  const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
+  const [turnstileResetKey, setTurnstileResetKey] = useState(0);
+{{/if}}
 
   const form = useForm({
     defaultValues: {
@@ -11298,6 +11909,9 @@ export default function SignUpForm({
           email: value.email,
           password: value.password,
           name: value.name,
+{{#if (includes addons "turnstile")}}
+          fetchOptions: turnstileToken ? { headers: { "x-captcha-response": turnstileToken } } : undefined,
+{{/if}}
         },
         {
           onSuccess: async () => {
@@ -11307,6 +11921,10 @@ export default function SignUpForm({
           },
           onError: (error) => {
             toast.error(error.error.message || error.error.statusText);
+{{#if (includes addons "turnstile")}}
+            setTurnstileToken(null);
+            setTurnstileResetKey((key) => key + 1);
+{{/if}}
           },
         }
       );
@@ -11404,12 +12022,24 @@ export default function SignUpForm({
           </form.Field>
         </div>
 
+{{#if (includes addons "turnstile")}}
+        <TurnstileWidget
+          siteKey={import.meta.env.VITE_TURNSTILE_SITE_KEY}
+          action="sign-up"
+          onToken={setTurnstileToken}
+          resetKey={turnstileResetKey}
+        />
+{{/if}}
         <form.Subscribe selector={(state) => ({ canSubmit: state.canSubmit, isSubmitting: state.isSubmitting })}>
           {({ canSubmit, isSubmitting }) => (
             <Button
               type="submit"
               className="w-full"
+{{#if (includes addons "turnstile")}}
+              disabled={!canSubmit || isSubmitting || !turnstileToken}
+{{else}}
               disabled={!canSubmit || isSubmitting}
+{{/if}}
             >
               {isSubmitting ? "Submitting..." : "Sign Up"}
             </Button>
@@ -11494,9 +12124,6 @@ export default function UserMenu() {
 `],
   ["auth/better-auth/web/react/react-router/src/routes/dashboard.tsx.hbs", `{{#if (eq payments "polar")}}
 import { Button } from "@{{projectName}}/ui/components/button";
-{{else if (and (ne payments "none") (ne payments "polar"))}}
-import { PaymentActions } from "@/components/payment-actions";
-import { usePayment } from "@/lib/payments";
 {{/if}}
 import { authClient } from "@/lib/auth-client";
 {{#if (eq api "orpc")}}
@@ -11540,11 +12167,6 @@ export function HydrateFallback() {
 {{/unless}}
 export default function Dashboard({ loaderData }: Route.ComponentProps) {
   const { user{{#if (eq payments "polar")}}, customerState{{/if}} } = loaderData;
-{{#if (eq payments "polar")}}
-  const hasProSubscription = (customerState?.activeSubscriptions?.length ?? 0) > 0;
-{{else if (and (ne payments "none") (ne payments "polar"))}}
-  const { state, isLoading, checkout, portal } = usePayment();
-{{/if}}
 {{#if (eq api "orpc")}}
   const privateData = useQuery(orpc.privateData.queryOptions());
 {{/if}}
@@ -11574,14 +12196,6 @@ export default function Dashboard({ loaderData }: Route.ComponentProps) {
           Upgrade to Pro
         </Button>
       )}
-      {{else if (and (ne payments "none") (ne payments "polar"))}}
-      <PaymentActions
-        isActive={state.isActive}
-        planLabel={state.planLabel}
-        pending={isLoading}
-        onCheckout={checkout}
-        onPortal={portal}
-      />
       {{/if}}
     </div>
   );
@@ -11610,12 +12224,20 @@ import Loader from "./loader";
 import { Button } from "@{{projectName}}/ui/components/button";
 import { Input } from "@{{projectName}}/ui/components/input";
 import { Label } from "@{{projectName}}/ui/components/label";
+{{#if (includes addons "turnstile")}}
+import { useState } from "react";
+import { TurnstileWidget } from "./turnstile-widget";
+{{/if}}
 
 export default function SignInForm({ onSwitchToSignUp }: { onSwitchToSignUp: () => void }) {
   const navigate = useNavigate({
     from: "/",
   });
   const { isPending } = authClient.useSession();
+{{#if (includes addons "turnstile")}}
+  const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
+  const [turnstileResetKey, setTurnstileResetKey] = useState(0);
+{{/if}}
 
   const form = useForm({
     defaultValues: {
@@ -11627,6 +12249,9 @@ export default function SignInForm({ onSwitchToSignUp }: { onSwitchToSignUp: () 
         {
           email: value.email,
           password: value.password,
+{{#if (includes addons "turnstile")}}
+          fetchOptions: turnstileToken ? { headers: { "x-captcha-response": turnstileToken } } : undefined,
+{{/if}}
         },
         {
           onSuccess: () => {
@@ -11637,6 +12262,10 @@ export default function SignInForm({ onSwitchToSignUp }: { onSwitchToSignUp: () 
           },
           onError: (error) => {
             toast.error(error.error.message || error.error.statusText);
+{{#if (includes addons "turnstile")}}
+            setTurnstileToken(null);
+            setTurnstileResetKey((key) => key + 1);
+{{/if}}
           },
         },
       );
@@ -11711,12 +12340,24 @@ export default function SignInForm({ onSwitchToSignUp }: { onSwitchToSignUp: () 
           </form.Field>
         </div>
 
+{{#if (includes addons "turnstile")}}
+        <TurnstileWidget
+          siteKey={import.meta.env.VITE_TURNSTILE_SITE_KEY}
+          action="sign-in"
+          onToken={setTurnstileToken}
+          resetKey={turnstileResetKey}
+        />
+{{/if}}
         <form.Subscribe selector={(state) => ({ canSubmit: state.canSubmit, isSubmitting: state.isSubmitting })}>
           {({ canSubmit, isSubmitting }) => (
             <Button
               type="submit"
               className="w-full"
+{{#if (includes addons "turnstile")}}
+              disabled={!canSubmit || isSubmitting || !turnstileToken}
+{{else}}
               disabled={!canSubmit || isSubmitting}
+{{/if}}
             >
               {isSubmitting ? "Submitting..." : "Sign In"}
             </Button>
@@ -11746,12 +12387,20 @@ import Loader from "./loader";
 import { Button } from "@{{projectName}}/ui/components/button";
 import { Input } from "@{{projectName}}/ui/components/input";
 import { Label } from "@{{projectName}}/ui/components/label";
+{{#if (includes addons "turnstile")}}
+import { useState } from "react";
+import { TurnstileWidget } from "./turnstile-widget";
+{{/if}}
 
 export default function SignUpForm({ onSwitchToSignIn }: { onSwitchToSignIn: () => void }) {
   const navigate = useNavigate({
     from: "/",
   });
   const { isPending } = authClient.useSession();
+{{#if (includes addons "turnstile")}}
+  const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
+  const [turnstileResetKey, setTurnstileResetKey] = useState(0);
+{{/if}}
 
   const form = useForm({
     defaultValues: {
@@ -11765,6 +12414,9 @@ export default function SignUpForm({ onSwitchToSignIn }: { onSwitchToSignIn: () 
           email: value.email,
           password: value.password,
           name: value.name,
+{{#if (includes addons "turnstile")}}
+          fetchOptions: turnstileToken ? { headers: { "x-captcha-response": turnstileToken } } : undefined,
+{{/if}}
         },
         {
           onSuccess: () => {
@@ -11775,6 +12427,10 @@ export default function SignUpForm({ onSwitchToSignIn }: { onSwitchToSignIn: () 
           },
           onError: (error) => {
             toast.error(error.error.message || error.error.statusText);
+{{#if (includes addons "turnstile")}}
+            setTurnstileToken(null);
+            setTurnstileResetKey((key) => key + 1);
+{{/if}}
           },
         },
       );
@@ -11872,12 +12528,24 @@ export default function SignUpForm({ onSwitchToSignIn }: { onSwitchToSignIn: () 
           </form.Field>
         </div>
 
+{{#if (includes addons "turnstile")}}
+        <TurnstileWidget
+          siteKey={import.meta.env.VITE_TURNSTILE_SITE_KEY}
+          action="sign-up"
+          onToken={setTurnstileToken}
+          resetKey={turnstileResetKey}
+        />
+{{/if}}
         <form.Subscribe selector={(state) => ({ canSubmit: state.canSubmit, isSubmitting: state.isSubmitting })}>
           {({ canSubmit, isSubmitting }) => (
             <Button
               type="submit"
               className="w-full"
+{{#if (includes addons "turnstile")}}
+              disabled={!canSubmit || isSubmitting || !turnstileToken}
+{{else}}
               disabled={!canSubmit || isSubmitting}
+{{/if}}
             >
               {isSubmitting ? "Submitting..." : "Sign Up"}
             </Button>
@@ -11965,9 +12633,6 @@ export default function UserMenu() {
   ["auth/better-auth/web/react/tanstack-router/src/routes/_auth/dashboard.tsx.hbs", `{{#if (eq payments "polar")}}
 import { Button } from "@{{projectName}}/ui/components/button";
 import { authClient } from "@/lib/auth-client";
-{{else if (and (ne payments "none") (ne payments "polar"))}}
-import { PaymentActions } from "@/components/payment-actions";
-import { usePayment } from "@/lib/payments";
 {{/if}}
 {{#if (eq api "orpc")}}
 import { orpc } from "@/utils/orpc";
@@ -11996,8 +12661,6 @@ function RouteComponent() {
 
 	{{#if (eq payments "polar")}}
 	const hasProSubscription = (customerState?.active_subscriptions?.length ?? 0) > 0;
-	{{else if (and (ne payments "none") (ne payments "polar"))}}
-	const { state, isLoading, checkout, portal } = usePayment();
 	{{/if}}
 
 	return (
@@ -12018,14 +12681,6 @@ function RouteComponent() {
 					Upgrade to Pro
 				</Button>
 			)}
-			{{else if (and (ne payments "none") (ne payments "polar"))}}
-			<PaymentActions
-				isActive={state.isActive}
-				planLabel={state.planLabel}
-				pending={isLoading}
-				onCheckout={checkout}
-				onPortal={portal}
-			/>
 			{{/if}}
 		</div>
 	);
@@ -12046,8 +12701,6 @@ export const Route = createFileRoute("/_auth")({
 		{{#if (eq payments "polar")}}
 		const { data: customerState } = await authClient.customer.state();
 		return { session, customerState };
-		{{else if (and (ne payments "none") (ne payments "polar"))}}
-		return { session };
 		{{else}}
 		return { session };
 		{{/if}}
@@ -12086,12 +12739,20 @@ import Loader from "./loader";
 import { Button } from "@{{projectName}}/ui/components/button";
 import { Input } from "@{{projectName}}/ui/components/input";
 import { Label } from "@{{projectName}}/ui/components/label";
+{{#if (includes addons "turnstile")}}
+import { useState } from "react";
+import { TurnstileWidget } from "./turnstile-widget";
+{{/if}}
 
 export default function SignInForm({ onSwitchToSignUp }: { onSwitchToSignUp: () => void }) {
   const navigate = useNavigate({
     from: "/",
   });
   const { isPending } = authClient.useSession();
+{{#if (includes addons "turnstile")}}
+  const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
+  const [turnstileResetKey, setTurnstileResetKey] = useState(0);
+{{/if}}
 
   const form = useForm({
     defaultValues: {
@@ -12103,6 +12764,9 @@ export default function SignInForm({ onSwitchToSignUp }: { onSwitchToSignUp: () 
         {
           email: value.email,
           password: value.password,
+{{#if (includes addons "turnstile")}}
+          fetchOptions: turnstileToken ? { headers: { "x-captcha-response": turnstileToken } } : undefined,
+{{/if}}
         },
         {
           onSuccess: () => {
@@ -12113,6 +12777,10 @@ export default function SignInForm({ onSwitchToSignUp }: { onSwitchToSignUp: () 
           },
           onError: (error) => {
             toast.error(error.error.message || error.error.statusText);
+{{#if (includes addons "turnstile")}}
+            setTurnstileToken(null);
+            setTurnstileResetKey((key) => key + 1);
+{{/if}}
           },
         },
       );
@@ -12187,12 +12855,24 @@ export default function SignInForm({ onSwitchToSignUp }: { onSwitchToSignUp: () 
           </form.Field>
         </div>
 
+{{#if (includes addons "turnstile")}}
+        <TurnstileWidget
+          siteKey={import.meta.env.VITE_TURNSTILE_SITE_KEY}
+          action="sign-in"
+          onToken={setTurnstileToken}
+          resetKey={turnstileResetKey}
+        />
+{{/if}}
         <form.Subscribe selector={(state) => ({ canSubmit: state.canSubmit, isSubmitting: state.isSubmitting })}>
           {({ canSubmit, isSubmitting }) => (
             <Button
               type="submit"
               className="w-full"
+{{#if (includes addons "turnstile")}}
+              disabled={!canSubmit || isSubmitting || !turnstileToken}
+{{else}}
               disabled={!canSubmit || isSubmitting}
+{{/if}}
             >
               {isSubmitting ? "Submitting..." : "Sign In"}
             </Button>
@@ -12222,12 +12902,20 @@ import Loader from "./loader";
 import { Button } from "@{{projectName}}/ui/components/button";
 import { Input } from "@{{projectName}}/ui/components/input";
 import { Label } from "@{{projectName}}/ui/components/label";
+{{#if (includes addons "turnstile")}}
+import { useState } from "react";
+import { TurnstileWidget } from "./turnstile-widget";
+{{/if}}
 
 export default function SignUpForm({ onSwitchToSignIn }: { onSwitchToSignIn: () => void }) {
   const navigate = useNavigate({
     from: "/",
   });
   const { isPending } = authClient.useSession();
+{{#if (includes addons "turnstile")}}
+  const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
+  const [turnstileResetKey, setTurnstileResetKey] = useState(0);
+{{/if}}
 
   const form = useForm({
     defaultValues: {
@@ -12241,6 +12929,9 @@ export default function SignUpForm({ onSwitchToSignIn }: { onSwitchToSignIn: () 
           email: value.email,
           password: value.password,
           name: value.name,
+{{#if (includes addons "turnstile")}}
+          fetchOptions: turnstileToken ? { headers: { "x-captcha-response": turnstileToken } } : undefined,
+{{/if}}
         },
         {
           onSuccess: () => {
@@ -12251,6 +12942,10 @@ export default function SignUpForm({ onSwitchToSignIn }: { onSwitchToSignIn: () 
           },
           onError: (error) => {
             toast.error(error.error.message || error.error.statusText);
+{{#if (includes addons "turnstile")}}
+            setTurnstileToken(null);
+            setTurnstileResetKey((key) => key + 1);
+{{/if}}
           },
         },
       );
@@ -12348,12 +13043,24 @@ export default function SignUpForm({ onSwitchToSignIn }: { onSwitchToSignIn: () 
           </form.Field>
         </div>
 
+{{#if (includes addons "turnstile")}}
+        <TurnstileWidget
+          siteKey={import.meta.env.VITE_TURNSTILE_SITE_KEY}
+          action="sign-up"
+          onToken={setTurnstileToken}
+          resetKey={turnstileResetKey}
+        />
+{{/if}}
         <form.Subscribe selector={(state) => ({ canSubmit: state.canSubmit, isSubmitting: state.isSubmitting })}>
           {({ canSubmit, isSubmitting }) => (
             <Button
               type="submit"
               className="w-full"
+{{#if (includes addons "turnstile")}}
+              disabled={!canSubmit || isSubmitting || !turnstileToken}
+{{else}}
               disabled={!canSubmit || isSubmitting}
+{{/if}}
             >
               {isSubmitting ? "Submitting..." : "Sign Up"}
             </Button>
@@ -12483,9 +13190,6 @@ export const authMiddleware = createMiddleware().server(
   ["auth/better-auth/web/react/tanstack-start/src/routes/_auth/dashboard.tsx.hbs", `{{#if (eq payments "polar") }}
 import { Button } from "@{{projectName}}/ui/components/button";
 import { authClient } from "@/lib/auth-client";
-{{else if (and (ne payments "none") (ne payments "polar"))}}
-import { PaymentActions } from "@/components/payment-actions";
-import { usePayment } from "@/lib/payments";
 {{/if}}
 {{#if (eq api "trpc") }}
 import { useTRPC } from "@/utils/trpc";
@@ -12510,12 +13214,6 @@ function RouteComponent() {
   {{/if}}
   {{#if (eq api "orpc") }}
   const privateData = useQuery(orpc.privateData.queryOptions());
-  {{/if}}
-
-  {{#if (eq payments "polar") }}
-  const hasProSubscription = (customerState?.active_subscriptions?.length ?? 0) > 0;
-  {{else if (and (ne payments "none") (ne payments "polar"))}}
-  const { state, isLoading, checkout, portal } = usePayment();
   {{/if}}
 
   return (
@@ -12550,14 +13248,6 @@ function RouteComponent() {
           Upgrade to Pro
         </Button>
       )}
-      {{else if (and (ne payments "none") (ne payments "polar"))}}
-      <PaymentActions
-        isActive={state.isActive}
-        planLabel={state.planLabel}
-        pending={isLoading}
-        onCheckout={checkout}
-        onPortal={portal}
-      />
       {{/if}}
     </div>
   );
@@ -12587,10 +13277,8 @@ export const Route = createFileRoute("/_auth")({
       });
     }
     {{#if (eq payments "polar") }}
-    const customerState = await getPayment();
-    return { session, customerState };
-    {{else if (and (ne payments "none") (ne payments "polar"))}}
-    return { session };
+    const hasProSubscription = await getPayment();
+    return { session, hasProSubscription };
     {{else}}
     return { session };
     {{/if}}
@@ -12603,9 +13291,8 @@ export const Route = createFileRoute("/_auth")({
     }
     {{#if (eq payments "polar") }}
     const { data: customerState } = await authClient.customer.state();
-    return { session, customerState };
-    {{else if (and (ne payments "none") (ne payments "polar"))}}
-    return { session };
+    const hasProSubscription = (customerState?.active_subscriptions.length ?? 0) > 0;
+    return { session, hasProSubscription };
     {{else}}
     return { session };
     {{/if}}
@@ -12646,7 +13333,8 @@ function RouteComponent() {
 }
 `],
   ["auth/better-auth/web/solid/src/components/sign-in-form.tsx.hbs", `import { useNavigate } from "@solidjs/router";
-import { createSignal, onSettled, Show } from "solid-js";
+import { createSignal, onSettled, Show } from "solid-js";{{#if (includes addons "turnstile")}}
+import Turnstile from "./Turnstile";{{/if}}
 import { authClient } from "~/lib/auth-client";
 import z from "zod";
 
@@ -12662,7 +13350,10 @@ export default function SignInForm({ onSwitchToSignUp }: { onSwitchToSignUp: () 
   const [hydrated, setHydrated] = createSignal(false);
   onSettled(() => {
     setHydrated(true);
-  });
+  });{{#if (includes addons "turnstile")}}
+
+  const [turnstileToken, setTurnstileToken] = createSignal<string | null>(null);
+  const [turnstileResetKey, setTurnstileResetKey] = createSignal(0);{{/if}}
 
   const submit = async (event: SubmitEvent & { currentTarget: HTMLFormElement }) => {
     event.preventDefault();
@@ -12673,9 +13364,16 @@ export default function SignInForm({ onSwitchToSignUp }: { onSwitchToSignUp: () 
     }
 
     setIsSubmitting(true);
-    setError();
+    setError();{{#if (includes addons "turnstile")}}
+    const captchaToken = turnstileToken();{{/if}}
     try {
-      await authClient.signIn.email(result.data, {
+      await authClient.signIn.email({{#if (includes addons "turnstile")}}
+        {
+          ...result.data,
+          fetchOptions: captchaToken
+            ? { headers: { "x-captcha-response": captchaToken } }
+            : undefined,
+        }, {{else}}result.data, {{/if}}{
         onSuccess: async () => {
           await authClient.useSession.get().refetch();
           const session = authClient.useSession.get();
@@ -12686,7 +13384,9 @@ export default function SignInForm({ onSwitchToSignUp }: { onSwitchToSignUp: () 
           navigate("/dashboard");
         },
         onError: ({ error }) => {
-          setError(error.message);
+          setError(error.message);{{#if (includes addons "turnstile")}}
+          setTurnstileToken(null);
+          setTurnstileResetKey((key) => key + 1);{{/if}}
         },
       });
     } finally {
@@ -12713,11 +13413,17 @@ export default function SignInForm({ onSwitchToSignUp }: { onSwitchToSignUp: () 
             class="w-full rounded border p-2"
           />
         </div>
-        <Show when={error()}>{(message) => <p class="text-sm text-red-600">{message()}</p>}</Show>
+        <Show when={error()}>{(message) => <p class="text-sm text-red-600">{message()}</p>}</Show>{{#if (includes addons "turnstile")}}
+        <Turnstile
+          siteKey={import.meta.env.VITE_TURNSTILE_SITE_KEY}
+          action="sign-in"
+          onToken={setTurnstileToken}
+          resetKey={turnstileResetKey()}
+        />{{/if}}
         <button
           type="submit"
           class="w-full rounded bg-indigo-600 p-2 text-white hover:bg-indigo-700 disabled:opacity-50"
-          disabled={!hydrated() || isSubmitting()}
+          disabled={{#if (includes addons "turnstile")}}{!hydrated() || isSubmitting() || !turnstileToken()}{{else}}{!hydrated() || isSubmitting()}{{/if}}
         >
           {isSubmitting() ? "Submitting..." : "Sign In"}
         </button>
@@ -12736,7 +13442,8 @@ export default function SignInForm({ onSwitchToSignUp }: { onSwitchToSignUp: () 
 }
 `],
   ["auth/better-auth/web/solid/src/components/sign-up-form.tsx.hbs", `import { useNavigate } from "@solidjs/router";
-import { createSignal, onSettled, Show } from "solid-js";
+import { createSignal, onSettled, Show } from "solid-js";{{#if (includes addons "turnstile")}}
+import Turnstile from "./Turnstile";{{/if}}
 import { authClient } from "~/lib/auth-client";
 import z from "zod";
 
@@ -12753,7 +13460,10 @@ export default function SignUpForm({ onSwitchToSignIn }: { onSwitchToSignIn: () 
   const [hydrated, setHydrated] = createSignal(false);
   onSettled(() => {
     setHydrated(true);
-  });
+  });{{#if (includes addons "turnstile")}}
+
+  const [turnstileToken, setTurnstileToken] = createSignal<string | null>(null);
+  const [turnstileResetKey, setTurnstileResetKey] = createSignal(0);{{/if}}
 
   const submit = async (event: SubmitEvent & { currentTarget: HTMLFormElement }) => {
     event.preventDefault();
@@ -12764,9 +13474,16 @@ export default function SignUpForm({ onSwitchToSignIn }: { onSwitchToSignIn: () 
     }
 
     setIsSubmitting(true);
-    setError();
+    setError();{{#if (includes addons "turnstile")}}
+    const captchaToken = turnstileToken();{{/if}}
     try {
-      await authClient.signUp.email(result.data, {
+      await authClient.signUp.email({{#if (includes addons "turnstile")}}
+        {
+          ...result.data,
+          fetchOptions: captchaToken
+            ? { headers: { "x-captcha-response": captchaToken } }
+            : undefined,
+        }, {{else}}result.data, {{/if}}{
         onSuccess: async () => {
           await authClient.useSession.get().refetch();
           const session = authClient.useSession.get();
@@ -12777,7 +13494,9 @@ export default function SignUpForm({ onSwitchToSignIn }: { onSwitchToSignIn: () 
           navigate("/dashboard");
         },
         onError: ({ error }) => {
-          setError(error.message);
+          setError(error.message);{{#if (includes addons "turnstile")}}
+          setTurnstileToken(null);
+          setTurnstileResetKey((key) => key + 1);{{/if}}
         },
       });
     } finally {
@@ -12808,11 +13527,17 @@ export default function SignUpForm({ onSwitchToSignIn }: { onSwitchToSignIn: () 
             class="w-full rounded border p-2"
           />
         </div>
-        <Show when={error()}>{(message) => <p class="text-sm text-red-600">{message()}</p>}</Show>
+        <Show when={error()}>{(message) => <p class="text-sm text-red-600">{message()}</p>}</Show>{{#if (includes addons "turnstile")}}
+        <Turnstile
+          siteKey={import.meta.env.VITE_TURNSTILE_SITE_KEY}
+          action="sign-up"
+          onToken={setTurnstileToken}
+          resetKey={turnstileResetKey()}
+        />{{/if}}
         <button
           type="submit"
           class="w-full rounded bg-indigo-600 p-2 text-white hover:bg-indigo-700 disabled:opacity-50"
-          disabled={!hydrated() || isSubmitting()}
+          disabled={{#if (includes addons "turnstile")}}{!hydrated() || isSubmitting() || !turnstileToken()}{{else}}{!hydrated() || isSubmitting()}{{/if}}
         >
           {isSubmitting() ? "Submitting..." : "Sign Up"}
         </button>
@@ -12915,10 +13640,6 @@ import {
 	Show,
 } from "solid-js";
 import { {{#if (eq payments "polar")}}authClient, {{/if}}useSession } from "~/lib/auth-client";
-{{#if (and (ne payments "none") (ne payments "polar"))}}
-import { PaymentActions } from "~/components/payment-actions";
-import { usePayment } from "~/lib/payments";
-{{/if}}
 
 export default function Dashboard() {
 	const navigate = useNavigate();
@@ -12928,8 +13649,6 @@ export default function Dashboard() {
 		if (!session().data?.user.id) return;
 		return (await authClient.customer.state()).data;
 	});
-	{{else if (and (ne payments "none") (ne payments "polar"))}}
-	const { state, isLoading, checkout, portal } = usePayment();
 	{{/if}}
 
 	createEffect(
@@ -12967,14 +13686,6 @@ export default function Dashboard() {
 					Upgrade to Pro
 				</button>
 			)}
-			{{else if (and (ne payments "none") (ne payments "polar"))}}
-			<PaymentActions
-				isActive={state().isActive}
-				planLabel={state().planLabel}
-				pending={isLoading()}
-				onCheckout={checkout}
-				onPortal={portal}
-			/>
 			{{/if}}
 			</div>
 		</Show>
@@ -13012,7 +13723,9 @@ export default function Login() {
 	import { onMount } from 'svelte';
 	import { z } from 'zod';
 	import { authClient } from '#lib/auth-client.ts';
-	import { goto } from '$app/navigation';
+	import { goto } from '$app/navigation';{{#if (includes addons "turnstile")}}
+	import { PUBLIC_TURNSTILE_SITE_KEY } from '$env/static/public';
+	import Turnstile from './Turnstile.svelte';{{/if}}
 
 	const session = authClient.useSession();
 	let mounted = $state(false);
@@ -13020,7 +13733,10 @@ export default function Login() {
 		mounted = true;
 	});
 
-	let { switchToSignUp }: { switchToSignUp: () => void } = $props();
+	let { switchToSignUp }: { switchToSignUp: () => void } = $props();{{#if (includes addons "turnstile")}}
+
+	let turnstileToken = $state<string | null>(null);
+	let turnstileResetKey = $state(0);{{/if}}
 
 	const validationSchema = z.object({
 		email: z.email('Invalid email address'),
@@ -13030,15 +13746,24 @@ export default function Login() {
 	const form = createForm(() => ({
 		defaultValues: { email: '', password: '' },
 		onSubmit: async ({ value }) => {
-				await authClient.signIn.email(
-					{ email: value.email, password: value.password },
+				await authClient.signIn.email({{#if (includes addons "turnstile")}}
+					{
+						email: value.email,
+						password: value.password,
+						fetchOptions: turnstileToken
+							? { headers: { 'x-captcha-response': turnstileToken } }
+							: undefined,
+					},{{else}}
+					{ email: value.email, password: value.password },{{/if}}
 					{
 						onSuccess: async () => {
 							await $session.refetch();
 							await goto('/dashboard');
 						},
 						onError: (error) => {
-							console.log(error.error.message || 'Sign in failed. Please try again.');
+							console.log(error.error.message || 'Sign in failed. Please try again.');{{#if (includes addons "turnstile")}}
+							turnstileToken = null;
+							turnstileResetKey += 1;{{/if}}
 						},
 					}
 				);
@@ -13107,11 +13832,18 @@ export default function Login() {
 						{/if}
 					</div>
 				{/snippet}
-			</form.Field>
+			</form.Field>{{#if (includes addons "turnstile")}}
+
+			<Turnstile
+				siteKey={PUBLIC_TURNSTILE_SITE_KEY}
+				action="sign-in"
+				onToken={(t) => (turnstileToken = t)}
+				resetKey={turnstileResetKey}
+			/>{{/if}}
 
 			<form.Subscribe selector={(state: typeof form.state): SubmitState => ({ canSubmit: state.canSubmit, isSubmitting: state.isSubmitting })}>
 				{#snippet children(state: SubmitState)}
-					<button type="submit" class="w-full" disabled={!state.canSubmit || state.isSubmitting}>
+					<button type="submit" class="w-full" disabled={{#if (includes addons "turnstile")}}{!state.canSubmit || state.isSubmitting || !turnstileToken}{{else}}{!state.canSubmit || state.isSubmitting}{{/if}}>
 						{state.isSubmitting ? 'Submitting...' : 'Sign In'}
 					</button>
 				{/snippet}
@@ -13131,7 +13863,9 @@ export default function Login() {
 	import { onMount } from 'svelte';
 	import { z } from 'zod';
 	import { authClient } from '#lib/auth-client.ts';
-	import { goto } from '$app/navigation';
+	import { goto } from '$app/navigation';{{#if (includes addons "turnstile")}}
+	import { PUBLIC_TURNSTILE_SITE_KEY } from '$env/static/public';
+	import Turnstile from './Turnstile.svelte';{{/if}}
 
 	const session = authClient.useSession();
 	let mounted = $state(false);
@@ -13139,7 +13873,10 @@ export default function Login() {
 		mounted = true;
 	});
 
-	let { switchToSignIn }: { switchToSignIn: () => void } = $props();
+	let { switchToSignIn }: { switchToSignIn: () => void } = $props();{{#if (includes addons "turnstile")}}
+
+	let turnstileToken = $state<string | null>(null);
+	let turnstileResetKey = $state(0);{{/if}}
 
 	const validationSchema = z.object({
 		name: z.string().min(2, 'Name must be at least 2 characters'),
@@ -13155,7 +13892,10 @@ export default function Login() {
 					{
 						email: value.email,
 						password: value.password,
-						name: value.name,
+						name: value.name,{{#if (includes addons "turnstile")}}
+						fetchOptions: turnstileToken
+							? { headers: { 'x-captcha-response': turnstileToken } }
+							: undefined,{{/if}}
 					},
 					{
 						onSuccess: async () => {
@@ -13163,7 +13903,9 @@ export default function Login() {
 							await goto('/dashboard');
 						},
 						onError: (error) => {
-							console.log(error.error.message || 'Sign up failed. Please try again.');
+							console.log(error.error.message || 'Sign up failed. Please try again.');{{#if (includes addons "turnstile")}}
+							turnstileToken = null;
+							turnstileResetKey += 1;{{/if}}
 						},
 					}
 				);
@@ -13254,11 +13996,18 @@ export default function Login() {
 						{/if}
 					</div>
 				{/snippet}
-			</form.Field>
+			</form.Field>{{#if (includes addons "turnstile")}}
+
+			<Turnstile
+				siteKey={PUBLIC_TURNSTILE_SITE_KEY}
+				action="sign-up"
+				onToken={(t) => (turnstileToken = t)}
+				resetKey={turnstileResetKey}
+			/>{{/if}}
 
 			<form.Subscribe selector={(state: typeof form.state): SubmitState => ({ canSubmit: state.canSubmit, isSubmitting: state.isSubmitting })}>
 				{#snippet children(state: SubmitState)}
-					<button type="submit" class="w-full" disabled={!state.canSubmit || state.isSubmitting}>
+					<button type="submit" class="w-full" disabled={{#if (includes addons "turnstile")}}{!state.canSubmit || state.isSubmitting || !turnstileToken}{{else}}{!state.canSubmit || state.isSubmitting}{{/if}}>
 						{state.isSubmitting ? 'Submitting...' : 'Sign Up'}
 					</button>
 				{/snippet}
@@ -13336,21 +14085,6 @@ import { localeFetch } from "@{{projectName}}/i18n/client";
 {{#if (eq payments "polar")}}
 import { polarClient } from "@polar-sh/better-auth/client";
 {{/if}}
-{{#if (eq payments "stripe")}}
-import { stripeClient } from "@better-auth/stripe/client";
-{{/if}}
-{{#if (eq payments "dodo")}}
-import { dodopaymentsClient } from "@dodopayments/better-auth/client";
-{{/if}}
-{{#if (eq payments "creem")}}
-import { creemClient } from "@creem_io/better-auth/client";
-{{/if}}
-{{#if (eq payments "chargebee")}}
-import { chargebeeClient } from "@chargebee/better-auth/client";
-{{/if}}
-{{#if (eq payments "commet")}}
-import { commetClient } from "@commet/better-auth/client";
-{{/if}}
 
 {{#unless (eq backend "self")}}
 {{> getServerUrl}}
@@ -13370,40 +14104,18 @@ export const authClient = createAuthClient({
 {{#if (eq payments "polar")}}
 	plugins: [polarClient()]
 {{/if}}
-{{#if (eq payments "stripe")}}
-	plugins: [stripeClient({ subscription: true })]
-{{/if}}
-{{#if (eq payments "dodo")}}
-	plugins: [dodopaymentsClient()]
-{{/if}}
-{{#if (eq payments "creem")}}
-	plugins: [creemClient()]
-{{/if}}
-{{#if (eq payments "chargebee")}}
-	plugins: [chargebeeClient({ subscription: true })]
-{{/if}}
-{{#if (eq payments "commet")}}
-	plugins: [commetClient()]
-{{/if}}
 });
 `],
   ["auth/better-auth/web/svelte/src/routes/dashboard/+page.svelte.hbs", `<script lang="ts">
 	import type { PageProps } from './$types';
-{{#if (eq payments "polar")}}
+	{{#if (eq payments "polar")}}
 	import { authClient } from '#lib/auth-client.ts';
-{{else if (and (ne payments "none") (ne payments "polar"))}}
-	import PaymentActions from '#lib/components/PaymentActions.svelte';
-	import { usePayment } from '#lib/payments.ts';
-{{/if}}
+	{{/if}}
 	{{#if (eq api "orpc")}}
 	import { orpc } from '#lib/orpc.ts';
 	import { createQuery } from '@tanstack/svelte-query';
 	{{/if}}
 	let { data }: PageProps = $props();
-
-{{#if (and (ne payments "none") (ne payments "polar"))}}
-	const { state: paymentState, isLoading: paymentLoading, checkout, portal } = usePayment();
-{{/if}}
 
 	{{#if (eq api "orpc")}}
 	const privateDataQuery = createQuery(() => orpc.privateData.queryOptions());
@@ -13427,14 +14139,6 @@ export const authClient = createAuthClient({
 				Upgrade to Pro
 			</button>
 		{/if}
-		{{else if (and (ne payments "none") (ne payments "polar"))}}
-		<PaymentActions
-			isActive={$paymentState.isActive}
-			planLabel={$paymentState.planLabel}
-			pending={$paymentLoading}
-			onCheckout={checkout}
-			onPortal={portal}
-		/>
 		{{/if}}
 	</div>
 `],
@@ -15402,9 +16106,6 @@ import { createContext } from "@{{projectName}}/api/context";
 {{#if (eq auth "better-auth")}}
 import { auth } from "@{{projectName}}/auth";
 {{/if}}
-{{#if (eq payments "commet")}}
-import { createCommetCheckoutUrl } from "@{{projectName}}/auth/lib/payments";
-{{/if}}
 
 {{#if (eq api "orpc")}}
 const rpcHandler = new RPCHandler(appRouter, {
@@ -15434,7 +16135,7 @@ const apiHandler = new OpenAPIHandler(appRouter, {
 			origin: {{#if (and (ne backend "self") (or (includes addons "electrobun") (includes addons "tauri")))}}[ENV.CORS_ORIGIN, ...desktopOrigins]{{else}}ENV.CORS_ORIGIN{{/if}},
 			methods: ["GET", "POST", "OPTIONS"],
 {{#if (or (eq auth "better-auth") (eq auth "clerk"))}}
-			allowedHeaders: ["Content-Type", "Authorization"],
+			allowedHeaders: ["Content-Type", "Authorization"{{#if (includes addons "turnstile")}}, "x-captcha-response"{{/if}}],
 {{/if}}
 {{#if (eq auth "better-auth")}}
 			credentials: true,
@@ -15474,27 +16175,6 @@ const apiHandler = new OpenAPIHandler(appRouter, {
 			return auth.handler(request);
 		}
 		return status(405)
-	})
-{{/if}}
-{{#if (eq payments "commet")}}
-	.post("/api/payments/commet/checkout", async (context) => {
-		const session = await auth.api.getSession({ headers: context.request.headers });
-		if (!session?.user) {
-			return context.status(401, { error: "Unauthorized" });
-		}
-
-		const body = (await context.request.json().catch(() => ({}))) as { planCode?: string };
-		const planCode = body.planCode ?? "pro";
-		const successUrl = \`\${ENV.CORS_ORIGIN}/success\`;
-		const url = await createCommetCheckoutUrl({
-			userId: session.user.id,
-			planCode,
-			successUrl,
-		});
-		if (!url) {
-			return context.status(204);
-		}
-		return { url };
 	})
 {{/if}}
 {{#if (eq api "orpc")}}
@@ -15596,10 +16276,7 @@ import { devToolsMiddleware } from "@ai-sdk/devtools";
 {{/if}}
 {{#if (eq auth "better-auth")}}
 import { auth } from "@{{projectName}}/auth";
-import { toNodeHandler{{#if (eq payments "commet")}}, fromNodeHeaders{{/if}} } from "better-auth/node";
-{{/if}}
-{{#if (eq payments "commet")}}
-import { createCommetCheckoutUrl } from "@{{projectName}}/auth/lib/payments";
+import { toNodeHandler } from "better-auth/node";
 {{/if}}
 {{#if (eq auth "clerk")}}
 import { clerkMiddleware } from "@clerk/express";
@@ -15612,7 +16289,7 @@ app.use(
 		origin: {{#if (and (ne backend "self") (or (includes addons "electrobun") (includes addons "tauri")))}}[ENV.CORS_ORIGIN, ...desktopOrigins]{{else}}ENV.CORS_ORIGIN{{/if}},
 		methods: ["GET", "POST", "OPTIONS"],
 {{#if (or (eq auth "better-auth") (eq auth "clerk"))}}
-		allowedHeaders: ["Content-Type", "Authorization"],
+		allowedHeaders: ["Content-Type", "Authorization"{{#if (includes addons "turnstile")}}, "x-captcha-response"{{/if}}],
 {{/if}}
 {{#if (eq auth "better-auth")}}
 		credentials: true,
@@ -15703,30 +16380,6 @@ app.use(async (req, res, next) => {
 
 app.use(express.json());
 
-{{#if (eq payments "commet")}}
-app.post("/api/payments/commet/checkout", async (req, res) => {
-	const session = await auth.api.getSession({ headers: fromNodeHeaders(req.headers) });
-	if (!session?.user) {
-		res.status(401).json({ error: "Unauthorized" });
-		return;
-	}
-
-	const body = (req.body ?? {}) as { planCode?: string };
-	const planCode = body.planCode ?? "pro";
-	const successUrl = \`\${ENV.CORS_ORIGIN}/success\`;
-	const url = await createCommetCheckoutUrl({
-		userId: session.user.id,
-		planCode,
-		successUrl,
-	});
-	if (!url) {
-		res.status(204).send();
-		return;
-	}
-	res.json({ url });
-});
-{{/if}}
-
 {{#if (includes examples "ai")}}
 app.post("{{apiPrefix webDeploy serverDeploy}}/ai", async (req, res) => {
 	const { messages = [] } = (req.body || {}) as { messages: UIMessage[] };
@@ -15782,9 +16435,6 @@ import { devToolsMiddleware } from "@ai-sdk/devtools";
 {{#if (eq auth "better-auth")}}
 import { auth } from "@{{projectName}}/auth";
 {{/if}}
-{{#if (eq payments "commet")}}
-import { createCommetCheckoutUrl } from "@{{projectName}}/auth/lib/payments";
-{{/if}}
 {{#if (eq auth "clerk")}}
 import { clerkPlugin } from "@clerk/fastify";
 {{/if}}
@@ -15795,7 +16445,8 @@ const baseCorsConfig = {
 	allowedHeaders: [
 		"Content-Type",
 		"Authorization",
-		"X-Requested-With"
+		"X-Requested-With"{{#if (includes addons "turnstile")}},
+		"x-captcha-response"{{/if}}
 	],
 	credentials: true,
 	maxAge: 86400,
@@ -15927,34 +16578,6 @@ fastify.route({
 });
 {{/if}}
 
-{{#if (eq payments "commet")}}
-fastify.post("/api/payments/commet/checkout", async (request, reply) => {
-	const headers = new Headers();
-	Object.entries(request.headers).forEach(([key, value]) => {
-		if (value) headers.append(key, value.toString());
-	});
-	const session = await auth.api.getSession({ headers });
-	if (!session?.user) {
-		reply.status(401).send({ error: "Unauthorized" });
-		return;
-	}
-
-	const body = (request.body ?? {}) as { planCode?: string };
-	const planCode = body.planCode ?? "pro";
-	const successUrl = \`\${ENV.CORS_ORIGIN}/success\`;
-	const url = await createCommetCheckoutUrl({
-		userId: session.user.id,
-		planCode,
-		successUrl,
-	});
-	if (!url) {
-		reply.status(204).send();
-		return;
-	}
-	reply.send({ url });
-});
-{{/if}}
-
 {{#if (eq api "trpc")}}
 fastify.register(fastifyTRPCPlugin, {
 	prefix: "{{apiPrefix webDeploy serverDeploy}}/trpc",
@@ -16025,9 +16648,6 @@ import { createAuth } from "@{{projectName}}/auth";
 import { auth } from "@{{projectName}}/auth";
 {{/if}}
 {{/if}}
-{{#if (eq payments "commet")}}
-import { createCommetCheckoutUrl } from "@{{projectName}}/auth/lib/payments";
-{{/if}}
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { logger } from "hono/logger";
@@ -16051,7 +16671,7 @@ app.use(
 		origin: {{#if (and (ne backend "self") (or (includes addons "electrobun") (includes addons "tauri")))}}[ENV.CORS_ORIGIN, ...desktopOrigins]{{else}}ENV.CORS_ORIGIN{{/if}},
 		allowMethods: ["GET", "POST", "OPTIONS"],
 {{#if (or (eq auth "better-auth") (eq auth "clerk"))}}
-		allowHeaders: ["Content-Type", "Authorization"],
+		allowHeaders: ["Content-Type", "Authorization"{{#if (includes addons "turnstile")}}, "x-captcha-response"{{/if}}],
 {{/if}}
 {{#if (eq auth "better-auth")}}
 		credentials: true,
@@ -16070,33 +16690,6 @@ app.on(
 		auth.handler(c.req.raw)
 {{/if}}
 );
-{{/if}}
-
-{{#if (eq payments "commet")}}
-app.post("/api/payments/commet/checkout", async (c) => {
-{{#if (or (eq runtime "workers") (eq serverDeploy "cloudflare") (and (eq backend "self") (eq webDeploy "cloudflare")))}}
-	const authInstance = await createAuth();
-{{else}}
-	const authInstance = auth;
-{{/if}}
-	const session = await authInstance.api.getSession({ headers: c.req.raw.headers });
-	if (!session?.user) {
-		return c.json({ error: "Unauthorized" }, 401);
-	}
-
-	const body = (await c.req.json().catch(() => ({}))) as { planCode?: string };
-	const planCode = body.planCode ?? "pro";
-	const successUrl = \`\${ENV.CORS_ORIGIN}/success\`;
-	const url = await createCommetCheckoutUrl({
-		userId: session.user.id,
-		planCode,
-		successUrl,
-	});
-	if (!url) {
-		return c.body(null, 204);
-	}
-	return c.json({ url });
-});
 {{/if}}
 
 {{#if (and (eq auth "better-auth") (eq payments "polar") (or (includes frontend "native-bare") (includes frontend "native-uniwind") (includes frontend "native-unistyles")))}}
@@ -31768,6 +32361,16 @@ export default defineNuxtConfig({
     serverUrl: "",
     public: {
       serverUrl: process.env.NUXT_PUBLIC_SERVER_URL ?? "",
+      {{#if (includes addons "turnstile")}}
+      turnstileSiteKey: process.env.NUXT_PUBLIC_TURNSTILE_SITE_KEY ?? "",
+      {{/if}}
+    }
+  },
+  {{/if}}
+  {{#if (and (includes addons "turnstile") (eq backend "self"))}}
+  runtimeConfig: {
+    public: {
+      turnstileSiteKey: process.env.NUXT_PUBLIC_TURNSTILE_SITE_KEY ?? "",
     }
   },
   {{/if}}
@@ -32155,9 +32758,6 @@ import { getQueryClient, makeTRPCClient, TRPCProvider } from "@/utils/trpc";
 {{/if}}
 import { ThemeProvider } from "./theme-provider";
 import { Toaster } from "@{{projectName}}/ui/components/sonner";
-{{#if (eq payments "autumn")}}
-import { AutumnProvider } from "autumn-js/react";
-{{/if}}
 
 {{#if (eq backend "convex")}}
 const convex = new ConvexReactClient(ENV.NEXT_PUBLIC_CONVEX_URL);
@@ -32198,9 +32798,6 @@ export default function Providers({
 
 {{/if}}
   return (
-{{#if (eq payments "autumn")}}
-    <AutumnProvider useBetterAuth={true}>
-{{/if}}
     <ThemeProvider
       attribute="class"
       defaultTheme="system"
@@ -32245,9 +32842,6 @@ export default function Providers({
       {{/if}}
       <Toaster richColors />
     </ThemeProvider>
-{{#if (eq payments "autumn")}}
-    </AutumnProvider>
-{{/if}}
   );
 }
 `],
@@ -32413,9 +33007,6 @@ import "./index.css";
 import Header from "./components/header";
 import { ThemeProvider } from "./components/theme-provider";
 import { Toaster } from "@{{projectName}}/ui/components/sonner";
-{{#if (eq payments "autumn")}}
-import { AutumnProvider } from "autumn-js/react";
-{{/if}}
 {{#if (eq auth "clerk")}}
 import { ClerkProvider{{#if (or (eq backend "convex") (ne api "none"))}}, useAuth{{/if}} } from "@clerk/react-router";
 import { clerkMiddleware, rootAuthLoader } from "@clerk/react-router/server";
@@ -32492,15 +33083,9 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <Links />
       </head>
       <body>
-{{#if (eq payments "autumn")}}
-        <AutumnProvider useBetterAuth={true}>
-{{/if}}
         {children}
         <ScrollRestoration />
         <Scripts />
-{{#if (eq payments "autumn")}}
-        </AutumnProvider>
-{{/if}}
       </body>
     </html>
   );
@@ -33122,9 +33707,6 @@ if (!rootElement.innerHTML) {
   ["frontend/react/tanstack-router/src/routes/__root.tsx.hbs", `import Header from "@/components/header";
 import { ThemeProvider } from "@/components/theme-provider";
 import { Toaster } from "@{{projectName}}/ui/components/sonner";
-{{#if (eq payments "autumn")}}
-import { AutumnProvider } from "autumn-js/react";
-{{/if}}
 {{#if (eq api "orpc")}}
 import { link, orpc } from "@/utils/orpc";
 import type { QueryClient } from "@tanstack/react-query";
@@ -33191,9 +33773,6 @@ function RootComponent() {
   return (
     <>
       <HeadContent />
-{{#if (eq payments "autumn")}}
-      <AutumnProvider useBetterAuth={true}>
-{{/if}}
       {{#if (eq api "orpc")}}
         <ThemeProvider
           attribute="class"
@@ -33221,9 +33800,6 @@ function RootComponent() {
         <Toaster richColors />
       </ThemeProvider>
       {{/if}}
-{{#if (eq payments "autumn")}}
-      </AutumnProvider>
-{{/if}}
       <TanStackRouterDevtools position="bottom-left" />
       {{#if (or (eq api "orpc") (eq api "trpc"))}}
       <ReactQueryDevtools position="bottom" buttonPosition="bottom-right" />
@@ -33611,9 +34187,6 @@ import {
 import { TanStackRouterDevtools } from "@tanstack/react-router-devtools";
 import Header from "../components/header";
 import appCss from "../index.css?url";
-{{#if (eq payments "autumn")}}
-import { AutumnProvider } from "autumn-js/react";
-{{/if}}
 {{#if (eq backend "convex")}}
 import type { QueryClient } from "@tanstack/react-query";
 import type { ConvexQueryClient } from "@convex-dev/react-query";
@@ -33838,9 +34411,6 @@ function RootDocument() {
         <HeadContent />
       </head>
       <body>
-{{#if (eq payments "autumn")}}
-        <AutumnProvider useBetterAuth={true}>
-{{/if}}
         <div className="grid h-svh grid-rows-[auto_1fr]">
           <Header />
           <Outlet />
@@ -33851,9 +34421,6 @@ function RootDocument() {
         <ReactQueryDevtools position="bottom" buttonPosition="bottom-right" />
         {{/unless}}
         <Scripts />
-{{#if (eq payments "autumn")}}
-        </AutumnProvider>
-{{/if}}
       </body>
     </html>
   );
@@ -35151,6 +35718,78 @@ export function useUiLocale() {
     const language = locale.value.split("-")[0] ?? "en";
     return nuxtUiLocales[language as keyof typeof nuxtUiLocales] ?? nuxtUiLocales.en;
   });
+}
+`],
+  ["i18n/integrations/turnstile/turnstile.ts.hbs", `/**
+ * Turnstile language support.
+ *
+ * Cloudflare Turnstile ships its own widget translations. The widget's
+ * \`language\` option is bound to the locale negotiated by \`@{{projectName}}/i18n/config\`;
+ * a locale without a Turnstile translation falls back to \`"auto"\`, which lets
+ * Turnstile use the visitor's browser language.
+ *
+ * Reference: https://developers.cloudflare.com/turnstile/reference/supported-languages/
+ */
+
+/** Turnstile language codes: the documented 2-letter forms, \`zh-tw\` and \`tlh\`. */
+export const TURNSTILE_LANGUAGES: ReadonlySet<string> = new Set([
+  "ar",
+  "bg",
+  "cs",
+  "da",
+  "de",
+  "el",
+  "en",
+  "es",
+  "fa",
+  "fi",
+  "fr",
+  "he",
+  "hi",
+  "hr",
+  "hu",
+  "id",
+  "it",
+  "ja",
+  "ko",
+  "lt",
+  "ms",
+  "nb",
+  "nl",
+  "pl",
+  "pt",
+  "ro",
+  "ru",
+  "sk",
+  "sl",
+  "sr",
+  "sv",
+  "th",
+  "tl",
+  "tlh",
+  "tr",
+  "uk",
+  "vi",
+  "zh",
+  "zh-tw",
+]);
+
+/**
+ * Turnstile \`language\` value for a BCP-47 locale. An exact match wins
+ * (\`zh-tw\`, \`en\`), then a region-only truncation (\`en-us\` → \`en\`,
+ * \`zh-cn\` → \`zh\`). Script variants are never truncated (\`zh-hant\` is not
+ * Simplified Chinese), so unsupported locales fall back to \`"auto"\`.
+ */
+export function getTurnstileLanguage(locale: string): string {
+  const normalized = locale.trim().toLowerCase();
+  if (TURNSTILE_LANGUAGES.has(normalized)) return normalized;
+
+  const [language, ...subtags] = normalized.split("-");
+  const regionOnly = subtags.length === 1 && /^([a-z]{2}|[0-9]{3})$/.test(subtags[0] ?? "");
+  if (regionOnly && language !== undefined && TURNSTILE_LANGUAGES.has(language)) {
+    return language;
+  }
+  return "auto";
 }
 `],
   ["i18n/integrations/wxt/sync-wxt.ts.hbs", `/**
@@ -47885,1628 +48524,6 @@ export { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider }
   "exclude": ["node_modules"]
 }
 `],
-  ["payments/autumn/web/react/base/src/lib/payments.ts.hbs", `import { useCustomer } from "autumn-js/react";
-
-export interface PaymentState {
-  isActive: boolean;
-  planLabel: string;
-}
-
-export function usePayment(): {
-  state: PaymentState;
-  isLoading: boolean;
-  checkout: () => Promise<void>;
-  portal: () => Promise<void>;
-} {
-  const { data, isLoading, attach, openCustomerPortal } = useCustomer();
-
-  const isActive =
-    data?.subscriptions?.some((subscription) => subscription.status === "active") ?? false;
-
-  const checkout = async (): Promise<void> => {
-    await attach({ planId: "pro", successUrl: "/success" });
-  };
-
-  const portal = async (): Promise<void> => {
-    await openCustomerPortal({ returnUrl: "/dashboard" });
-  };
-
-  return {
-    state: { isActive, planLabel: isActive ? "Pro" : "Free" },
-    isLoading,
-    checkout,
-    portal,
-  };
-}
-`],
-  ["payments/chargebee/server/base/src/lib/payments.ts.hbs", `import Chargebee from "chargebee";
-
-export function createChargebeeClient(config: { CHARGEBEE_API_KEY: string; CHARGEBEE_SITE: string }) {
-  return new Chargebee({
-    apiKey: config.CHARGEBEE_API_KEY,
-    site: config.CHARGEBEE_SITE,
-  });
-}
-`],
-  ["payments/chargebee/web/astro/src/lib/payments.ts.hbs", `import { authClient } from "./auth-client";
-
-const PRO_ITEM_PRICE_ID = "pro-USD-Monthly";
-const ACTIVE_STATUSES = ["active", "in_trial", "non_renewing"];
-
-export interface PaymentState {
-  isActive: boolean;
-  planLabel: string;
-}
-
-export async function getPaymentState(): Promise<PaymentState> {
-  const { data, error } = await authClient.subscription.list();
-  const isActive =
-    !error && (data ?? []).some((subscription) => ACTIVE_STATUSES.includes(subscription.status));
-  return { isActive, planLabel: isActive ? "Pro" : "Free" };
-}
-
-export async function checkout(): Promise<void> {
-  const { data, error } = await authClient.subscription.create({
-    itemPriceId: PRO_ITEM_PRICE_ID,
-    successUrl: "/success",
-    cancelUrl: "/dashboard",
-  });
-  if (error || !data?.url) return;
-  window.location.href = data.url;
-}
-
-export async function portal(): Promise<void> {
-  const { data, error } = await authClient.subscription.portal({ returnUrl: "/dashboard" });
-  if (error || !data?.url) return;
-  window.location.href = data.url;
-}
-`],
-  ["payments/chargebee/web/nuxt/app/lib/payments.ts.hbs", `import type { ComputedRef, Ref } from "vue";
-
-const PRO_ITEM_PRICE_ID = "pro-USD-Monthly";
-const ACTIVE_STATUSES = ["active", "in_trial", "non_renewing"];
-
-export interface PaymentState {
-  isActive: boolean;
-  planLabel: string;
-}
-
-export function usePayment(): {
-  state: ComputedRef<PaymentState>;
-  isLoading: Ref<boolean>;
-  checkout: () => Promise<void>;
-  portal: () => Promise<void>;
-} {
-  const { $authClient } = useNuxtApp();
-  const isActive = ref(false);
-  const isLoading = ref(true);
-
-  onMounted(async () => {
-    const { data, error } = await $authClient.subscription.list();
-    isActive.value =
-      !error &&
-      (data ?? []).some((subscription) => ACTIVE_STATUSES.includes(subscription.status));
-    isLoading.value = false;
-  });
-
-  const checkout = async () => {
-    const { data, error } = await $authClient.subscription.create({
-      itemPriceId: PRO_ITEM_PRICE_ID,
-      successUrl: "/success",
-      cancelUrl: "/dashboard",
-    });
-    if (error || !data?.url) return;
-    window.location.href = data.url;
-  };
-
-  const portal = async () => {
-    const { data, error } = await $authClient.subscription.portal({ returnUrl: "/dashboard" });
-    if (error || !data?.url) return;
-    window.location.href = data.url;
-  };
-
-  const state = computed<PaymentState>(() => ({
-    isActive: isActive.value,
-    planLabel: isActive.value ? "Pro" : "Free",
-  }));
-
-  return { state, isLoading, checkout, portal };
-}
-`],
-  ["payments/chargebee/web/react/base/src/lib/payments.ts.hbs", `import { useEffect, useState } from "react";
-import { authClient } from "@/lib/auth-client";
-
-const PRO_ITEM_PRICE_ID = "pro-USD-Monthly";
-const ACTIVE_STATUSES = ["active", "in_trial", "non_renewing"];
-
-export interface PaymentState {
-  isActive: boolean;
-  planLabel: string;
-}
-
-export function usePayment(): {
-  state: PaymentState;
-  isLoading: boolean;
-  checkout: () => Promise<void>;
-  portal: () => Promise<void>;
-} {
-  const [isActive, setIsActive] = useState(false);
-  const [isLoading, setIsLoading] = useState(true);
-
-  useEffect(() => {
-    let cancelled = false;
-
-    async function load() {
-      const { data, error } = await authClient.subscription.list();
-      if (cancelled) return;
-      setIsActive(
-        !error &&
-          (data ?? []).some((subscription) => ACTIVE_STATUSES.includes(subscription.status)),
-      );
-      setIsLoading(false);
-    }
-
-    void load();
-
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  const checkout = async () => {
-    const { data, error } = await authClient.subscription.create({
-      itemPriceId: PRO_ITEM_PRICE_ID,
-      successUrl: "/success",
-      cancelUrl: "/dashboard",
-    });
-    if (error || !data?.url) return;
-    window.location.href = data.url;
-  };
-
-  const portal = async () => {
-    const { data, error } = await authClient.subscription.portal({ returnUrl: "/dashboard" });
-    if (error || !data?.url) return;
-    window.location.href = data.url;
-  };
-
-  return {
-    state: { isActive, planLabel: isActive ? "Pro" : "Free" },
-    isLoading,
-    checkout,
-    portal,
-  };
-}
-`],
-  ["payments/chargebee/web/solid/src/lib/payments.ts.hbs", `import { createMemo, createSignal, onMount, type Accessor } from "solid-js";
-import { authClient } from "~/lib/auth-client";
-
-const PRO_ITEM_PRICE_ID = "pro-USD-Monthly";
-const ACTIVE_STATUSES = ["active", "in_trial", "non_renewing"];
-
-export interface PaymentState {
-  isActive: boolean;
-  planLabel: string;
-}
-
-export function usePayment(): {
-  state: Accessor<PaymentState>;
-  isLoading: Accessor<boolean>;
-  checkout: () => Promise<void>;
-  portal: () => Promise<void>;
-} {
-  const [isActive, setIsActive] = createSignal(false);
-  const [isLoading, setIsLoading] = createSignal(true);
-
-  onMount(async () => {
-    const { data, error } = await authClient.subscription.list();
-    setIsActive(
-      !error &&
-        (data ?? []).some((subscription) => ACTIVE_STATUSES.includes(subscription.status)),
-    );
-    setIsLoading(false);
-  });
-
-  const state = createMemo<PaymentState>(() => ({
-    isActive: isActive(),
-    planLabel: isActive() ? "Pro" : "Free",
-  }));
-
-  const checkout = async (): Promise<void> => {
-    const { data, error } = await authClient.subscription.create({
-      itemPriceId: PRO_ITEM_PRICE_ID,
-      successUrl: "/success",
-      cancelUrl: "/dashboard",
-    });
-    if (error || !data?.url) return;
-    window.location.href = data.url;
-  };
-
-  const portal = async (): Promise<void> => {
-    const { data, error } = await authClient.subscription.portal({ returnUrl: "/dashboard" });
-    if (error || !data?.url) return;
-    window.location.href = data.url;
-  };
-
-  return { state, isLoading, checkout, portal };
-}
-`],
-  ["payments/chargebee/web/svelte/src/lib/payments.ts.hbs", `import { derived, writable, type Readable } from "svelte/store";
-import { authClient } from "$lib/auth-client";
-
-const PRO_ITEM_PRICE_ID = "pro-USD-Monthly";
-const ACTIVE_STATUSES = ["active", "in_trial", "non_renewing"];
-
-export interface PaymentState {
-  isActive: boolean;
-  planLabel: string;
-}
-
-const isActive = writable(false);
-const isLoading = writable(true);
-
-const state = derived(isActive, ($isActive): PaymentState => ({
-  isActive: $isActive,
-  planLabel: $isActive ? "Pro" : "Free",
-}));
-
-let hasLoaded = false;
-
-function ensureLoaded(): void {
-  if (hasLoaded) return;
-  hasLoaded = true;
-
-  void authClient.subscription.list().then(({ data, error }) => {
-    isActive.set(
-      !error &&
-        (data ?? []).some((subscription) => ACTIVE_STATUSES.includes(subscription.status)),
-    );
-    isLoading.set(false);
-  });
-}
-
-async function checkout(): Promise<void> {
-  const { data, error } = await authClient.subscription.create({
-    itemPriceId: PRO_ITEM_PRICE_ID,
-    successUrl: "/success",
-    cancelUrl: "/dashboard",
-  });
-  if (error || !data?.url) return;
-  window.location.href = data.url;
-}
-
-async function portal(): Promise<void> {
-  const { data, error } = await authClient.subscription.portal({ returnUrl: "/dashboard" });
-  if (error || !data?.url) return;
-  window.location.href = data.url;
-}
-
-export function usePayment(): {
-  state: Readable<PaymentState>;
-  isLoading: Readable<boolean>;
-  checkout: () => Promise<void>;
-  portal: () => Promise<void>;
-} {
-  ensureLoaded();
-  return { state, isLoading, checkout, portal };
-}
-`],
-  ["payments/commet/fullstack/astro/src/pages/api/payments/commet/checkout.ts.hbs", `{{#if (or (eq runtime "workers") (eq serverDeploy "cloudflare") (and (eq backend "self") (eq webDeploy "cloudflare")))}}
-import { createAuth } from "@{{projectName}}/auth";
-{{else}}
-import { auth } from "@{{projectName}}/auth";
-{{/if}}
-import { createCommetCheckoutUrl } from "@{{projectName}}/auth/lib/payments";
-import type { APIRoute } from "astro";
-
-export const POST: APIRoute = async (ctx) => {
-{{#if (or (eq runtime "workers") (eq serverDeploy "cloudflare") (and (eq backend "self") (eq webDeploy "cloudflare")))}}
-  const authInstance = await createAuth();
-{{else}}
-  const authInstance = auth;
-{{/if}}
-  const session = await authInstance.api.getSession({ headers: ctx.request.headers });
-  if (!session?.user) {
-    return new Response(JSON.stringify({ error: "Unauthorized" }), {
-      status: 401,
-      headers: { "Content-Type": "application/json" },
-    });
-  }
-
-  let planCode = "pro";
-  try {
-    const body = (await ctx.request.json()) as { planCode?: string };
-    planCode = body.planCode ?? planCode;
-  } catch {
-    // No JSON body was provided; fall back to the default plan.
-  }
-
-  const successUrl = new URL("/success", ctx.request.url).toString();
-  const url = await createCommetCheckoutUrl({
-    userId: session.user.id,
-    planCode,
-    successUrl,
-  });
-  if (!url) {
-    return new Response(null, { status: 204 });
-  }
-  return new Response(JSON.stringify({ url }), {
-    status: 200,
-    headers: { "Content-Type": "application/json" },
-  });
-};
-`],
-  ["payments/commet/fullstack/next/src/app/api/payments/commet/checkout/route.ts.hbs", `{{#if (or (eq runtime "workers") (eq serverDeploy "cloudflare") (and (eq backend "self") (eq webDeploy "cloudflare")))}}
-import { createAuth } from "@{{projectName}}/auth";
-{{else}}
-import { auth } from "@{{projectName}}/auth";
-{{/if}}
-import { createCommetCheckoutUrl } from "@{{projectName}}/auth/lib/payments";
-
-export async function POST(request: Request) {
-{{#if (or (eq runtime "workers") (eq serverDeploy "cloudflare") (and (eq backend "self") (eq webDeploy "cloudflare")))}}
-	const auth = await createAuth();
-{{/if}}
-	const session = await auth.api.getSession({ headers: request.headers });
-	if (!session?.user) {
-		return Response.json({ error: "Unauthorized" }, { status: 401 });
-	}
-
-	let planCode = "pro";
-	try {
-		const body = (await request.json()) as { planCode?: string };
-		planCode = body.planCode ?? planCode;
-	} catch {
-		// No JSON body was provided; fall back to the default plan.
-	}
-
-	const successUrl = new URL("/success", request.url).toString();
-	const url = await createCommetCheckoutUrl({
-		userId: session.user.id,
-		planCode,
-		successUrl,
-	});
-	if (!url) {
-		return new Response(null, { status: 204 });
-	}
-	return Response.json({ url });
-}
-`],
-  ["payments/commet/fullstack/nuxt/server/api/payments/commet/checkout.post.ts.hbs", `{{#if (or (eq runtime "workers") (eq serverDeploy "cloudflare") (and (eq backend "self") (eq webDeploy "cloudflare")))}}
-import { createAuth } from "@{{projectName}}/auth";
-{{else}}
-import { auth } from "@{{projectName}}/auth";
-{{/if}}
-{{#if (eq webDeploy "cloudflare")}}
-import type { CloudflareEnv } from "../../../src/env.server";
-{{/if}}
-import { createCommetCheckoutUrl } from "@{{projectName}}/auth/lib/payments";
-
-export default defineEventHandler(async (event) => {
-{{#if (or (eq runtime "workers") (eq serverDeploy "cloudflare") (and (eq backend "self") (eq webDeploy "cloudflare")))}}
-  const auth = (await createAuth({{#if (eq webDeploy "cloudflare")}}(event.context.cloudflare as { env: CloudflareEnv }).env{{/if}}));
-{{/if}}
-  const session = await auth.api.getSession({ headers: toWebRequest(event).headers });
-  if (!session?.user) {
-    setResponseStatus(event, 401);
-    return { error: "Unauthorized" };
-  }
-
-  const body = await readBody<{ planCode?: string }>(event).catch(() => undefined);
-  const planCode = body?.planCode ?? "pro";
-  const successUrl = new URL("/success", toWebRequest(event).url).toString();
-  const url = await createCommetCheckoutUrl({
-    userId: session.user.id,
-    planCode,
-    successUrl,
-  });
-  if (!url) {
-    setResponseStatus(event, 204);
-    return null;
-  }
-  return { url };
-});
-`],
-  ["payments/commet/fullstack/solid/src/routes/api/payments/commet/checkout.ts.hbs", `{{#if (and (eq backend "self") (eq webDeploy "cloudflare"))}}
-import { createAuth } from "@{{projectName}}/auth";
-{{else}}
-import { auth } from "@{{projectName}}/auth";
-{{/if}}
-import { createCommetCheckoutUrl } from "@{{projectName}}/auth/lib/payments";
-import type { APIHandler } from "filesystem-routing/api";
-
-const handle: APIHandler = async ({ request }) => {
-{{#if (and (eq backend "self") (eq webDeploy "cloudflare"))}}
-	const authInstance = await createAuth();
-{{else}}
-	const authInstance = auth;
-{{/if}}
-	const session = await authInstance.api.getSession({ headers: request.headers });
-	if (!session?.user) {
-		return Response.json({ error: "Unauthorized" }, { status: 401 });
-	}
-
-	let planCode = "pro";
-	try {
-		const body = (await request.json()) as { planCode?: string };
-		planCode = body.planCode ?? planCode;
-	} catch {
-		// No JSON body was provided; fall back to the default plan.
-	}
-
-	const successUrl = new URL("/success", request.url).toString();
-	const url = await createCommetCheckoutUrl({
-		userId: session.user.id,
-		planCode,
-		successUrl,
-	});
-	if (!url) {
-		return new Response(null, { status: 204 });
-	}
-	return Response.json({ url });
-};
-
-export const POST = handle;
-`],
-  ["payments/commet/fullstack/svelte/src/routes/api/payments/commet/checkout/+server.ts.hbs", `{{#if (or (eq runtime "workers") (eq serverDeploy "cloudflare") (and (eq backend "self") (eq webDeploy "cloudflare")))}}
-import { createAuth } from "@{{projectName}}/auth";
-{{#if (and (eq backend "self") (eq webDeploy "cloudflare"))}}
-import { ENV } from "../../../../../env.server";
-{{/if}}
-{{else}}
-import { auth } from "@{{projectName}}/auth";
-{{/if}}
-import { createCommetCheckoutUrl } from "@{{projectName}}/auth/lib/payments";
-import { json } from "@sveltejs/kit";
-
-export async function POST({ request, platform }) {
-{{#if (or (eq runtime "workers") (eq serverDeploy "cloudflare") (and (eq backend "self") (eq webDeploy "cloudflare")))}}
-{{#if (and (eq backend "self") (eq webDeploy "cloudflare"))}}
-	const authInstance = await createAuth(platform?.env ?? ENV);
-{{else}}
-	const authInstance = await createAuth();
-{{/if}}
-{{else}}
-	const authInstance = auth;
-{{/if}}
-	const session = await authInstance.api.getSession({ headers: request.headers });
-	if (!session?.user) {
-		return json({ error: "Unauthorized" }, { status: 401 });
-	}
-
-	let planCode = "pro";
-	try {
-		const body = (await request.json()) as { planCode?: string };
-		planCode = body.planCode ?? planCode;
-	} catch {
-		// No JSON body was provided; fall back to the default plan.
-	}
-
-	const successUrl = new URL("/success", request.url).toString();
-	const url = await createCommetCheckoutUrl({
-		userId: session.user.id,
-		planCode,
-		successUrl,
-	});
-	if (!url) {
-		return new Response(null, { status: 204 });
-	}
-	return json({ url });
-}
-`],
-  ["payments/commet/fullstack/tanstack-start/src/routes/api/payments/commet/checkout.ts.hbs", `{{#if (or (eq runtime "workers") (eq serverDeploy "cloudflare") (and (eq backend "self") (eq webDeploy "cloudflare")))}}
-import { createAuth } from '@{{projectName}}/auth'
-{{else}}
-import { auth } from '@{{projectName}}/auth'
-{{/if}}
-import { createCommetCheckoutUrl } from '@{{projectName}}/auth/lib/payments'
-import { createFileRoute } from '@tanstack/react-router'
-
-export const Route = createFileRoute('/api/payments/commet/checkout')({
-  server: {
-    handlers: {
-      POST: async ({ request }) => {
-        {{#if (or (eq runtime "workers") (eq serverDeploy "cloudflare") (and (eq backend "self") (eq webDeploy "cloudflare")))}}
-        const auth = await createAuth()
-        {{/if}}
-        const session = await auth.api.getSession({ headers: request.headers })
-        if (!session?.user) {
-          return Response.json({ error: 'Unauthorized' }, { status: 401 })
-        }
-
-        let planCode = 'pro'
-        try {
-          const body = (await request.json()) as { planCode?: string }
-          planCode = body.planCode ?? planCode
-        } catch {
-          // No JSON body was provided; fall back to the default plan.
-        }
-
-        const successUrl = new URL('/success', request.url).toString()
-        const url = await createCommetCheckoutUrl({
-          userId: session.user.id,
-          planCode,
-          successUrl,
-        })
-        if (!url) {
-          return new Response(null, { status: 204 })
-        }
-        return Response.json({ url })
-      },
-    },
-  },
-})
-`],
-  ["payments/commet/server/base/src/lib/payments.ts.hbs", `import { Commet } from "@commet/node";
-
-export function createCommetClient(config: { COMMET_API_KEY: string }) {
-  return new Commet({ apiKey: config.COMMET_API_KEY });
-}
-
-let client: Commet | undefined;
-
-function getCommetClient(): Commet {
-  if (!client) {
-    const apiKey = process.env.COMMET_API_KEY;
-    if (!apiKey) {
-      throw new Error("COMMET_API_KEY is not set");
-    }
-    client = createCommetClient({ COMMET_API_KEY: apiKey });
-  }
-  return client;
-}
-
-export async function createCommetCheckoutUrl(params: {
-  userId: string;
-  planCode: string;
-  successUrl: string;
-}): Promise<string | null> {
-  const subscription = await getCommetClient().subscriptions.create({
-    customerId: params.userId,
-    planCode: params.planCode,
-    successUrl: params.successUrl,
-  });
-  return subscription.checkoutUrl ?? null;
-}
-`],
-  ["payments/commet/web/astro/src/lib/payments.ts.hbs", `{{#if (ne backend "self")}}
-import { ENV } from "../env{{#if (eq webDeploy "cloudflare")}}.public{{/if}}";
-{{/if}}
-import { authClient } from "./auth-client";
-
-const PRO_PLAN_CODE = "pro";
-const ACTIVE_STATUSES = ["active", "trialing"];
-
-{{#if (eq backend "self")}}
-const COMMET_CHECKOUT_URL = "/api/payments/commet/checkout";
-{{else}}
-const COMMET_CHECKOUT_URL = \`\${ENV.PUBLIC_SERVER_URL.replace(/\\/$/, "")}/api/payments/commet/checkout\`;
-{{/if}}
-
-export interface PaymentState {
-  isActive: boolean;
-  planLabel: string;
-}
-
-export async function getPaymentState(): Promise<PaymentState> {
-  const { data, error } = await authClient.subscription.get();
-  const isActive = !error && ACTIVE_STATUSES.includes(data?.status ?? "");
-  return { isActive, planLabel: isActive ? "Pro" : "Free" };
-}
-
-export async function checkout(): Promise<void> {
-  const response = await fetch(COMMET_CHECKOUT_URL, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ planCode: PRO_PLAN_CODE }),
-  });
-  if (response.status === 204 || !response.ok) return;
-  const data = (await response.json()) as { url?: string };
-  if (!data.url) return;
-  window.location.href = data.url;
-}
-
-export async function portal(): Promise<void> {
-  const { data, error } = await authClient.customer.portal();
-  if (error || !data?.url) return;
-  window.location.href = data.url;
-}
-`],
-  ["payments/commet/web/nuxt/app/lib/payments.ts.hbs", `import type { ComputedRef, Ref } from "vue";
-
-const PRO_PLAN_CODE = "pro";
-const ACTIVE_STATUSES = ["active", "trialing"];
-
-export interface PaymentState {
-  isActive: boolean;
-  planLabel: string;
-}
-
-export function usePayment(): {
-  state: ComputedRef<PaymentState>;
-  isLoading: Ref<boolean>;
-  checkout: () => Promise<void>;
-  portal: () => Promise<void>;
-} {
-  const { $authClient } = useNuxtApp();
-{{#if (eq backend "self")}}
-  const serverUrl = "";
-{{else}}
-  const serverUrl = useRuntimeConfig().public.serverUrl;
-{{/if}}
-  const isActive = ref(false);
-  const isLoading = ref(true);
-
-  onMounted(async () => {
-    const { data, error } = await $authClient.subscription.get();
-    isActive.value = !error && ACTIVE_STATUSES.includes(data?.status ?? "");
-    isLoading.value = false;
-  });
-
-  const checkout = async () => {
-    const response = await fetch(\`\${serverUrl.replace(/\\/$/, "")}/api/payments/commet/checkout\`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ planCode: PRO_PLAN_CODE }),
-    });
-    if (response.status === 204 || !response.ok) return;
-    const data = (await response.json()) as { url?: string };
-    if (!data.url) return;
-    window.location.href = data.url;
-  };
-
-  const portal = async () => {
-    const { data, error } = await $authClient.customer.portal();
-    if (error || !data?.url) return;
-    window.location.href = data.url;
-  };
-
-  const state = computed<PaymentState>(() => ({
-    isActive: isActive.value,
-    planLabel: isActive.value ? "Pro" : "Free",
-  }));
-
-  return { state, isLoading, checkout, portal };
-}
-`],
-  ["payments/commet/web/react/base/src/lib/payments.ts.hbs", `import { useEffect, useState } from "react";
-{{#if (ne backend "self")}}
-{{#unless (includes frontend "next")}}
-import { ENV } from "../env{{#if (eq webDeploy "cloudflare")}}.public{{/if}}";
-{{/unless}}
-{{/if}}
-import { authClient } from "@/lib/auth-client";
-
-const PRO_PLAN_CODE = "pro";
-const ACTIVE_STATUSES = ["active", "trialing"];
-
-{{#if (eq backend "self")}}
-const COMMET_CHECKOUT_URL = "/api/payments/commet/checkout";
-{{else if (includes frontend "next")}}
-const COMMET_CHECKOUT_URL = \`\${process.env.NEXT_PUBLIC_SERVER_URL!}/api/payments/commet/checkout\`;
-{{else}}
-const COMMET_CHECKOUT_URL = \`\${ENV.VITE_SERVER_URL.replace(/\\/$/, "")}/api/payments/commet/checkout\`;
-{{/if}}
-
-export interface PaymentState {
-  isActive: boolean;
-  planLabel: string;
-}
-
-export function usePayment(): {
-  state: PaymentState;
-  isLoading: boolean;
-  checkout: () => Promise<void>;
-  portal: () => Promise<void>;
-} {
-  const [isActive, setIsActive] = useState(false);
-  const [isLoading, setIsLoading] = useState(true);
-
-  useEffect(() => {
-    let cancelled = false;
-
-    async function load() {
-      const { data, error } = await authClient.subscription.get();
-      if (cancelled) return;
-      setIsActive(!error && ACTIVE_STATUSES.includes(data?.status ?? ""));
-      setIsLoading(false);
-    }
-
-    void load();
-
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  const checkout = async () => {
-    const response = await fetch(COMMET_CHECKOUT_URL, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ planCode: PRO_PLAN_CODE }),
-    });
-    if (response.status === 204 || !response.ok) return;
-    const data = (await response.json()) as { url?: string };
-    if (!data.url) return;
-    window.location.href = data.url;
-  };
-
-  const portal = async () => {
-    const { data, error } = await authClient.customer.portal();
-    if (error || !data?.url) return;
-    window.location.href = data.url;
-  };
-
-  return {
-    state: { isActive, planLabel: isActive ? "Pro" : "Free" },
-    isLoading,
-    checkout,
-    portal,
-  };
-}
-`],
-  ["payments/commet/web/solid/src/lib/payments.ts.hbs", `{{#if (ne backend "self")}}
-import { ENV } from "../env{{#if (eq webDeploy "cloudflare")}}.public{{/if}}";
-{{/if}}
-import { createMemo, createSignal, onMount, type Accessor } from "solid-js";
-import { authClient } from "~/lib/auth-client";
-
-const PRO_PLAN_CODE = "pro";
-const ACTIVE_STATUSES = ["active", "trialing"];
-
-{{#if (eq backend "self")}}
-const COMMET_CHECKOUT_URL = "/api/payments/commet/checkout";
-{{else}}
-const COMMET_CHECKOUT_URL = \`\${ENV.VITE_SERVER_URL.replace(/\\/$/, "")}/api/payments/commet/checkout\`;
-{{/if}}
-
-export interface PaymentState {
-  isActive: boolean;
-  planLabel: string;
-}
-
-export function usePayment(): {
-  state: Accessor<PaymentState>;
-  isLoading: Accessor<boolean>;
-  checkout: () => Promise<void>;
-  portal: () => Promise<void>;
-} {
-  const [isActive, setIsActive] = createSignal(false);
-  const [isLoading, setIsLoading] = createSignal(true);
-
-  onMount(async () => {
-    const { data, error } = await authClient.subscription.get();
-    setIsActive(!error && ACTIVE_STATUSES.includes(data?.status ?? ""));
-    setIsLoading(false);
-  });
-
-  const state = createMemo<PaymentState>(() => ({
-    isActive: isActive(),
-    planLabel: isActive() ? "Pro" : "Free",
-  }));
-
-  const checkout = async (): Promise<void> => {
-    const response = await fetch(COMMET_CHECKOUT_URL, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ planCode: PRO_PLAN_CODE }),
-    });
-    if (response.status === 204 || !response.ok) return;
-    const data = (await response.json()) as { url?: string };
-    if (!data.url) return;
-    window.location.href = data.url;
-  };
-
-  const portal = async (): Promise<void> => {
-    const { data, error } = await authClient.customer.portal();
-    if (error || !data?.url) return;
-    window.location.href = data.url;
-  };
-
-  return { state, isLoading, checkout, portal };
-}
-`],
-  ["payments/commet/web/svelte/src/lib/payments.ts.hbs", `{{#if (ne backend "self")}}
-import { ENV } from "../env{{#if (eq webDeploy "cloudflare")}}.public{{else}}.generated{{/if}}";
-{{/if}}
-import { derived, writable, type Readable } from "svelte/store";
-import { authClient } from "$lib/auth-client";
-
-const PRO_PLAN_CODE = "pro";
-const ACTIVE_STATUSES = ["active", "trialing"];
-
-{{#if (eq backend "self")}}
-const COMMET_CHECKOUT_URL = "/api/payments/commet/checkout";
-{{else}}
-const COMMET_CHECKOUT_URL = \`\${ENV.PUBLIC_SERVER_URL.replace(/\\/$/, "")}/api/payments/commet/checkout\`;
-{{/if}}
-
-export interface PaymentState {
-  isActive: boolean;
-  planLabel: string;
-}
-
-const isActive = writable(false);
-const isLoading = writable(true);
-
-const state = derived(isActive, ($isActive): PaymentState => ({
-  isActive: $isActive,
-  planLabel: $isActive ? "Pro" : "Free",
-}));
-
-let hasLoaded = false;
-
-function ensureLoaded(): void {
-  if (hasLoaded) return;
-  hasLoaded = true;
-
-  void authClient.subscription.get().then(({ data, error }) => {
-    isActive.set(!error && ACTIVE_STATUSES.includes(data?.status ?? ""));
-    isLoading.set(false);
-  });
-}
-
-async function checkout(): Promise<void> {
-  const response = await fetch(COMMET_CHECKOUT_URL, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ planCode: PRO_PLAN_CODE }),
-  });
-  if (response.status === 204 || !response.ok) return;
-  const data = (await response.json()) as { url?: string };
-  if (!data.url) return;
-  window.location.href = data.url;
-}
-
-async function portal(): Promise<void> {
-  const { data, error } = await authClient.customer.portal();
-  if (error || !data?.url) return;
-  window.location.href = data.url;
-}
-
-export function usePayment(): {
-  state: Readable<PaymentState>;
-  isLoading: Readable<boolean>;
-  checkout: () => Promise<void>;
-  portal: () => Promise<void>;
-} {
-  ensureLoaded();
-  return { state, isLoading, checkout, portal };
-}
-`],
-  ["payments/common/web/astro/src/pages/success.astro.hbs", `---
-const checkoutId = Astro.url.searchParams.get("checkout_id");
----
-
-<div class="container mx-auto px-4 py-8">
-  <h1>Payment Successful!</h1>
-  {checkoutId ? <p>Checkout ID: {checkoutId}</p> : null}
-</div>
-`],
-  ["payments/common/web/nuxt/app/pages/success.vue.hbs", `<script setup lang="ts">
-const route = useRoute()
-const checkout_id = route.query.checkout_id as string
-</script>
-
-<template>
-  <div class="container mx-auto px-4 py-8">
-    <h1 class="text-2xl font-bold mb-4">Payment Successful!</h1>
-    <p v-if="checkout_id">Checkout ID: \\{{ checkout_id }}</p>
-  </div>
-</template>
-`],
-  ["payments/common/web/react/next/src/app/success/page.tsx.hbs", `export default async function SuccessPage({
-    searchParams,
-}: {
-    searchParams: Promise<{ checkout_id: string }>
-}) {
-    const params = await searchParams;
-    const checkout_id = params.checkout_id;
-
-    return (
-        <div className="px-4 py-8">
-            <h1>Payment Successful!</h1>
-            {checkout_id && <p>Checkout ID: {checkout_id}</p>}
-        </div>
-    );
-}
-`],
-  ["payments/common/web/react/react-router/src/routes/success.tsx.hbs", `import { useSearchParams } from "react-router";
-
-export default function SuccessPage() {
-    const [searchParams] = useSearchParams();
-    const checkout_id = searchParams.get("checkout_id");
-
-    return (
-        <div className="container mx-auto px-4 py-8">
-            <h1>Payment Successful!</h1>
-            {checkout_id && <p>Checkout ID: {checkout_id}</p>}
-        </div>
-    );
-}
-`],
-  ["payments/common/web/react/tanstack-router/src/routes/success.tsx.hbs", `import { createFileRoute, useSearch } from "@tanstack/react-router";
-
-export const Route = createFileRoute("/success")({
-	component: SuccessPage,
-	validateSearch: (search) => ({
-		checkout_id: search.checkout_id as string,
-	}),
-});
-
-function SuccessPage() {
-	const { checkout_id } = useSearch({ from: "/success" });
-
-	return (
-		<div className="container mx-auto px-4 py-8">
-			<h1>Payment Successful!</h1>
-			{checkout_id && <p>Checkout ID: {checkout_id}</p>}
-		</div>
-	);
-}
-`],
-  ["payments/common/web/react/tanstack-start/src/routes/success.tsx.hbs", `import { createFileRoute, useSearch } from "@tanstack/react-router";
-
-export const Route = createFileRoute("/success")({
-	component: SuccessPage,
-	validateSearch: (search) => ({
-		checkout_id: search.checkout_id as string,
-	}),
-});
-
-function SuccessPage() {
-	const { checkout_id } = useSearch({ from: "/success" });
-
-	return (
-		<div className="container mx-auto px-4 py-8">
-			<h1>Payment Successful!</h1>
-			{checkout_id && <p>Checkout ID: {checkout_id}</p>}
-		</div>
-	);
-}
-`],
-  ["payments/common/web/solid/src/routes/success.tsx.hbs", `import { useSearchParams } from "@solidjs/router";
-import { Show } from "solid-js";
-
-export default function Success() {
-	const [searchParams] = useSearchParams();
-	const checkoutId = () => searchParams.checkout_id;
-
-	return (
-		<div class="container mx-auto px-4 py-8">
-			<h1>Payment Successful!</h1>
-			<Show when={checkoutId()}>
-				<p>Checkout ID: {checkoutId()}</p>
-			</Show>
-		</div>
-	);
-}
-`],
-  ["payments/common/web/svelte/src/routes/success/+page.svelte.hbs", `<script lang="ts">
-	import { page } from '$app/state';
-	
-	const checkout_id = $derived(page.url.searchParams.get('checkout_id'));
-</script>
-
-<div class="container mx-auto px-4 py-8">
-	<h1>Payment Successful!</h1>
-	{#if checkout_id}
-		<p>Checkout ID: {checkout_id}</p>
-	{/if}
-</div>
-`],
-  ["payments/creem/web/astro/src/lib/payments.ts.hbs", `import { authClient } from "./auth-client";
-
-export interface PaymentState {
-  isActive: boolean;
-  planLabel: string;
-}
-
-export async function getPaymentState(): Promise<PaymentState> {
-  const { data, error } = await authClient.creem.hasAccessGranted();
-  const isActive = !error && (data?.hasAccessGranted ?? false);
-  return { isActive, planLabel: isActive ? "Pro" : "Free" };
-}
-
-export async function checkout(): Promise<void> {
-  // Replace "prod_..." with the Creem product ID for your Pro plan.
-  const { data, error } = await authClient.creem.createCheckout({
-    productId: "prod_...",
-    successUrl: "/success",
-  });
-  if (error || !data?.url) return;
-  window.location.href = data.url;
-}
-
-export async function portal(): Promise<void> {
-  const { data, error } = await authClient.creem.createPortal();
-  if (error || !data?.url) return;
-  window.location.href = data.url;
-}
-`],
-  ["payments/creem/web/nuxt/app/lib/payments.ts.hbs", `import type { ComputedRef, Ref } from "vue";
-
-export interface PaymentState {
-  isActive: boolean;
-  planLabel: string;
-}
-
-export function usePayment(): {
-  state: ComputedRef<PaymentState>;
-  isLoading: Ref<boolean>;
-  checkout: () => Promise<void>;
-  portal: () => Promise<void>;
-} {
-  const { $authClient } = useNuxtApp();
-  const isActive = ref(false);
-  const isLoading = ref(true);
-
-  onMounted(async () => {
-    const { data, error } = await $authClient.creem.hasAccessGranted();
-    isActive.value = !error && (data?.hasAccessGranted ?? false);
-    isLoading.value = false;
-  });
-
-  const checkout = async () => {
-    // Replace "prod_..." with the Creem product ID for your Pro plan.
-    const { data, error } = await $authClient.creem.createCheckout({
-      productId: "prod_...",
-      successUrl: "/success",
-    });
-    if (error || !data?.url) return;
-    window.location.href = data.url;
-  };
-
-  const portal = async () => {
-    const { data, error } = await $authClient.creem.createPortal();
-    if (error || !data?.url) return;
-    window.location.href = data.url;
-  };
-
-  const state = computed<PaymentState>(() => ({
-    isActive: isActive.value,
-    planLabel: isActive.value ? "Pro" : "Free",
-  }));
-
-  return { state, isLoading, checkout, portal };
-}
-`],
-  ["payments/creem/web/react/base/src/lib/payments.ts.hbs", `import { useEffect, useState } from "react";
-import { authClient } from "@/lib/auth-client";
-
-export interface PaymentState {
-  isActive: boolean;
-  planLabel: string;
-}
-
-export function usePayment(): {
-  state: PaymentState;
-  isLoading: boolean;
-  checkout: () => Promise<void>;
-  portal: () => Promise<void>;
-} {
-  const [isActive, setIsActive] = useState(false);
-  const [isLoading, setIsLoading] = useState(true);
-
-  useEffect(() => {
-    let cancelled = false;
-
-    async function load() {
-      const { data, error } = await authClient.creem.hasAccessGranted();
-      if (cancelled) return;
-      setIsActive(!error && (data?.hasAccessGranted ?? false));
-      setIsLoading(false);
-    }
-
-    void load();
-
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  const checkout = async () => {
-    // Replace "prod_..." with the Creem product ID for your Pro plan.
-    const { data, error } = await authClient.creem.createCheckout({
-      productId: "prod_...",
-      successUrl: "/success",
-    });
-    if (error || !data?.url) return;
-    window.location.href = data.url;
-  };
-
-  const portal = async () => {
-    const { data, error } = await authClient.creem.createPortal();
-    if (error || !data?.url) return;
-    window.location.href = data.url;
-  };
-
-  return {
-    state: { isActive, planLabel: isActive ? "Pro" : "Free" },
-    isLoading,
-    checkout,
-    portal,
-  };
-}
-`],
-  ["payments/creem/web/solid/src/lib/payments.ts.hbs", `import { createMemo, createSignal, onMount, type Accessor } from "solid-js";
-import { authClient } from "~/lib/auth-client";
-
-export interface PaymentState {
-  isActive: boolean;
-  planLabel: string;
-}
-
-export function usePayment(): {
-  state: Accessor<PaymentState>;
-  isLoading: Accessor<boolean>;
-  checkout: () => Promise<void>;
-  portal: () => Promise<void>;
-} {
-  const [isActive, setIsActive] = createSignal(false);
-  const [isLoading, setIsLoading] = createSignal(true);
-
-  onMount(async () => {
-    const { data, error } = await authClient.creem.hasAccessGranted();
-    setIsActive(!error && (data?.hasAccessGranted ?? false));
-    setIsLoading(false);
-  });
-
-  const state = createMemo<PaymentState>(() => ({
-    isActive: isActive(),
-    planLabel: isActive() ? "Pro" : "Free",
-  }));
-
-  const checkout = async (): Promise<void> => {
-    // Replace "prod_..." with the Creem product ID for your Pro plan.
-    const { data, error } = await authClient.creem.createCheckout({
-      productId: "prod_...",
-      successUrl: "/success",
-    });
-    if (error || !data?.url) return;
-    window.location.href = data.url;
-  };
-
-  const portal = async (): Promise<void> => {
-    const { data, error } = await authClient.creem.createPortal();
-    if (error || !data?.url) return;
-    window.location.href = data.url;
-  };
-
-  return { state, isLoading, checkout, portal };
-}
-`],
-  ["payments/creem/web/svelte/src/lib/payments.ts.hbs", `import { derived, writable, type Readable } from "svelte/store";
-import { authClient } from "$lib/auth-client";
-
-export interface PaymentState {
-  isActive: boolean;
-  planLabel: string;
-}
-
-const isActive = writable(false);
-const isLoading = writable(true);
-
-const state = derived(isActive, ($isActive): PaymentState => ({
-  isActive: $isActive,
-  planLabel: $isActive ? "Pro" : "Free",
-}));
-
-let hasLoaded = false;
-
-function ensureLoaded(): void {
-  if (hasLoaded) return;
-  hasLoaded = true;
-
-  void authClient.creem.hasAccessGranted().then(({ data, error }) => {
-    isActive.set(!error && (data?.hasAccessGranted ?? false));
-    isLoading.set(false);
-  });
-}
-
-async function checkout(): Promise<void> {
-  // Replace "prod_..." with the Creem product ID for your Pro plan.
-  const { data, error } = await authClient.creem.createCheckout({
-    productId: "prod_...",
-    successUrl: "/success",
-  });
-  if (error || !data?.url) return;
-  window.location.href = data.url;
-}
-
-async function portal(): Promise<void> {
-  const { data, error } = await authClient.creem.createPortal();
-  if (error || !data?.url) return;
-  window.location.href = data.url;
-}
-
-export function usePayment(): {
-  state: Readable<PaymentState>;
-  isLoading: Readable<boolean>;
-  checkout: () => Promise<void>;
-  portal: () => Promise<void>;
-} {
-  ensureLoaded();
-  return { state, isLoading, checkout, portal };
-}
-`],
-  ["payments/dodo/server/base/src/lib/payments.ts.hbs", `import { DodoPayments } from "dodopayments";
-
-export function createDodoPayments(config: { DODO_PAYMENTS_API_KEY: string }) {
-  return new DodoPayments({
-    bearerToken: config.DODO_PAYMENTS_API_KEY,
-    environment: "test_mode",
-  });
-}
-`],
-  ["payments/dodo/web/astro/src/lib/payments.ts.hbs", `import { authClient } from "./auth-client";
-
-export interface PaymentState {
-  isActive: boolean;
-  planLabel: string;
-}
-
-export async function getPaymentState(): Promise<PaymentState> {
-  const { data, error } = await authClient.dodopayments.customer.subscriptions.list({
-    query: { status: "active" },
-  });
-  const isActive = !error && (data?.items?.length ?? 0) > 0;
-  return { isActive, planLabel: isActive ? "Pro" : "Free" };
-}
-
-export async function checkout(): Promise<void> {
-  const { data, error } = await authClient.dodopayments.checkoutSession({ slug: "pro" });
-  if (error || !data?.url) return;
-  window.location.href = data.url;
-}
-
-export async function portal(): Promise<void> {
-  const { data, error } = await authClient.dodopayments.customer.portal();
-  if (error || !data?.url) return;
-  window.location.href = data.url;
-}
-`],
-  ["payments/dodo/web/nuxt/app/lib/payments.ts.hbs", `import type { ComputedRef, Ref } from "vue";
-
-export interface PaymentState {
-  isActive: boolean;
-  planLabel: string;
-}
-
-export function usePayment(): {
-  state: ComputedRef<PaymentState>;
-  isLoading: Ref<boolean>;
-  checkout: () => Promise<void>;
-  portal: () => Promise<void>;
-} {
-  const { $authClient } = useNuxtApp();
-  const isActive = ref(false);
-  const isLoading = ref(true);
-
-  onMounted(async () => {
-    const { data, error } = await $authClient.dodopayments.customer.subscriptions.list({
-      query: { status: "active" },
-    });
-    isActive.value = !error && (data?.items?.length ?? 0) > 0;
-    isLoading.value = false;
-  });
-
-  const checkout = async () => {
-    const { data, error } = await $authClient.dodopayments.checkoutSession({ slug: "pro" });
-    if (error || !data?.url) return;
-    window.location.href = data.url;
-  };
-
-  const portal = async () => {
-    const { data, error } = await $authClient.dodopayments.customer.portal();
-    if (error || !data?.url) return;
-    window.location.href = data.url;
-  };
-
-  const state = computed<PaymentState>(() => ({
-    isActive: isActive.value,
-    planLabel: isActive.value ? "Pro" : "Free",
-  }));
-
-  return { state, isLoading, checkout, portal };
-}
-`],
-  ["payments/dodo/web/react/base/src/lib/payments.ts.hbs", `import { useEffect, useState } from "react";
-import { authClient } from "@/lib/auth-client";
-
-export interface PaymentState {
-  isActive: boolean;
-  planLabel: string;
-}
-
-export function usePayment(): {
-  state: PaymentState;
-  isLoading: boolean;
-  checkout: () => Promise<void>;
-  portal: () => Promise<void>;
-} {
-  const [isActive, setIsActive] = useState(false);
-  const [isLoading, setIsLoading] = useState(true);
-
-  useEffect(() => {
-    let cancelled = false;
-
-    async function load() {
-      const { data, error } = await authClient.dodopayments.customer.subscriptions.list({
-        query: { status: "active" },
-      });
-      if (cancelled) return;
-      setIsActive(!error && (data?.items?.length ?? 0) > 0);
-      setIsLoading(false);
-    }
-
-    void load();
-
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  const checkout = async () => {
-    const { data, error } = await authClient.dodopayments.checkoutSession({ slug: "pro" });
-    if (error || !data?.url) return;
-    window.location.href = data.url;
-  };
-
-  const portal = async () => {
-    const { data, error } = await authClient.dodopayments.customer.portal();
-    if (error || !data?.url) return;
-    window.location.href = data.url;
-  };
-
-  return {
-    state: { isActive, planLabel: isActive ? "Pro" : "Free" },
-    isLoading,
-    checkout,
-    portal,
-  };
-}
-`],
-  ["payments/dodo/web/solid/src/lib/payments.ts.hbs", `import { createMemo, createSignal, onMount, type Accessor } from "solid-js";
-import { authClient } from "~/lib/auth-client";
-
-export interface PaymentState {
-  isActive: boolean;
-  planLabel: string;
-}
-
-export function usePayment(): {
-  state: Accessor<PaymentState>;
-  isLoading: Accessor<boolean>;
-  checkout: () => Promise<void>;
-  portal: () => Promise<void>;
-} {
-  const [isActive, setIsActive] = createSignal(false);
-  const [isLoading, setIsLoading] = createSignal(true);
-
-  onMount(async () => {
-    const { data, error } = await authClient.dodopayments.customer.subscriptions.list({
-      query: { status: "active" },
-    });
-    setIsActive(!error && (data?.items?.length ?? 0) > 0);
-    setIsLoading(false);
-  });
-
-  const state = createMemo<PaymentState>(() => ({
-    isActive: isActive(),
-    planLabel: isActive() ? "Pro" : "Free",
-  }));
-
-  const checkout = async (): Promise<void> => {
-    const { data, error } = await authClient.dodopayments.checkoutSession({ slug: "pro" });
-    if (error || !data?.url) return;
-    window.location.href = data.url;
-  };
-
-  const portal = async (): Promise<void> => {
-    const { data, error } = await authClient.dodopayments.customer.portal();
-    if (error || !data?.url) return;
-    window.location.href = data.url;
-  };
-
-  return { state, isLoading, checkout, portal };
-}
-`],
-  ["payments/dodo/web/svelte/src/lib/payments.ts.hbs", `import { derived, writable, type Readable } from "svelte/store";
-import { authClient } from "$lib/auth-client";
-
-export interface PaymentState {
-  isActive: boolean;
-  planLabel: string;
-}
-
-const isActive = writable(false);
-const isLoading = writable(true);
-
-const state = derived(isActive, ($isActive): PaymentState => ({
-  isActive: $isActive,
-  planLabel: $isActive ? "Pro" : "Free",
-}));
-
-let hasLoaded = false;
-
-function ensureLoaded(): void {
-  if (hasLoaded) return;
-  hasLoaded = true;
-
-  void authClient.dodopayments.customer.subscriptions
-    .list({ query: { status: "active" } })
-    .then(({ data, error }) => {
-      isActive.set(!error && (data?.items?.length ?? 0) > 0);
-      isLoading.set(false);
-    });
-}
-
-async function checkout(): Promise<void> {
-  const { data, error } = await authClient.dodopayments.checkoutSession({ slug: "pro" });
-  if (error || !data?.url) return;
-  window.location.href = data.url;
-}
-
-async function portal(): Promise<void> {
-  const { data, error } = await authClient.dodopayments.customer.portal();
-  if (error || !data?.url) return;
-  window.location.href = data.url;
-}
-
-export function usePayment(): {
-  state: Readable<PaymentState>;
-  isLoading: Readable<boolean>;
-  checkout: () => Promise<void>;
-  portal: () => Promise<void>;
-} {
-  ensureLoaded();
-  return { state, isLoading, checkout, portal };
-}
-`],
-  ["payments/generic/web/astro/src/components/PaymentActions.astro.hbs", `---
-interface Props {
-  planLabel?: string;
-  isActive?: boolean;
-  pending?: boolean;
-}
-
-const { planLabel = "Free", isActive = false, pending = false } = Astro.props;
----
-
-<div class="flex items-center justify-between" data-payment-actions>
-  <p id="payment-plan-label" class="text-white">Plan: {planLabel}</p>
-  <button
-    id="payment-portal"
-    type="button"
-    class="rounded px-3 py-1.5 text-sm bg-neutral-700 hover:bg-neutral-600 text-white transition-colors"
-    disabled={pending}
-    hidden={!isActive}
-  >
-    Manage Subscription
-  </button>
-  <button
-    id="payment-checkout"
-    type="button"
-    class="rounded px-3 py-1.5 text-sm bg-indigo-600 hover:bg-indigo-700 text-white transition-colors"
-    disabled={pending}
-    hidden={isActive}
-  >
-    Upgrade to Pro
-  </button>
-</div>
-`],
-  ["payments/generic/web/nuxt/app/components/PaymentActions.vue.hbs", `<script setup lang="ts">
-defineProps<{
-  isActive: boolean;
-  planLabel: string;
-  pending: boolean;
-}>();
-
-const emit = defineEmits<{
-  checkout: [];
-  portal: [];
-}>();
-</script>
-
-<template>
-  <div class="flex items-center justify-between">
-    <div class="flex items-center gap-2">
-      <UIcon
-        :name="isActive ? 'i-lucide-crown' : 'i-lucide-user'"
-        :class="isActive ? 'text-warning' : 'text-muted'"
-      />
-      <span>Plan: \\{{ planLabel }}</span>
-    </div>
-    <UButton v-if="isActive" variant="outline" :loading="pending" @click="emit('portal')">
-      Manage Subscription
-    </UButton>
-    <UButton v-else :loading="pending" @click="emit('checkout')"> Upgrade to Pro </UButton>
-  </div>
-</template>
-`],
-  ["payments/generic/web/react/base/src/components/payment-actions.tsx.hbs", `import { Button } from "@{{projectName}}/ui/components/button";
-
-export interface PaymentActionsProps {
-  isActive: boolean;
-  planLabel: string;
-  pending: boolean;
-  onCheckout: () => Promise<void>;
-  onPortal: () => Promise<void>;
-}
-
-export function PaymentActions({
-  isActive,
-  planLabel,
-  pending,
-  onCheckout,
-  onPortal,
-}: PaymentActionsProps) {
-  return (
-    <div>
-      <p>Plan: {planLabel}</p>
-      {isActive ? (
-        <Button disabled={pending} onClick={() => void onPortal()}>
-          Manage Subscription
-        </Button>
-      ) : (
-        <Button disabled={pending} onClick={() => void onCheckout()}>
-          Upgrade to Pro
-        </Button>
-      )}
-    </div>
-  );
-}
-`],
-  ["payments/generic/web/solid/src/components/payment-actions.tsx.hbs", `export interface PaymentActionsProps {
-  isActive: boolean;
-  planLabel: string;
-  pending: boolean;
-  onCheckout: () => Promise<void>;
-  onPortal: () => Promise<void>;
-}
-
-export function PaymentActions(props: PaymentActionsProps) {
-  return (
-    <div>
-      <p>Plan: {props.planLabel}</p>
-      {props.isActive ? (
-        <button disabled={props.pending} onClick={() => void props.onPortal()}>
-          Manage Subscription
-        </button>
-      ) : (
-        <button disabled={props.pending} onClick={() => void props.onCheckout()}>
-          Upgrade to Pro
-        </button>
-      )}
-    </div>
-  );
-}
-`],
-  ["payments/generic/web/svelte/src/lib/components/PaymentActions.svelte.hbs", `<script lang="ts">
-	interface Props {
-		isActive: boolean;
-		planLabel: string;
-		pending: boolean;
-		onCheckout: () => Promise<void>;
-		onPortal: () => Promise<void>;
-	}
-
-	let { isActive, planLabel, pending, onCheckout, onPortal }: Props = $props();
-</script>
-
-<div>
-	<p>Plan: {planLabel}</p>
-	{#if isActive}
-		<button disabled={pending} onclick={() => void onPortal()}>
-			Manage Subscription
-		</button>
-	{:else}
-		<button disabled={pending} onclick={() => void onCheckout()}>
-			Upgrade to Pro
-		</button>
-	{/if}
-</div>
-`],
   ["payments/polar/convex/backend/convex/polar.ts.hbs", `import { Polar } from "@convex-dev/polar";
 
 import { api, components } from "./_generated/api";
@@ -49578,6 +48595,68 @@ export function createPolarClient(config: { POLAR_ACCESS_TOKEN: string }) {
   return createPolarCore({ accessToken: config.POLAR_ACCESS_TOKEN, environment: "sandbox" });
 }
 `],
+  ["payments/polar/web/nuxt/app/pages/success.vue.hbs", `<script setup lang="ts">
+const route = useRoute()
+const checkout_id = route.query.checkout_id as string
+</script>
+
+<template>
+  <div class="container mx-auto px-4 py-8">
+    <h1 class="text-2xl font-bold mb-4">Payment Successful!</h1>
+    <p v-if="checkout_id">Checkout ID: \\{{ checkout_id }}</p>
+  </div>
+</template>
+`],
+  ["payments/polar/web/react/next/src/app/success/page.tsx.hbs", `export default async function SuccessPage({
+    searchParams,
+}: {
+    searchParams: Promise<{ checkout_id: string }>
+}) {
+    const params = await searchParams;
+    const checkout_id = params.checkout_id;
+
+    return (
+        <div className="px-4 py-8">
+            <h1>Payment Successful!</h1>
+            {checkout_id && <p>Checkout ID: {checkout_id}</p>}
+        </div>
+    );
+}
+`],
+  ["payments/polar/web/react/react-router/src/routes/success.tsx.hbs", `import { useSearchParams } from "react-router";
+
+export default function SuccessPage() {
+    const [searchParams] = useSearchParams();
+    const checkout_id = searchParams.get("checkout_id");
+
+    return (
+        <div className="container mx-auto px-4 py-8">
+            <h1>Payment Successful!</h1>
+            {checkout_id && <p>Checkout ID: {checkout_id}</p>}
+        </div>
+    );
+}
+`],
+  ["payments/polar/web/react/tanstack-router/src/routes/success.tsx.hbs", `import { createFileRoute, useSearch } from "@tanstack/react-router";
+
+export const Route = createFileRoute("/success")({
+	component: SuccessPage,
+	validateSearch: (search) => ({
+		checkout_id: search.checkout_id as string,
+	}),
+});
+
+function SuccessPage() {
+	const { checkout_id } = useSearch({ from: "/success" });
+
+	return (
+		<div className="container mx-auto px-4 py-8">
+			<h1>Payment Successful!</h1>
+			{checkout_id && <p>Checkout ID: {checkout_id}</p>}
+		</div>
+	);
+}
+`],
   ["payments/polar/web/react/tanstack-start/src/functions/get-payment.ts.hbs", `import { authClient } from "@/lib/auth-client";
 import { authMiddleware } from "@/middleware/auth";
 import { createServerFn } from "@tanstack/react-start";
@@ -49595,273 +48674,56 @@ export const getPayment = createServerFn({ method: "GET" })
         return (customerState?.active_subscriptions.length ?? 0) > 0;
     });
 `],
-  ["payments/stripe/server/base/src/lib/payments.ts.hbs", `import Stripe from "stripe";
+  ["payments/polar/web/react/tanstack-start/src/routes/success.tsx.hbs", `import { createFileRoute, useSearch } from "@tanstack/react-router";
 
-export function createStripeClient(config: { STRIPE_SECRET_KEY: string }) {
-  return new Stripe(config.STRIPE_SECRET_KEY, {
-    apiVersion: "2026-08-26.dahlia",
-  });
+export const Route = createFileRoute("/success")({
+	component: SuccessPage,
+	validateSearch: (search) => ({
+		checkout_id: search.checkout_id as string,
+	}),
+});
+
+function SuccessPage() {
+	const { checkout_id } = useSearch({ from: "/success" });
+
+	return (
+		<div className="container mx-auto px-4 py-8">
+			<h1>Payment Successful!</h1>
+			{checkout_id && <p>Checkout ID: {checkout_id}</p>}
+		</div>
+	);
 }
 `],
-  ["payments/stripe/web/astro/src/lib/payments.ts.hbs", `import { authClient } from "./auth-client";
+  ["payments/polar/web/solid/src/routes/success.tsx.hbs", `import { useSearchParams } from "@solidjs/router";
+import { Show } from "solid-js";
 
-export interface PaymentState {
-  isActive: boolean;
-  planLabel: string;
-}
+export default function Success() {
+	const [searchParams] = useSearchParams();
+	const checkoutId = () => searchParams.checkout_id;
 
-export async function getPaymentState(): Promise<PaymentState> {
-  const { data, error } = await authClient.subscription.list();
-  const isActive =
-    !error &&
-    (data?.some(
-      (subscription) => subscription.status === "active" || subscription.status === "trialing",
-    ) ?? false);
-  return { isActive, planLabel: isActive ? "Pro" : "Free" };
-}
-
-export async function checkout(): Promise<void> {
-  const { error } = await authClient.subscription.upgrade({
-    plan: "pro",
-    successUrl: "/success",
-    cancelUrl: "/dashboard",
-  });
-  if (error) return;
-}
-
-export async function portal(): Promise<void> {
-  const { error } = await authClient.subscription.billingPortal({
-    returnUrl: "/dashboard",
-  });
-  if (error) return;
+	return (
+		<div class="container mx-auto px-4 py-8">
+			<h1>Payment Successful!</h1>
+			<Show when={checkoutId()}>
+				<p>Checkout ID: {checkoutId()}</p>
+			</Show>
+		</div>
+	);
 }
 `],
-  ["payments/stripe/web/nuxt/app/lib/payments.ts.hbs", `import type { ComputedRef, Ref } from "vue";
+  ["payments/polar/web/svelte/src/routes/success/+page.svelte.hbs", `<script lang="ts">
+	import { page } from '$app/state';
+	
+	const checkout_id = $derived(page.url.searchParams.get('checkout_id'));
+</script>
 
-export interface PaymentState {
-  isActive: boolean;
-  planLabel: string;
-}
-
-export function usePayment(): {
-  state: ComputedRef<PaymentState>;
-  isLoading: Ref<boolean>;
-  checkout: () => Promise<void>;
-  portal: () => Promise<void>;
-} {
-  const { $authClient } = useNuxtApp();
-  const isActive = ref(false);
-  const isLoading = ref(true);
-
-  onMounted(async () => {
-    const { data, error } = await $authClient.subscription.list();
-    isActive.value =
-      !error &&
-      (data?.some(
-        (subscription) => subscription.status === "active" || subscription.status === "trialing",
-      ) ?? false);
-    isLoading.value = false;
-  });
-
-  const checkout = async () => {
-    const { error } = await $authClient.subscription.upgrade({
-      plan: "pro",
-      successUrl: "/success",
-      cancelUrl: "/dashboard",
-    });
-    if (error) return;
-  };
-
-  const portal = async () => {
-    const { error } = await $authClient.subscription.billingPortal({
-      returnUrl: "/dashboard",
-    });
-    if (error) return;
-  };
-
-  const state = computed<PaymentState>(() => ({
-    isActive: isActive.value,
-    planLabel: isActive.value ? "Pro" : "Free",
-  }));
-
-  return { state, isLoading, checkout, portal };
-}
-`],
-  ["payments/stripe/web/react/base/src/lib/payments.ts.hbs", `import { useEffect, useState } from "react";
-import { authClient } from "@/lib/auth-client";
-
-export interface PaymentState {
-  isActive: boolean;
-  planLabel: string;
-}
-
-export function usePayment(): {
-  state: PaymentState;
-  isLoading: boolean;
-  checkout: () => Promise<void>;
-  portal: () => Promise<void>;
-} {
-  const [isActive, setIsActive] = useState(false);
-  const [isLoading, setIsLoading] = useState(true);
-
-  useEffect(() => {
-    let cancelled = false;
-
-    async function load() {
-      const { data, error } = await authClient.subscription.list();
-      if (cancelled) return;
-      setIsActive(
-        !error &&
-          (data?.some(
-            (subscription) =>
-              subscription.status === "active" || subscription.status === "trialing",
-          ) ?? false),
-      );
-      setIsLoading(false);
-    }
-
-    void load();
-
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  const checkout = async () => {
-    const { error } = await authClient.subscription.upgrade({
-      plan: "pro",
-      successUrl: "/success",
-      cancelUrl: "/dashboard",
-    });
-    if (error) return;
-  };
-
-  const portal = async () => {
-    const { error } = await authClient.subscription.billingPortal({
-      returnUrl: "/dashboard",
-    });
-    if (error) return;
-  };
-
-  return {
-    state: { isActive, planLabel: isActive ? "Pro" : "Free" },
-    isLoading,
-    checkout,
-    portal,
-  };
-}
-`],
-  ["payments/stripe/web/solid/src/lib/payments.ts.hbs", `import { createMemo, createSignal, onMount, type Accessor } from "solid-js";
-import { authClient } from "~/lib/auth-client";
-
-export interface PaymentState {
-  isActive: boolean;
-  planLabel: string;
-}
-
-export function usePayment(): {
-  state: Accessor<PaymentState>;
-  isLoading: Accessor<boolean>;
-  checkout: () => Promise<void>;
-  portal: () => Promise<void>;
-} {
-  const [isActive, setIsActive] = createSignal(false);
-  const [isLoading, setIsLoading] = createSignal(true);
-
-  onMount(async () => {
-    const { data, error } = await authClient.subscription.list();
-    setIsActive(
-      !error &&
-        (data?.some(
-          (subscription) => subscription.status === "active" || subscription.status === "trialing",
-        ) ?? false),
-    );
-    setIsLoading(false);
-  });
-
-  const state = createMemo<PaymentState>(() => ({
-    isActive: isActive(),
-    planLabel: isActive() ? "Pro" : "Free",
-  }));
-
-  const checkout = async (): Promise<void> => {
-    const { error } = await authClient.subscription.upgrade({
-      plan: "pro",
-      successUrl: "/success",
-      cancelUrl: "/dashboard",
-    });
-    if (error) return;
-  };
-
-  const portal = async (): Promise<void> => {
-    const { error } = await authClient.subscription.billingPortal({
-      returnUrl: "/dashboard",
-    });
-    if (error) return;
-  };
-
-  return { state, isLoading, checkout, portal };
-}
-`],
-  ["payments/stripe/web/svelte/src/lib/payments.ts.hbs", `import { derived, writable, type Readable } from "svelte/store";
-import { authClient } from "$lib/auth-client";
-
-export interface PaymentState {
-  isActive: boolean;
-  planLabel: string;
-}
-
-const isActive = writable(false);
-const isLoading = writable(true);
-
-const state = derived(isActive, ($isActive): PaymentState => ({
-  isActive: $isActive,
-  planLabel: $isActive ? "Pro" : "Free",
-}));
-
-let hasLoaded = false;
-
-function ensureLoaded(): void {
-  if (hasLoaded) return;
-  hasLoaded = true;
-
-  void authClient.subscription.list().then(({ data, error }) => {
-    isActive.set(
-      !error &&
-        (data?.some(
-          (subscription) => subscription.status === "active" || subscription.status === "trialing",
-        ) ?? false),
-    );
-    isLoading.set(false);
-  });
-}
-
-async function checkout(): Promise<void> {
-  const { error } = await authClient.subscription.upgrade({
-    plan: "pro",
-    successUrl: "/success",
-    cancelUrl: "/dashboard",
-  });
-  if (error) return;
-}
-
-async function portal(): Promise<void> {
-  const { error } = await authClient.subscription.billingPortal({
-    returnUrl: "/dashboard",
-  });
-  if (error) return;
-}
-
-export function usePayment(): {
-  state: Readable<PaymentState>;
-  isLoading: Readable<boolean>;
-  checkout: () => Promise<void>;
-  portal: () => Promise<void>;
-} {
-  ensureLoaded();
-  return { state, isLoading, checkout, portal };
-}
+<div class="container mx-auto px-4 py-8">
+	<h1>Payment Successful!</h1>
+	{#if checkout_id}
+		<p>Checkout ID: {checkout_id}</p>
+	{/if}
+</div>
 `]
 ]);
 
-export const TEMPLATE_COUNT = 801;
+export const TEMPLATE_COUNT = 765;
