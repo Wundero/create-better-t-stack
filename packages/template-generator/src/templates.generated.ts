@@ -11541,7 +11541,7 @@ export function HydrateFallback() {
 export default function Dashboard({ loaderData }: Route.ComponentProps) {
   const { user{{#if (eq payments "polar")}}, customerState{{/if}} } = loaderData;
 {{#if (eq payments "polar")}}
-  const hasProSubscription = (customerState?.activeSubscriptions?.length ?? 0) > 0;
+  const hasProSubscription = (customerState?.active_subscriptions?.length ?? 0) > 0;
 {{else if (and (ne payments "none") (ne payments "polar"))}}
   const { state, isLoading, checkout, portal } = usePayment();
 {{/if}}
@@ -11552,9 +11552,6 @@ export default function Dashboard({ loaderData }: Route.ComponentProps) {
   const privateData = useQuery(trpc.privateData.queryOptions());
 {{/if}}
 
-  {{#if (eq payments "polar")}}
-  const hasProSubscription = (customerState?.active_subscriptions?.length ?? 0) > 0;
-  {{/if}}
 
   return (
     <div>
@@ -12502,7 +12499,7 @@ export const Route = createFileRoute("/_auth/dashboard")({
 });
 
 function RouteComponent() {
-  const { session{{#if (eq payments "polar") }}, hasProSubscription{{/if}} } = Route.useRouteContext();
+  const { session{{#if (eq payments "polar") }}, customerState{{/if}} } = Route.useRouteContext();
 
   {{#if (eq api "trpc") }}
   const trpc = useTRPC();
@@ -12513,7 +12510,11 @@ function RouteComponent() {
   {{/if}}
 
   {{#if (eq payments "polar") }}
+  {{#if (eq backend "self")}}
+  const hasProSubscription = Boolean(customerState);
+  {{else}}
   const hasProSubscription = (customerState?.active_subscriptions?.length ?? 0) > 0;
+  {{/if}}
   {{else if (and (ne payments "none") (ne payments "polar"))}}
   const { state, isLoading, checkout, portal } = usePayment();
   {{/if}}
