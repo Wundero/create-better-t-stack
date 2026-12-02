@@ -20,7 +20,7 @@ import { getAllJsonSchemas } from "@better-t-stack/types/json-schema";
 import { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 
-import { TECH_OPTIONS, type StackState } from "@/lib/constant";
+import { DEFAULT_STACK, TECH_OPTIONS, type StackState } from "@/lib/constant";
 import { resolveStackCompatibility } from "@/lib/stack-compatibility";
 import { stackStateToConfig } from "@/lib/stack-schema";
 import {
@@ -163,6 +163,7 @@ function toStackState(input: HostedProjectInput): StackState {
     git: input.git ? "true" : "false",
     install: input.install ? "true" : "false",
     yolo: "false",
+    portless: DEFAULT_STACK.portless,
   } as StackState;
 }
 
