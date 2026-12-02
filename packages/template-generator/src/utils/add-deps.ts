@@ -129,7 +129,7 @@ export const dependencyVersionMap = {
   "@trpc/client": "^11.28.0",
 
   next: "^16.4.6",
-  nitro: "3.0.261103-rc",
+  nitro: "3.0.260903-beta",
 
   convex: "^1.49.0",
   "@convex-dev/react-query": "^0.1.0",
@@ -178,6 +178,8 @@ export const dependencyVersionMap = {
   effect: "4.1.7",
   "@effect/platform-node": "4.1.7",
   "@effect/platform-bun": "4.1.7",
+  "@aws-sdk/client-sesv2": "^3.910.0",
+  "@alchemy.run/aws": "2.0.0-beta.87",
 
   "babel-preset-expo": "~58.0.25",
   dotenv: "^17.4.2",
