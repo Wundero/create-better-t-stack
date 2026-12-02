@@ -166,6 +166,7 @@ function toStackState(input: HostedProjectInput): StackState {
     yolo: "false",
     emailRenderer: DEFAULT_STACK.emailRenderer,
     emailDeploy: DEFAULT_STACK.emailDeploy,
+    portless: DEFAULT_STACK.portless,
   } as StackState;
 }
 
