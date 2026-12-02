@@ -435,7 +435,7 @@ function toClerkContextAuth(auth: ClerkContextAuth): ClerkContextAuth {
 }
 {{/if}}
 
-{{#if (and (eq auth "clerk") (or (eq backend 'self') (eq backend 'hono') (eq backend 'elysia')))}}
+{{#if (and (eq auth "clerk") (or (eq backend 'self') (eq backend 'hono') (eq backend 'elysia') (eq backend 'nitro')))}}
 {{#if (usesRequestScopedCloudflareEnv backend webDeploy frontend)}}
 {{else}}
 import { createClerkClient } from "@clerk/backend";
@@ -849,6 +849,48 @@ export async function createContext(req: {{#if (eq auth "clerk")}}Parameters<typ
 	};
 {{else}}
 	void req;
+	return {
+{{#if (ne database "none")}}
+    db,
+{{/if}}
+	};
+{{/if}}
+}
+
+{{else if (eq backend 'nitro')}}
+{{#if (eq auth "better-auth")}}
+{{#if (or (eq runtime "workers") (eq serverDeploy "cloudflare"))}}
+import { createAuth } from "@{{projectName}}/auth";
+{{else}}
+import { auth } from "@{{projectName}}/auth";
+{{/if}}
+{{/if}}
+
+export type CreateContextOptions = {
+	request: Request;
+};
+
+export async function createContext({{#if (eq auth "none")}}_options{{else}}{ request }{{/if}}: CreateContextOptions): Promise<ApiContext> {
+{{#if (and (ne database "none") (or (eq runtime "workers") (eq serverDeploy "cloudflare")))}}
+  const db = await getDb({{#if (usesRequestScopedCloudflareEnv backend webDeploy frontend)}}env{{/if}});
+{{/if}}
+{{#if (eq auth "better-auth")}}
+	const session = await {{#if (or (eq runtime "workers") (eq serverDeploy "cloudflare"))}}(await createAuth({{#if (ne database "none")}}db{{/if}})){{else}}auth{{/if}}.api.getSession({ headers: request.headers });
+	return {
+{{#if (ne database "none")}}
+    db,
+{{/if}}
+		session,
+	};
+{{else if (eq auth "clerk")}}
+	const clerkAuth = await authenticateClerkRequest(request);
+	return {
+{{#if (ne database "none")}}
+    db,
+{{/if}}
+		auth: clerkAuth,
+	};
+{{else}}
 	return {
 {{#if (ne database "none")}}
     db,
@@ -2032,7 +2074,7 @@ function toClerkContextAuth(auth: ClerkContextAuth): ClerkContextAuth {
 }
 {{/if}}
 
-{{#if (and (eq auth "clerk") (or (eq backend 'self') (eq backend 'hono') (eq backend 'elysia')))}}
+{{#if (and (eq auth "clerk") (or (eq backend 'self') (eq backend 'hono') (eq backend 'elysia') (eq backend 'nitro')))}}
 import { createClerkClient } from "@clerk/backend";
 import { ENV } from "./env.server";
 
@@ -2289,6 +2331,48 @@ export async function createContext({ req }: CreateFastifyContextOptions): Promi
 	};
 {{else}}
 	void req;
+	return {
+{{#if (ne database "none")}}
+    db,
+{{/if}}
+	};
+{{/if}}
+}
+
+{{else if (eq backend 'nitro')}}
+{{#if (eq auth "better-auth")}}
+{{#if (or (eq runtime "workers") (eq serverDeploy "cloudflare"))}}
+import { createAuth } from "@{{projectName}}/auth";
+{{else}}
+import { auth } from "@{{projectName}}/auth";
+{{/if}}
+{{/if}}
+
+export type CreateContextOptions = {
+	request: Request;
+};
+
+export async function createContext({{#if (eq auth "none")}}_options{{else}}{ request }{{/if}}: CreateContextOptions): Promise<ApiContext> {
+{{#if (and (ne database "none") (or (eq runtime "workers") (eq serverDeploy "cloudflare")))}}
+  const db = await getDb({{#if (usesRequestScopedCloudflareEnv backend webDeploy frontend)}}env{{/if}});
+{{/if}}
+{{#if (eq auth "better-auth")}}
+	const session = await {{#if (or (eq runtime "workers") (eq serverDeploy "cloudflare"))}}(await createAuth({{#if (ne database "none")}}db{{/if}})){{else}}auth{{/if}}.api.getSession({ headers: request.headers });
+	return {
+{{#if (ne database "none")}}
+    db,
+{{/if}}
+		session,
+	};
+{{else if (eq auth "clerk")}}
+	const clerkAuth = await authenticateClerkRequest(request);
+	return {
+{{#if (ne database "none")}}
+    db,
+{{/if}}
+		auth: clerkAuth,
+	};
+{{else}}
 	return {
 {{#if (ne database "none")}}
     db,
@@ -15357,6 +15441,206 @@ export default app;
 {{/if}}
 {{/if}}
 `],
+  ["backend/server/nitro/ai/server/routes/ai.post.ts.hbs", `import { devToolsMiddleware } from "@ai-sdk/devtools";
+import { google } from "@ai-sdk/google";
+import {
+  convertToModelMessages,
+  createUIMessageStreamResponse,
+  streamText,
+  toUIMessageStream,
+  type UIMessage,
+  wrapLanguageModel,
+} from "ai";
+import { defineHandler } from "nitro";
+
+export default defineHandler(async (event) => {
+  const { messages = [] } = (await event.req.json()) as { messages?: UIMessage[] };
+  const model = wrapLanguageModel({
+    model: google("gemini-2.5-flash"),
+    middleware: devToolsMiddleware(),
+  });
+  const result = streamText({
+    model,
+    messages: await convertToModelMessages(messages),
+  });
+
+  return createUIMessageStreamResponse({
+    stream: toUIMessageStream({ stream: result.stream }),
+  });
+});
+`],
+  ["backend/server/nitro/base/_gitignore", `.data
+.nitro
+.cache
+.output
+.wrangler
+`],
+  ["backend/server/nitro/base/nitro.config.ts.hbs", `import { defineConfig } from "nitro";
+
+export default defineConfig({
+{{#if (eq runtime "workers")}}
+  defaultPreset: "cloudflare_module",
+{{else}}
+  defaultPreset: "{{runtime}}",
+{{/if}}
+  serverDir: "./server",
+{{#if (eq runtime "workers")}}
+  cloudflare: {
+    nodeCompat: true,
+  },
+{{/if}}
+});
+`],
+  ["backend/server/nitro/base/package.json.hbs", `{
+  "name": "server",
+  "type": "module",
+  "scripts": {
+    "build": "nitro build",
+    "check-types": "tsc --noEmit"
+  },
+  "dependencies": {},
+  {{#if (eq dbSetup 'supabase')}}
+  "trustedDependencies": [
+    "supabase"
+  ],
+  {{/if}}
+  "devDependencies": {}
+}
+`],
+  ["backend/server/nitro/base/server/middleware/cors.ts.hbs", `import { ENV } from "../../src/env.server";
+import { defineHandler } from "nitro";
+import { handleCors } from "nitro/h3";
+
+export default defineHandler((event) => {
+  const response = handleCors(event, {
+    origin: [ENV.CORS_ORIGIN],
+    methods: ["GET", "POST", "OPTIONS"],
+{{#if (or (eq auth "better-auth") (eq auth "clerk"))}}
+    allowHeaders: ["Content-Type", "Authorization"],
+{{/if}}
+{{#if (eq auth "better-auth")}}
+    credentials: true,
+{{/if}}
+  });
+
+  if (response !== false) return response;
+  return undefined;
+});
+`],
+  ["backend/server/nitro/base/server/routes/index.get.ts.hbs", `import { defineHandler } from "nitro";
+
+export default defineHandler(() => "OK");
+`],
+  ["backend/server/nitro/base/tsconfig.json.hbs", `{
+  "extends": ["@{{projectName}}/config/tsconfig.base.json", "nitro/tsconfig"],
+  "compilerOptions": {
+    "composite": false,
+    "noEmit": true{{#if (or (eq runtime "workers") (eq serverDeploy "cloudflare"))}},
+    "types": ["node"]{{/if}}
+  }
+}
+`],
+  ["backend/server/nitro/better-auth/server/routes/api/auth/[...all].ts.hbs", `{{#if (or (eq runtime "workers") (eq serverDeploy "cloudflare"))}}
+import { createAuth } from "@{{projectName}}/auth";
+{{else}}
+import { auth } from "@{{projectName}}/auth";
+{{/if}}
+import { defineHandler } from "nitro";
+
+export default defineHandler(
+  {{#if (or (eq runtime "workers") (eq serverDeploy "cloudflare"))}}async (event) => (await createAuth()).handler(event.req as Request){{else}}(event) => auth.handler(event.req){{/if}},
+);
+`],
+  ["backend/server/nitro/native-polar/server/routes/polar/success.get.ts.hbs", `import { defineHandler } from "nitro";
+
+const nativeAppUrl = "{{projectName}}://";
+const allowedNativeProtocols = new Set(["exp:", new URL(nativeAppUrl).protocol]);
+
+export default defineHandler((event) => {
+  const requestUrl = new URL(event.req.url);
+  const returnUrl = requestUrl.searchParams.get("returnUrl") || nativeAppUrl;
+
+  let redirectUrl: URL;
+  try {
+    redirectUrl = new URL(returnUrl);
+  } catch {
+    return new Response("Invalid return URL", { status: 400 });
+  }
+
+  if (!allowedNativeProtocols.has(redirectUrl.protocol)) {
+    return new Response("Invalid return URL", { status: 400 });
+  }
+
+  return Response.redirect(redirectUrl, 302);
+});
+`],
+  ["backend/server/nitro/orpc/server/routes/api-reference/[...].ts.hbs", `import { createContext } from "@{{projectName}}/api/context";
+import { appRouter } from "@{{projectName}}/api/routers/index";
+import { OpenAPIHandler } from "@orpc/openapi/fetch";
+import { OpenAPIReferencePlugin } from "@orpc/openapi/plugins";
+import { onError } from "@orpc/server";
+import { ZodToJsonSchemaConverter } from "@orpc/zod/zod4";
+import { defineHandler } from "nitro";
+
+const handler = new OpenAPIHandler(appRouter, {
+  plugins: [
+    new OpenAPIReferencePlugin({
+      schemaConverters: [new ZodToJsonSchemaConverter()],
+    }),
+  ],
+  interceptors: [
+    onError((error) => {
+      console.error(error);
+    }),
+  ],
+});
+
+export default defineHandler(async (event) => {
+  const result = await handler.handle(event.req as Request, {
+    prefix: "/api-reference",
+    context: await createContext({ request: event.req as Request }),
+  });
+
+  return result.response ?? new Response("Not Found", { status: 404 });
+});
+`],
+  ["backend/server/nitro/orpc/server/routes/rpc/[...].ts.hbs", `import { createContext } from "@{{projectName}}/api/context";
+import { appRouter } from "@{{projectName}}/api/routers/index";
+import { onError } from "@orpc/server";
+import { RPCHandler } from "@orpc/server/fetch";
+import { defineHandler } from "nitro";
+
+const handler = new RPCHandler(appRouter, {
+  interceptors: [
+    onError((error) => {
+      console.error(error);
+    }),
+  ],
+});
+
+export default defineHandler(async (event) => {
+  const result = await handler.handle(event.req as Request, {
+    prefix: "/rpc",
+    context: await createContext({ request: event.req as Request }),
+  });
+
+  return result.response ?? new Response("Not Found", { status: 404 });
+});
+`],
+  ["backend/server/nitro/trpc/server/routes/trpc/[...].ts.hbs", `import { createContext } from "@{{projectName}}/api/context";
+import { appRouter } from "@{{projectName}}/api/routers/index";
+import { fetchRequestHandler } from "@trpc/server/adapters/fetch";
+import { defineHandler } from "nitro";
+
+export default defineHandler((event) =>
+  fetchRequestHandler({
+    endpoint: "/trpc",
+    req: event.req as Request,
+    router: appRouter,
+    createContext: () => createContext({ request: event.req as Request }),
+  }),
+);
+`],
   ["base/_gitignore", `# Dependencies
 node_modules
 .pnp
@@ -16673,26 +16957,29 @@ secrets:
 {{/if}}
 `],
   ["deploy/docker/server/Dockerfile.hbs", `{{#if (eq packageManager "bun")}}
-FROM oven/bun:1 AS builder
+FROM oven/bun:1 AS base
 {{else}}
-FROM node:26-slim AS builder
+FROM node:26-slim AS base
 {{/if}}
 {{#if (eq packageManager "pnpm")}}
 RUN npm install -g pnpm@12
 {{/if}}
 WORKDIR /app
 
-COPY . .
-{{#if (eq packageManager "bun")}}
-RUN --mount=type=secret,id=web_env,target=/app/apps/web/.env.local --mount=type=secret,id=server_env,target=/app/apps/server/.env.local --mount=type=cache,target=/root/.bun/install/cache bun install
-{{else if (eq packageManager "pnpm")}}
-RUN --mount=type=secret,id=web_env,target=/app/apps/web/.env.local --mount=type=secret,id=server_env,target=/app/apps/server/.env.local --mount=type=cache,target=/pnpm-store pnpm install --store-dir /pnpm-store
-{{else}}
-RUN --mount=type=secret,id=web_env,target=/app/apps/web/.env.local --mount=type=secret,id=server_env,target=/app/apps/server/.env.local --mount=type=cache,target=/root/.npm npm install
-{{/if}}
+{{> dockerPrune target="server"}}
 
+FROM base AS builder
+COPY --from=prune /app/out/json/ .
+{{> dockerInstall}}
+COPY --from=prune /app/out/full/ .
+{{> dockerPrismaGenerate}}
 ENV NODE_ENV=production
 RUN --mount=type=secret,id=web_env,target=/app/apps/web/.env.local --mount=type=secret,id=server_env,target=/app/apps/server/.env.local cd apps/server && {{packageManager}} run build
+
+# Production dependencies only; workspace packages are bundled into dist
+FROM base AS deps
+COPY --from=prune /app/out/json/ .
+{{> dockerProdInstall}}
 
 {{#if (eq runtime "bun")}}
 FROM oven/bun:1 AS runner
@@ -16701,21 +16988,31 @@ FROM node:26-slim AS runner
 {{/if}}
 WORKDIR /app
 ENV NODE_ENV=production
-COPY --from=builder /app /app
+{{#if (eq backend "nitro")}}
+COPY --from=builder /app/apps/server/.output ./
+{{else}}
+COPY --from=deps /app ./
+COPY --from=builder /app/apps/server/dist ./apps/server/dist
+{{/if}}
 
 EXPOSE 3000
 
+{{#if (eq backend "nitro")}}
+{{#if (eq runtime "bun")}}
+CMD ["bun", "server/index.mjs"]
+{{else}}
+CMD ["node", "server/index.mjs"]
+{{/if}}
+{{else}}
 WORKDIR /app/apps/server
 # Run as the image's unprivileged user
 {{#if (eq runtime "bun")}}
 USER bun
-{{else}}
-USER node
-{{/if}}
-{{#if (eq runtime "bun")}}
 CMD ["bun", "dist/index.mjs"]
 {{else}}
+USER node
 CMD ["node", "dist/index.mjs"]
+{{/if}}
 {{/if}}
 `],
   ["deploy/docker/web/astro/Dockerfile.hbs", `FROM node:26-slim AS base
@@ -16727,14 +17024,13 @@ RUN npm install -g pnpm@12
 {{/if}}
 WORKDIR /app
 
-COPY . .
-{{#if (eq packageManager "bun")}}
-RUN --mount=type=secret,id=web_env,target=/app/apps/web/.env.local --mount=type=secret,id=server_env,target=/app/apps/server/.env.local --mount=type=cache,target=/root/.bun/install/cache bun install
-{{else if (eq packageManager "pnpm")}}
-RUN --mount=type=secret,id=web_env,target=/app/apps/web/.env.local --mount=type=secret,id=server_env,target=/app/apps/server/.env.local --mount=type=cache,target=/pnpm-store pnpm install --store-dir /pnpm-store
-{{else}}
-RUN --mount=type=secret,id=web_env,target=/app/apps/web/.env.local --mount=type=secret,id=server_env,target=/app/apps/server/.env.local --mount=type=cache,target=/root/.npm npm install
-{{/if}}
+{{> dockerPrune target="web"}}
+
+FROM base AS builder
+COPY --from=prune /app/out/json/ .
+{{> dockerInstall}}
+COPY --from=prune /app/out/full/ .
+{{> dockerPrismaGenerate}}
 
 {{#if (and (ne backend "self") (ne backend "none") (ne backend "convex"))}}
 ARG PUBLIC_SERVER_URL
@@ -16746,9 +17042,17 @@ ENV PUBLIC_CONVEX_URL=\${PUBLIC_CONVEX_URL}
 {{/if}}
 ENV NODE_ENV=production
 RUN --mount=type=secret,id=web_env,target=/app/apps/web/.env.local --mount=type=secret,id=server_env,target=/app/apps/server/.env.local cd apps/web && {{packageManager}} run build
-{{#if (eq orm "prisma")}}
-ENV DATABASE_URL=
-{{/if}}
+
+# Production dependencies only
+FROM base AS deps
+COPY --from=prune /app/out/json/ .
+{{> dockerProdInstall}}
+
+FROM node:26-slim AS runner
+WORKDIR /app
+ENV NODE_ENV=production
+COPY --from=deps /app ./
+COPY --from=builder /app/apps/web/dist ./apps/web/dist
 
 ENV HOST=0.0.0.0
 ENV PORT=3001
@@ -16759,7 +17063,7 @@ WORKDIR /app/apps/web
 USER node
 CMD ["node", "dist/server/entry.mjs"]
 `],
-  ["deploy/docker/web/nuxt/Dockerfile.hbs", `FROM node:26-slim AS builder
+  ["deploy/docker/web/nuxt/Dockerfile.hbs", `FROM node:26-slim AS base
 {{#if (eq packageManager "bun")}}
 COPY --from=oven/bun:1 /usr/local/bin/bun /usr/local/bin/bun
 {{/if}}
@@ -16767,29 +17071,29 @@ COPY --from=oven/bun:1 /usr/local/bin/bun /usr/local/bin/bun
 RUN npm install -g pnpm@12
 {{/if}}
 WORKDIR /app
+
+{{> dockerPrune target="web"}}
+
+FROM base AS builder
+COPY --from=prune /app/out/json/ .
+{{> dockerInstall}}
+{{> dockerVarlockCli}}
+COPY --from=prune /app/out/full/ .
+{{> dockerPrismaGenerate}}
+
 {{#if (and (ne backend "self") (ne backend "none") (ne backend "convex"))}}
 ARG NUXT_PUBLIC_SERVER_URL
 ENV NUXT_PUBLIC_SERVER_URL=\${NUXT_PUBLIC_SERVER_URL}
 {{/if}}
-
-COPY . .
-{{#if (eq packageManager "bun")}}
-RUN --mount=type=secret,id=web_env,target=/app/apps/web/.env.local --mount=type=secret,id=server_env,target=/app/apps/server/.env.local --mount=type=cache,target=/root/.bun/install/cache bun install
-{{else if (eq packageManager "pnpm")}}
-RUN --mount=type=secret,id=web_env,target=/app/apps/web/.env.local --mount=type=secret,id=server_env,target=/app/apps/server/.env.local --mount=type=cache,target=/pnpm-store pnpm install --store-dir /pnpm-store
-{{else}}
-RUN --mount=type=secret,id=web_env,target=/app/apps/web/.env.local --mount=type=secret,id=server_env,target=/app/apps/server/.env.local --mount=type=cache,target=/root/.npm npm install
-{{/if}}
-
 ENV NODE_ENV=production
 RUN --mount=type=secret,id=web_env,target=/app/apps/web/.env.local --mount=type=secret,id=server_env,target=/app/apps/server/.env.local cd apps/web && {{packageManager}} run build
 
 FROM node:26-slim AS runner
-WORKDIR /app
+WORKDIR /app/apps/web
 ENV NODE_ENV=production
 
-COPY --from=builder /app/apps/web/.output ./
-COPY --from=builder /app/node_modules ./node_modules
+COPY --from=builder /varlock/node_modules /app/node_modules
+COPY --from=builder /app/apps/web/.output ./.output
 COPY --from=builder /app/apps/web/.env.schema ./.env.schema
 
 ENV HOST=0.0.0.0
@@ -16798,9 +17102,9 @@ EXPOSE 3001
 
 # Run as the image's unprivileged user, as the official Node.js images recommend
 USER node
-CMD ["node", "server/index.mjs"]
+CMD ["node", ".output/server/index.mjs"]
 `],
-  ["deploy/docker/web/react/next/Dockerfile.hbs", `FROM node:26-slim AS builder
+  ["deploy/docker/web/react/next/Dockerfile.hbs", `FROM node:26-slim AS base
 {{#if (eq packageManager "bun")}}
 COPY --from=oven/bun:1 /usr/local/bin/bun /usr/local/bin/bun
 {{/if}}
@@ -16809,14 +17113,14 @@ RUN npm install -g pnpm@12
 {{/if}}
 WORKDIR /app
 
-COPY . .
-{{#if (eq packageManager "bun")}}
-RUN --mount=type=secret,id=web_env,target=/app/apps/web/.env.local --mount=type=secret,id=server_env,target=/app/apps/server/.env.local --mount=type=cache,target=/root/.bun/install/cache bun install
-{{else if (eq packageManager "pnpm")}}
-RUN --mount=type=secret,id=web_env,target=/app/apps/web/.env.local --mount=type=secret,id=server_env,target=/app/apps/server/.env.local --mount=type=cache,target=/pnpm-store pnpm install --store-dir /pnpm-store
-{{else}}
-RUN --mount=type=secret,id=web_env,target=/app/apps/web/.env.local --mount=type=secret,id=server_env,target=/app/apps/server/.env.local --mount=type=cache,target=/root/.npm npm install
-{{/if}}
+{{> dockerPrune target="web"}}
+
+FROM base AS builder
+COPY --from=prune /app/out/json/ .
+{{> dockerInstall}}
+{{> dockerVarlockCli}}
+COPY --from=prune /app/out/full/ .
+{{> dockerPrismaGenerate}}
 
 {{#if (and (ne backend "self") (ne backend "none") (ne backend "convex"))}}
 ARG NEXT_PUBLIC_SERVER_URL
@@ -16843,11 +17147,10 @@ FROM node:26-slim AS runner
 WORKDIR /app
 ENV NODE_ENV=production
 
+COPY --from=builder /varlock/node_modules ./node_modules
 COPY --from=builder --chown=node:node /app/apps/web/.next/standalone ./
 COPY --from=builder --chown=node:node /app/apps/web/.next/static ./apps/web/.next/static
 COPY --from=builder /app/apps/web/public ./apps/web/public
-# auto-load needs the Varlock CLI and its installed dependencies.
-COPY --from=builder /app/node_modules ./node_modules
 COPY --from=builder /app/apps/web/.env.schema ./apps/web/.env.schema
 
 ENV HOSTNAME=0.0.0.0
@@ -16859,7 +17162,7 @@ WORKDIR /app/apps/web
 USER node
 CMD ["node", "--import", "varlock/auto-load", "server.js"]
 `],
-  ["deploy/docker/web/react/react-router/Dockerfile.hbs", `FROM node:26{{#unless (includes addons "vite-plus")}}-slim{{/unless}} AS builder
+  ["deploy/docker/web/react/react-router/Dockerfile.hbs", `FROM node:26{{#unless (includes addons "vite-plus")}}-slim{{/unless}} AS base
 {{#if (eq packageManager "bun")}}
 COPY --from=oven/bun:1 /usr/local/bin/bun /usr/local/bin/bun
 {{/if}}
@@ -16868,14 +17171,13 @@ RUN npm install -g pnpm@12
 {{/if}}
 WORKDIR /app
 
-COPY . .
-{{#if (eq packageManager "bun")}}
-RUN --mount=type=secret,id=web_env,target=/app/apps/web/.env.local --mount=type=secret,id=server_env,target=/app/apps/server/.env.local --mount=type=cache,target=/root/.bun/install/cache bun install
-{{else if (eq packageManager "pnpm")}}
-RUN --mount=type=secret,id=web_env,target=/app/apps/web/.env.local --mount=type=secret,id=server_env,target=/app/apps/server/.env.local --mount=type=cache,target=/pnpm-store pnpm install --store-dir /pnpm-store
-{{else}}
-RUN --mount=type=secret,id=web_env,target=/app/apps/web/.env.local --mount=type=secret,id=server_env,target=/app/apps/server/.env.local --mount=type=cache,target=/root/.npm npm install
-{{/if}}
+{{> dockerPrune target="web"}}
+
+FROM base AS builder
+COPY --from=prune /app/out/json/ .
+{{> dockerInstall}}
+COPY --from=prune /app/out/full/ .
+{{> dockerPrismaGenerate}}
 
 {{#if (and (ne backend "self") (ne backend "none") (ne backend "convex"))}}
 ARG VITE_SERVER_URL
@@ -16892,9 +17194,15 @@ ENV VITE_CLERK_PUBLISHABLE_KEY=\${VITE_CLERK_PUBLISHABLE_KEY}
 ENV NODE_ENV=production
 RUN --mount=type=secret,id=web_env,target=/app/apps/web/.env.local --mount=type=secret,id=server_env,target=/app/apps/server/.env.local cd apps/web && {{packageManager}} run build
 
+# Production dependencies only
+FROM base AS deps
+COPY --from=prune /app/out/json/ .
+{{> dockerProdInstall}}
+
 FROM node:26-slim AS runner
 WORKDIR /app
-COPY --from=builder /app .
+COPY --from=deps /app ./
+COPY --from=builder /app/apps/web/build ./apps/web/build
 ENV NODE_ENV=production
 ENV PORT=3001
 ENV HOST=0.0.0.0
@@ -16903,7 +17211,7 @@ EXPOSE 3001
 USER node
 CMD ["sh", "-c", "cd apps/web && npm run start"]
 `],
-  ["deploy/docker/web/react/tanstack-router/Dockerfile.hbs", `FROM node:26{{#unless (includes addons "vite-plus")}}-slim{{/unless}} AS builder
+  ["deploy/docker/web/react/tanstack-router/Dockerfile.hbs", `FROM node:26{{#unless (includes addons "vite-plus")}}-slim{{/unless}} AS base
 {{#if (eq packageManager "bun")}}
 COPY --from=oven/bun:1 /usr/local/bin/bun /usr/local/bin/bun
 {{/if}}
@@ -16912,14 +17220,13 @@ RUN npm install -g pnpm@12
 {{/if}}
 WORKDIR /app
 
-COPY . .
-{{#if (eq packageManager "bun")}}
-RUN --mount=type=secret,id=web_env,target=/app/apps/web/.env.local --mount=type=secret,id=server_env,target=/app/apps/server/.env.local --mount=type=cache,target=/root/.bun/install/cache bun install
-{{else if (eq packageManager "pnpm")}}
-RUN --mount=type=secret,id=web_env,target=/app/apps/web/.env.local --mount=type=secret,id=server_env,target=/app/apps/server/.env.local --mount=type=cache,target=/pnpm-store pnpm install --store-dir /pnpm-store
-{{else}}
-RUN --mount=type=secret,id=web_env,target=/app/apps/web/.env.local --mount=type=secret,id=server_env,target=/app/apps/server/.env.local --mount=type=cache,target=/root/.npm npm install
-{{/if}}
+{{> dockerPrune target="web"}}
+
+FROM base AS builder
+COPY --from=prune /app/out/json/ .
+{{> dockerInstall}}
+COPY --from=prune /app/out/full/ .
+{{> dockerPrismaGenerate}}
 
 {{#if (and (ne backend "self") (ne backend "none") (ne backend "convex"))}}
 ARG VITE_SERVER_URL
@@ -16962,9 +17269,9 @@ CMD ["nginx", "-g", "daemon off;"]
 }
 `],
   ["deploy/docker/web/react/tanstack-start/Dockerfile.hbs", `{{#if (and (eq packageManager "bun") (eq runtime "bun") (not (includes addons "vite-plus")))}}
-FROM oven/bun:1 AS builder
+FROM oven/bun:1 AS base
 {{else}}
-FROM node:26{{#unless (includes addons "vite-plus")}}-slim{{/unless}} AS builder
+FROM node:26{{#unless (includes addons "vite-plus")}}-slim{{/unless}} AS base
 {{#if (eq packageManager "bun")}}
 COPY --from=oven/bun:1 /usr/local/bin/bun /usr/local/bin/bun
 {{/if}}
@@ -16974,14 +17281,13 @@ RUN npm install -g pnpm@12
 {{/if}}
 WORKDIR /app
 
-COPY . .
-{{#if (eq packageManager "bun")}}
-RUN --mount=type=secret,id=web_env,target=/app/apps/web/.env.local --mount=type=secret,id=server_env,target=/app/apps/server/.env.local --mount=type=cache,target=/root/.bun/install/cache bun install
-{{else if (eq packageManager "pnpm")}}
-RUN --mount=type=secret,id=web_env,target=/app/apps/web/.env.local --mount=type=secret,id=server_env,target=/app/apps/server/.env.local --mount=type=cache,target=/pnpm-store pnpm install --store-dir /pnpm-store
-{{else}}
-RUN --mount=type=secret,id=web_env,target=/app/apps/web/.env.local --mount=type=secret,id=server_env,target=/app/apps/server/.env.local --mount=type=cache,target=/root/.npm npm install
-{{/if}}
+{{> dockerPrune target="web"}}
+
+FROM base AS builder
+COPY --from=prune /app/out/json/ .
+{{> dockerInstall}}
+COPY --from=prune /app/out/full/ .
+{{> dockerPrismaGenerate}}
 
 {{#if (and (ne backend "self") (ne backend "none") (ne backend "convex"))}}
 ARG VITE_SERVER_URL
@@ -16997,9 +17303,11 @@ ENV VITE_CLERK_PUBLISHABLE_KEY=\${VITE_CLERK_PUBLISHABLE_KEY}
 {{/if}}
 ENV NODE_ENV=production
 RUN --mount=type=secret,id=web_env,target=/app/apps/web/.env.local --mount=type=secret,id=server_env,target=/app/apps/server/.env.local cd apps/web && {{packageManager}} run build
-{{#if (eq orm "prisma")}}
-ENV DATABASE_URL=
-{{/if}}
+
+# Production dependencies only; SSR chunks import them at runtime
+FROM base AS deps
+COPY --from=prune /app/out/json/ .
+{{> dockerProdInstall}}
 
 {{#if (eq runtime "bun")}}
 FROM oven/bun:1 AS runner
@@ -17008,27 +17316,24 @@ FROM node:26-slim AS runner
 {{/if}}
 WORKDIR /app
 ENV NODE_ENV=production
-COPY --from=builder /app /app
+COPY --from=deps /app ./
+COPY --from=builder /app/apps/web/.output ./apps/web/.output
 
 ENV HOST=0.0.0.0
 ENV PORT=3001
 EXPOSE 3001
 
-# SSR chunks require workspace dependencies at runtime
 WORKDIR /app/apps/web
 # Run as the image's unprivileged user
 {{#if (eq runtime "bun")}}
 USER bun
-{{else}}
-USER node
-{{/if}}
-{{#if (eq runtime "bun")}}
 CMD ["bun", ".output/server/index.mjs"]
 {{else}}
+USER node
 CMD ["node", ".output/server/index.mjs"]
 {{/if}}
 `],
-  ["deploy/docker/web/solid/Dockerfile.hbs", `FROM node:26{{#unless (includes addons "vite-plus")}}-slim{{/unless}} AS builder
+  ["deploy/docker/web/solid/Dockerfile.hbs", `FROM node:26{{#unless (includes addons "vite-plus")}}-slim{{/unless}} AS base
 {{#if (and (eq orm "prisma") (not (includes addons "vite-plus")))}}
 RUN apt-get update -y \\
   && apt-get install -y --no-install-recommends openssl \\
@@ -17042,14 +17347,14 @@ RUN npm install -g pnpm@12
 {{/if}}
 WORKDIR /app
 
-COPY . .
-{{#if (eq packageManager "bun")}}
-RUN --mount=type=secret,id=web_env,target=/app/apps/web/.env.local --mount=type=secret,id=server_env,target=/app/apps/server/.env.local --mount=type=cache,target=/root/.bun/install/cache bun install
-{{else if (eq packageManager "pnpm")}}
-RUN --mount=type=secret,id=web_env,target=/app/apps/web/.env.local --mount=type=secret,id=server_env,target=/app/apps/server/.env.local --mount=type=cache,target=/pnpm-store pnpm install --store-dir /pnpm-store
-{{else}}
-RUN --mount=type=secret,id=web_env,target=/app/apps/web/.env.local --mount=type=secret,id=server_env,target=/app/apps/server/.env.local --mount=type=cache,target=/root/.npm npm install
-{{/if}}
+{{> dockerPrune target="web"}}
+
+FROM base AS builder
+COPY --from=prune /app/out/json/ .
+{{> dockerInstall}}
+{{> dockerVarlockCli}}
+COPY --from=prune /app/out/full/ .
+{{> dockerPrismaGenerate}}
 
 {{#if (and (ne backend "self") (ne backend "none") (ne backend "convex"))}}
 ARG VITE_SERVER_URL
@@ -17061,9 +17366,6 @@ ENV VITE_CONVEX_URL=\${VITE_CONVEX_URL}
 {{/if}}
 ENV NODE_ENV=production
 RUN --mount=type=secret,id=web_env,target=/app/apps/web/.env.local --mount=type=secret,id=server_env,target=/app/apps/server/.env.local cd apps/web && {{packageManager}} run build
-{{#if (eq orm "prisma")}}
-ENV DATABASE_URL=
-{{/if}}
 
 FROM node:26-slim AS runner
 {{#if (eq orm "prisma")}}
@@ -17074,8 +17376,8 @@ RUN apt-get update -y \\
 WORKDIR /app/apps/web
 ENV NODE_ENV=production
 
+COPY --from=builder /varlock/node_modules /app/node_modules
 COPY --from=builder /app/apps/web/.output ./.output
-COPY --from=builder /app/node_modules /app/node_modules
 COPY --from=builder /app/apps/web/.env.schema ./.env.schema
 
 ENV HOST=0.0.0.0
@@ -17095,14 +17397,13 @@ RUN npm install -g pnpm@12
 {{/if}}
 WORKDIR /app
 
-COPY . .
-{{#if (eq packageManager "bun")}}
-RUN --mount=type=secret,id=web_env,target=/app/apps/web/.env.local --mount=type=secret,id=server_env,target=/app/apps/server/.env.local --mount=type=cache,target=/root/.bun/install/cache bun install
-{{else if (eq packageManager "pnpm")}}
-RUN --mount=type=secret,id=web_env,target=/app/apps/web/.env.local --mount=type=secret,id=server_env,target=/app/apps/server/.env.local --mount=type=cache,target=/pnpm-store pnpm install --store-dir /pnpm-store
-{{else}}
-RUN --mount=type=secret,id=web_env,target=/app/apps/web/.env.local --mount=type=secret,id=server_env,target=/app/apps/server/.env.local --mount=type=cache,target=/root/.npm npm install
-{{/if}}
+{{> dockerPrune target="web"}}
+
+FROM base AS builder
+COPY --from=prune /app/out/json/ .
+{{> dockerInstall}}
+COPY --from=prune /app/out/full/ .
+{{> dockerPrismaGenerate}}
 
 {{#if (and (ne backend "self") (ne backend "none") (ne backend "convex"))}}
 ARG PUBLIC_SERVER_URL
@@ -17121,9 +17422,17 @@ ENV NODE_ENV=production
 RUN mkdir -p /app/.data
 {{/if}}
 RUN --mount=type=secret,id=web_env,target=/app/apps/web/.env.local --mount=type=secret,id=server_env,target=/app/apps/server/.env.local cd apps/web && {{packageManager}} run build
-{{#if (eq orm "prisma")}}
-ENV DATABASE_URL=
-{{/if}}
+
+# Production dependencies only
+FROM base AS deps
+COPY --from=prune /app/out/json/ .
+{{> dockerProdInstall}}
+
+FROM node:26-slim AS runner
+WORKDIR /app
+ENV NODE_ENV=production
+COPY --from=deps /app ./
+COPY --from=builder /app/apps/web/build ./apps/web/build
 
 ENV HOST=0.0.0.0
 ENV PORT=3001
@@ -26128,7 +26437,19 @@ export default function Todos() {
 shamefully-hoist=true
 strict-peer-dependencies=false
 {{/if}}`],
-  ["extras/env.d.ts.hbs", `{{#if (eq serverDeploy "cloudflare")}}
+  ["extras/env.d.ts.hbs", `{{#if (and (eq backend "nitro") (eq serverDeploy "cloudflare"))}}
+type CloudflareEnv = import("@{{projectName}}/infra/alchemy.run").ServerEnv;
+type Env = CloudflareEnv;
+
+declare module "cloudflare:workers" {
+  export const env: CloudflareEnv;
+
+  namespace Cloudflare {
+    export interface Env extends CloudflareEnv {}
+  }
+}
+{{else}}
+{{#if (eq serverDeploy "cloudflare")}}
 import type { ServerEnv } from "@{{projectName}}/infra/alchemy.run";
 {{else}}
 import type { WebEnv as ServerEnv } from "@{{projectName}}/infra/alchemy.run";
@@ -26148,6 +26469,7 @@ declare module "cloudflare:workers" {
     export interface Env extends CloudflareEnv {}
   }
 }
+{{/if}}
 `],
   ["frontend/astro/_gitignore", `# build output
 dist/
@@ -33378,7 +33700,10 @@ export default defineConfig({
       extensions: [".jsx", ".tsx"],
     }),
 {{#unless (eq webDeploy "cloudflare")}}
-    nitro({ serverEntry: false }),
+    // Rolldown's dynamic-entry chunking (Vite 8.2+/rolldown 1.2.x) duplicates the
+    // server-functions namespace during Nitro's SSR re-bundle. Inline the SSR service
+    // until the upstream chunking fix lands. https://github.com/rolldown/rolldown/issues/10734
+    nitro({ serverEntry: false, inlineDynamicImports: true }),
 {{/unless}}
     fileRoutes({ httpMethods: true }),
     tailwindcss(),
@@ -35825,4 +36150,4 @@ export default function Success() {
 `]
 ]);
 
-export const TEMPLATE_COUNT = 532;
+export const TEMPLATE_COUNT = 544;
