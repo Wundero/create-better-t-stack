@@ -1,0 +1,55 @@
+name: Deploy next (Cloudflare)
+
+# `push` workflows run from the pushed branch, so this file lives on `next`.
+# aggregate-next.yml pushes `next` with NEXT_SYNC_TOKEN to trigger this.
+#
+# apps/web is a Vite + Cloudflare Workers app deployed via Alchemy
+# (apps/web/alchemy.run.ts). It embeds VITE_CONVEX_URL (Convex deployment) at
+# build time and routes the preview hostname from BTS_WEB_DOMAIN.
+
+on:
+  push:
+    branches: [next]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-next
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Build and deploy bts-web
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      VITE_CONVEX_URL: ${{ secrets.VITE_CONVEX_URL }}
+      BTS_WEB_DOMAIN: ${{ vars.BTS_WEB_DOMAIN || 'create.1d.gg' }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: package.json
+          check-latest: true
+          package-manager-cache: false
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Build workspace deps (types + template-generator)
+        run: bun run --filter web prebuild
+
+      - name: Deploy bts-web (Cloudflare Worker via Alchemy)
+        working-directory: apps/web
+        run: bun run deploy --stage production
