@@ -55,6 +55,7 @@ export const AddonsSchema = z
     "evlog",
     "axiom",
     "turnstile",
+    "varlock",
     "none",
   ])
   .describe("Additional addons");
