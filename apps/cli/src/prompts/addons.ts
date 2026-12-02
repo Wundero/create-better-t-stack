@@ -115,6 +115,10 @@ function getAddonDisplay(addon: Addons): AddonDisplay {
       label = "Axiom";
       hint = "Managed production observability through evlog and Alchemy";
       break;
+    case "varlock":
+      label = "Varlock";
+      hint = "Validate environment variables and generate typed accessors";
+      break;
     default:
       if (isProviderAddon(addon)) {
         const { label: providerLabel, hint: providerHint } = PROVIDER_ADDON_META[addon];
@@ -133,6 +137,7 @@ const ADDON_GROUPS = {
   Documentation: ["starlight", "fumadocs"],
   "Platform Extensions": ["pwa", "tauri", "electrobun", "opentui", "wxt"],
   Observability: ["evlog", "axiom"],
+  Configuration: ["varlock"],
   "AI & Agent Tools": ["skills", "mcp"],
 };
 
@@ -239,7 +244,8 @@ export async function getAddonsToAdd(config: AddonProjectConfig) {
 
   const compatibleAddons = getCompatibleAddons(
     AddonsSchema.options.filter(
-      (addon) => addon !== "none" && addon !== "axiom" && !isProviderAddon(addon),
+      (addon) =>
+        addon !== "none" && addon !== "axiom" && !isProviderAddon(addon) && addon !== "varlock",
     ),
     frontendArray,
     config.addons,
