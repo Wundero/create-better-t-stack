@@ -198,6 +198,16 @@ export const dependencyVersionMap = {
   "@stripe/stripe-js": "^10.2.1",
 
   evlog: "^2.35.1",
+  "@better-auth/stripe": "^1.7.6",
+  stripe: "^22.6.2",
+  "@dodopayments/better-auth": "^1.6.6",
+  dodopayments: "^2.51.0",
+  "@creem_io/better-auth": "^2.0.4",
+  "@chargebee/better-auth": "^1.2.0",
+  chargebee: "^3.34.0",
+  "@commet/better-auth": "^8.1.0",
+  "@commet/node": "^9.3.0",
+  "autumn-js": "^1.3.19",
 } as const;
 
 export type AvailableDependencies = keyof typeof dependencyVersionMap;
