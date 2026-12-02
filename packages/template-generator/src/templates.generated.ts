@@ -11299,7 +11299,7 @@ export function HydrateFallback() {
 export default function Dashboard({ loaderData }: Route.ComponentProps) {
   const { user{{#if (eq payments "polar")}}, customerState{{/if}} } = loaderData;
 {{#if (eq payments "polar")}}
-  const hasProSubscription = (customerState?.activeSubscriptions?.length ?? 0) > 0;
+  const hasProSubscription = (customerState?.active_subscriptions?.length ?? 0) > 0;
 {{else if (and (ne payments "none") (ne payments "polar"))}}
   const { state, isLoading, checkout, portal } = usePayment();
 {{/if}}
@@ -11310,9 +11310,6 @@ export default function Dashboard({ loaderData }: Route.ComponentProps) {
   const privateData = useQuery(trpc.privateData.queryOptions());
 {{/if}}
 
-  {{#if (eq payments "polar")}}
-  const hasProSubscription = (customerState?.active_subscriptions?.length ?? 0) > 0;
-  {{/if}}
 
   return (
     <div>
