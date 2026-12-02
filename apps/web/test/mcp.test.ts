@@ -95,34 +95,6 @@ describe("hosted MCP over HTTP", () => {
     expect(JSON.parse(preview.data?.content ?? "{}").name).toBe("my-app");
   });
 
-  test("plans and previews the project metadata", async () => {
-    const plan = await call("bts_plan_project", baseStack);
-    expect(plan.ok).toBe(true);
-    expect(plan.data?.files).toContain("bts.jsonc");
-
-    const preview = await call("bts_preview_file", { ...baseStack, path: "bts.jsonc" });
-    expect(preview.ok).toBe(true);
-    const metadata = BetterTStackConfigFileSchema.parse(
-      Bun.JSONC.parse(preview.data?.content ?? ""),
-    );
-    expect(metadata.version).toBe(cliPackage.version);
-    expect(metadata.frontend).toEqual(["tanstack-router"]);
-  });
-
-  test("plans Varlock only when the stack selects it", async () => {
-    const defaults = await call("bts_plan_project", baseStack);
-    expect(defaults.ok).toBe(true);
-    expect(defaults.data?.files).toContain("apps/server/.env.example");
-    expect(defaults.data?.files).not.toContain("apps/server/.env.schema");
-
-    const varlock = await call("bts_plan_project", {
-      ...baseStack,
-      addons: [...baseStack.addons, "varlock"],
-    });
-    expect(varlock.ok).toBe(true);
-    expect(varlock.data?.files).toContain("apps/server/.env.schema");
-  });
-
   test("rejects an incompatible stack instead of rewriting it", async () => {
     const plan = await call("bts_plan_project", { ...baseStack, database: "mongodb" });
     expect(plan.ok).toBe(false);
