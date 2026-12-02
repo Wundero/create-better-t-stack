@@ -12899,9 +12899,7 @@ export function HydrateFallback() {
 {{/unless}}
 export default function Dashboard({ loaderData }: Route.ComponentProps) {
   const { user{{#if (eq payments "polar")}}, customerState{{/if}} } = loaderData;
-{{#if (eq payments "polar")}}
-  const hasProSubscription = (customerState?.activeSubscriptions?.length ?? 0) > 0;
-{{else if (and (ne payments "none") (ne payments "polar"))}}
+{{#if (and (ne payments "none") (ne payments "polar"))}}
   const { state, isLoading, checkout, portal } = usePayment();
 {{/if}}
 {{#if (eq api "orpc")}}
@@ -13975,9 +13973,7 @@ function RouteComponent() {
   const privateData = useQuery(orpc.privateData.queryOptions());
   {{/if}}
 
-  {{#if (eq payments "polar") }}
-  const hasProSubscription = (customerState?.active_subscriptions?.length ?? 0) > 0;
-  {{else if (and (ne payments "none") (ne payments "polar"))}}
+  {{#if (and (ne payments "none") (ne payments "polar"))}}
   const { state, isLoading, checkout, portal } = usePayment();
   {{/if}}
 
@@ -14050,8 +14046,8 @@ export const Route = createFileRoute("/_auth")({
       });
     }
     {{#if (eq payments "polar") }}
-    const customerState = await getPayment();
-    return { session, customerState };
+    const hasProSubscription = await getPayment();
+    return { session, hasProSubscription };
     {{else if (and (ne payments "none") (ne payments "polar"))}}
     return { session };
     {{else}}
@@ -14066,7 +14062,8 @@ export const Route = createFileRoute("/_auth")({
     }
     {{#if (eq payments "polar") }}
     const { data: customerState } = await authClient.customer.state();
-    return { session, customerState };
+    const hasProSubscription = (customerState?.active_subscriptions.length ?? 0) > 0;
+    return { session, hasProSubscription };
     {{else if (and (ne payments "none") (ne payments "polar"))}}
     return { session };
     {{else}}
@@ -34481,16 +34478,14 @@ export function Layout({ children }: { children: React.ReactNode }) {
       <body>
         {{#if (usesShadcnDirection shadcn i18n i18nOptions)}}<LocaleDirectionProvider>
         {{else if shadcn.rtl}}<DirectionProvider direction="rtl">
+        {{/if}}{{#if (eq payments "autumn")}}<AutumnProvider useBetterAuth={true}>
         {{/if}}{children}
         <ScrollRestoration />
-        <Scripts />{{#if (usesShadcnDirection shadcn i18n i18nOptions)}}
+        <Scripts />{{#if (eq payments "autumn")}}
+        </AutumnProvider>{{/if}}{{#if (usesShadcnDirection shadcn i18n i18nOptions)}}
         </LocaleDirectionProvider>
         {{else if shadcn.rtl}}
         </DirectionProvider>{{/if}}
-        <AutumnProvider useBetterAuth={true}>
-        {children}
-        <Scripts />
-        </AutumnProvider>
       </body>
     </html>
   );
@@ -35857,9 +35852,7 @@ function RootDocument() {
       <body>
         {{#if (usesShadcnDirection shadcn i18n i18nOptions)}}<LocaleDirectionProvider>
         {{else if shadcn.rtl}}<DirectionProvider direction="rtl">
-        {{/if}}<div className="grid h-svh grid-rows-[auto_1fr]">
-{{#if (eq payments "autumn")}}
-        <AutumnProvider useBetterAuth={true}>
+        {{/if}}{{#if (eq payments "autumn")}}<AutumnProvider useBetterAuth={true}>
 {{/if}}
         <div className="grid h-svh grid-rows-[auto_1fr]">
           <Header />
@@ -35870,12 +35863,11 @@ function RootDocument() {
         {{#unless (eq api "none")}}
         <ReactQueryDevtools position="bottom" buttonPosition="bottom-right" />
         {{/unless}}
-        <Scripts />{{#if (usesShadcnDirection shadcn i18n i18nOptions)}}
+        <Scripts />{{#if (eq payments "autumn")}}
+        </AutumnProvider>{{/if}}{{#if (usesShadcnDirection shadcn i18n i18nOptions)}}
         </LocaleDirectionProvider>
         {{else if shadcn.rtl}}
         </DirectionProvider>{{/if}}
-        <Scripts />
-        </AutumnProvider>
       </body>
     </html>
   );

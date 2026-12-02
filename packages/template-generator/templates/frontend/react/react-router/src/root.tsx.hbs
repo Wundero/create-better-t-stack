@@ -97,16 +97,14 @@ export function Layout({ children }: { children: React.ReactNode }) {
       <body>
         {{#if (usesShadcnDirection shadcn i18n i18nOptions)}}<LocaleDirectionProvider>
         {{else if shadcn.rtl}}<DirectionProvider direction="rtl">
+        {{/if}}{{#if (eq payments "autumn")}}<AutumnProvider useBetterAuth={true}>
         {{/if}}{children}
         <ScrollRestoration />
-        <Scripts />{{#if (usesShadcnDirection shadcn i18n i18nOptions)}}
+        <Scripts />{{#if (eq payments "autumn")}}
+        </AutumnProvider>{{/if}}{{#if (usesShadcnDirection shadcn i18n i18nOptions)}}
         </LocaleDirectionProvider>
         {{else if shadcn.rtl}}
         </DirectionProvider>{{/if}}
-        <AutumnProvider useBetterAuth={true}>
-        {children}
-        <Scripts />
-        </AutumnProvider>
       </body>
     </html>
   );
