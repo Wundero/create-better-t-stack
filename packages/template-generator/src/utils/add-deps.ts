@@ -72,6 +72,7 @@ export const dependencyVersionMap = {
 
   oxlint: "^1.93.0",
   oxfmt: "^0.81.0",
+  "@shadcn/lint": "^0.2.0",
 
   husky: "^9.1.7",
   lefthook: "^2.2.2",
