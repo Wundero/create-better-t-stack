@@ -74,6 +74,7 @@ const VALUE_LABELS = {
   mcp: "MCP servers",
   evlog: "evlog",
   axiom: "Axiom",
+  turnstile: "Cloudflare Turnstile",
   varlock: "Varlock",
   todo: "Todo app",
   ai: "AI chat",
