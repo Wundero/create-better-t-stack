@@ -96,6 +96,7 @@ const VALUE_LABELS = {
   evlog: "evlog",
   axiom: "Axiom",
   turnstile: "Cloudflare Turnstile",
+  varlock: "Varlock",
   todo: "Todo app",
   ai: "AI chat",
   turso: "Turso",

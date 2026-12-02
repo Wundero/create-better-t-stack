@@ -9,9 +9,9 @@ import { validateI18nCompatibility } from "@better-t-stack/types";
 
 import { VirtualFileSystem } from "../core/virtual-fs";
 import { processCatalogs } from "../post-process/catalogs";
+import { processEnvironment } from "../processors/env-config";
 import { processEnvDeps } from "../processors/env-deps";
 import { processI18nDeps } from "../processors/i18n-deps";
-import { processVarlock } from "../processors/varlock";
 import { processWorkspaceDeps } from "../processors/workspace-deps";
 import { processAddonTemplates } from "../template-handlers/addons";
 import { processApiTemplates } from "../template-handlers/api";
@@ -132,10 +132,10 @@ export function planWorkspaceApp(input: PlanWorkspaceAppInput): PlanWorkspaceApp
   void processAddonTemplates(vfs, templates, config);
   processWorkspaceDeps(vfs, config);
   // Declare varlock (and the framework integration) on the generated app before
-  // processVarlock wires its scripts, mirroring the full-generator deps order.
+  // processEnvironment wires its scripts, mirroring the full-generator deps order.
   processEnvDeps(vfs, config);
   processI18nDeps(vfs, config);
-  processVarlock(vfs, templates, config);
+  processEnvironment(vfs, templates, config);
 
   // Handlers mutate root files for a full scaffold (varlock scripts, workspace
   // deps) using only the apps in this plan. Those mutations are invalid for

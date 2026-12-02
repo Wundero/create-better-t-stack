@@ -123,6 +123,10 @@ function getAddonDisplay(addon: Addons): AddonDisplay {
       label = "Cloudflare Turnstile";
       hint = "CAPTCHA on Better Auth sign-up and sign-in (Cloudflare + Alchemy)";
       break;
+    case "varlock":
+      label = "Varlock";
+      hint = "Validate environment variables and generate typed accessors";
+      break;
     default:
       if (isProviderAddon(addon)) {
         const { label: providerLabel, hint: providerHint } = PROVIDER_ADDON_META[addon];
@@ -142,6 +146,7 @@ const ADDON_GROUPS = {
   "Platform Extensions": ["pwa", "tauri", "electrobun", "opentui", "wxt"],
   Observability: ["evlog", "axiom"],
   Security: ["turnstile"],
+  Configuration: ["varlock"],
   "AI & Agent Tools": ["skills", "mcp"],
 };
 
@@ -255,7 +260,11 @@ export async function getAddonsToAdd(config: AddonProjectConfig) {
   const compatibleAddons = getCompatibleAddons(
     AddonsSchema.options.filter(
       (addon) =>
-        addon !== "none" && addon !== "axiom" && addon !== "turnstile" && !isProviderAddon(addon),
+        addon !== "none" &&
+        addon !== "axiom" &&
+        addon !== "turnstile" &&
+        !isProviderAddon(addon) &&
+        addon !== "varlock",
     ),
     frontendArray,
     config.addons,
