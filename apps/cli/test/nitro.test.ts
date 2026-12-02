@@ -56,7 +56,7 @@ describe("Nitro backend", () => {
     expect(packageJson).toContain('"build": "nitro build"');
     expect(packageJson).toContain('"dev": "nitro dev --port 3000"');
     expect(packageJson).toContain('"start": "node .output/server/index.mjs"');
-    expect(packageJson).toContain('"nitro": "3.0.260903-beta"');
+    expect(packageJson).toContain('"nitro": "3.0.261103-rc"');
     expect(packageJson).not.toContain("tsdown");
     expect(packageJson).not.toContain("hono");
   });
@@ -85,6 +85,7 @@ describe("Nitro backend", () => {
       runtime: "bun",
       api: "trpc",
       auth: "clerk",
+      addons: ["varlock"],
       examples: ["none"],
     });
 
