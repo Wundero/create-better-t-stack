@@ -12,6 +12,7 @@ import {
 import { sanitizeAddons, sanitizeExamples } from "@/lib/sanitize-stack-addons";
 import { applyStackUpdate, resolveStackCompatibility } from "@/lib/stack-compatibility";
 import { StackStateSchema, StackUpdateSchema } from "@/lib/stack-schema";
+import { useStackState } from "@/lib/stack-url-state.client";
 import {
   CATEGORY_ORDER,
   formatProjectName,
@@ -24,7 +25,6 @@ import {
   validateProjectName,
 } from "@/lib/stack-validation";
 import type { TechCategory } from "@/lib/types";
-import { useStackState } from "@/lib/use-stack-url-state";
 
 export type MobileTab = "build" | "preview";
 

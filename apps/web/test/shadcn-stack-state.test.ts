@@ -7,8 +7,8 @@ import { sanitizeStackState } from "../src/lib/sanitize-stack-addons";
 import { DEFAULT_SHADCN_PRESET } from "../src/lib/shadcn-config";
 import { StackStateSchema, stackStateToConfig } from "../src/lib/stack-schema";
 import { loadStackParams } from "../src/lib/stack-url-state";
+import { stackParsers } from "../src/lib/stack-url-state.client";
 import { generateStackCommand, generateStackUrlFromState } from "../src/lib/stack-utils";
-import { stackParsers } from "../src/lib/use-stack-url-state";
 
 const VALID_PRESET = encodePreset({});
 
@@ -148,7 +148,7 @@ describe("shadcn theme stack state", () => {
   test("emits no shadcn flags for a default stack", () => {
     const command = generateStackCommand(createStack());
 
-    expect(command).toBe("bun create better-t-stack@latest my-better-t-app --yes");
+    expect(command).toBe("bunx @wundero/bts@latest my-better-t-app --yes");
     expect(command).not.toContain("--shadcn");
   });
 

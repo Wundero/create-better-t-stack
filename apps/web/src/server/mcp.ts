@@ -20,7 +20,7 @@ import { getAllJsonSchemas } from "@better-t-stack/types/json-schema";
 import { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 
-import { DEFAULT_STACK, TECH_OPTIONS, type StackState } from "@/lib/constant";
+import { TECH_OPTIONS, type StackState } from "@/lib/constant";
 import { resolveStackCompatibility } from "@/lib/stack-compatibility";
 import { stackStateToConfig } from "@/lib/stack-schema";
 import {
@@ -142,7 +142,6 @@ function toStackState(input: HostedProjectInput): StackState {
   }
 
   return {
-    ...DEFAULT_STACK,
     projectName: formatProjectName(input.projectName),
     webFrontend: (webFrontend.length ? webFrontend : ["none"]) as StackState["webFrontend"],
     nativeFrontend: (nativeFrontend.length
@@ -155,10 +154,6 @@ function toStackState(input: HostedProjectInput): StackState {
     api: input.api,
     auth: input.auth,
     payments: input.payments,
-    emailRenderer: DEFAULT_STACK.emailRenderer,
-    emailDeploy: DEFAULT_STACK.emailDeploy,
-    i18n: DEFAULT_STACK.i18n,
-    i18nOptions: DEFAULT_STACK.i18nOptions,
     addons: input.addons.length ? input.addons : ["none"],
     examples: input.examples.length ? input.examples : ["none"],
     dbSetup: input.dbSetup,
@@ -168,11 +163,6 @@ function toStackState(input: HostedProjectInput): StackState {
     git: input.git ? "true" : "false",
     install: input.install ? "true" : "false",
     yolo: "false",
-    portless: DEFAULT_STACK.portless,
-    shadcnPreset: DEFAULT_STACK.shadcnPreset,
-    shadcnBase: DEFAULT_STACK.shadcnBase,
-    shadcnRtl: DEFAULT_STACK.shadcnRtl,
-    shadcnPointer: DEFAULT_STACK.shadcnPointer,
   } as StackState;
 }
 
@@ -230,11 +220,7 @@ function resolveHostedStack(input: HostedProjectInput) {
 
 async function generateProject(input: HostedProjectInput) {
   const { stack, config, notes } = resolveHostedStack(input);
-  const result = await generate({
-    config,
-    templates: EMBEDDED_TEMPLATES,
-    version: cliPackage.version,
-  });
+  const result = await generate({ config, templates: EMBEDDED_TEMPLATES });
   if (result.isErr()) throw new Error("Unable to generate this project. Please try again.");
   return { stack, config, notes, tree: result.value };
 }

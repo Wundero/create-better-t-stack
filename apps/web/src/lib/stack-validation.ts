@@ -1,14 +1,14 @@
 import {
   getBackendDisabledOptions,
-  supportsPortlessMode,
   SERVER_BACKENDS,
+  supportsPortlessMode,
   supportsRuntimeBackend,
   supportsRuntimeDatabase,
   supportsDatabaseSetupRuntime,
   supportsServerDeployRuntime,
+  supportsCloudflareEmailDeploy,
   NATIVE_FRONTENDS,
   PORTLESS_BLOCKED_ADDONS,
-  supportsCloudflareEmailDeploy,
   getPaymentsCapabilityIssue,
 } from "@better-t-stack/types";
 import { ProjectNameSchema } from "@better-t-stack/types";
@@ -30,12 +30,12 @@ import {
   supportsOrmDatabase,
   supportsDatabaseSetup,
   getDatabaseSetupDatabases,
+  validateI18nCompatibility,
+  getI18nRoutingSupport,
   isProviderAddon,
   isProviderAddonAvailable,
   PROVIDER_ADDON_META,
   type ProviderAddonProvider,
-  validateI18nCompatibility,
-  getI18nRoutingSupport,
 } from "@better-t-stack/types";
 
 import {
@@ -139,6 +139,7 @@ const getPortlessDisabledReason = (stack: StackState): string | null => {
 
   return "Portless mode is not compatible with Docker deployment";
 };
+
 const AWS_WEB_FRONTENDS = [
   "tanstack-router",
   "react-router",
@@ -183,6 +184,8 @@ function getAddonIssue(stack: StackState, addon: StackState["addons"][number]) {
   if (
     isProviderAddon(addon) &&
     !isProviderAddonAvailable(addon, {
+      webDeploy: stack.webDeploy,
+      serverDeploy: stack.serverDeploy,
       dbSetup: stack.dbSetup,
     })
   ) {
@@ -753,15 +756,6 @@ export const analyzeStackCompatibility = (stack: StackState): CompatibilityResul
     });
   }
 
-  if (nextStack.portless === "true" && getPortlessDisabledReason(nextStack)) {
-    nextStack.portless = "false";
-    changed = true;
-    changes.push({
-      category: "portless",
-      message: "Portless mode set to 'false' (incompatible with the selected stack)",
-    });
-  }
-
   if (
     nextStack.emailDeploy === "cloudflare" &&
     !supportsCloudflareEmailDeploy(
@@ -776,6 +770,15 @@ export const analyzeStackCompatibility = (stack: StackState): CompatibilityResul
       category: "emailDeploy",
       message:
         "Email deploy set to 'None' (Cloudflare Email Sending requires a Cloudflare Workers deployment)",
+    });
+  }
+
+  if (nextStack.portless === "true" && getPortlessDisabledReason(nextStack)) {
+    nextStack.portless = "false";
+    changed = true;
+    changes.push({
+      category: "portless",
+      message: "Portless mode set to 'false' (incompatible with the selected stack)",
     });
   }
 
@@ -1157,11 +1160,6 @@ export const getDisabledReason = (
     }
   }
 
-  if (category === "portless" && optionId === "true") {
-    const reason = getPortlessDisabledReason(currentStack);
-    if (reason) return reason;
-  }
-
   if (category === "emailDeploy" && optionId === "cloudflare") {
     if (
       !supportsCloudflareEmailDeploy(
@@ -1172,6 +1170,11 @@ export const getDisabledReason = (
     ) {
       return "Cloudflare Email Sending requires a Cloudflare Workers deployment";
     }
+  }
+
+  if (category === "portless" && optionId === "true") {
+    const reason = getPortlessDisabledReason(currentStack);
+    if (reason) return reason;
   }
 
   return null;

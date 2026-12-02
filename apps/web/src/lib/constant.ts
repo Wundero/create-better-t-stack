@@ -1,12 +1,22 @@
 import { ALL_PAYMENT_IDS, getPaymentProvider } from "@better-t-stack/types";
-import { PROVIDER_ADDON_META, PROVIDER_ADDONS } from "@better-t-stack/types";
 import type { I18nOptions } from "@better-t-stack/types";
+import { PROVIDER_ADDON_META, PROVIDER_ADDONS } from "@better-t-stack/types";
 
 import type { StackState, TechOptions, TechCategory, StackOptionId } from "./types";
 export type { StackState } from "./types";
 
 export const ICON_BASE_URL = "https://r2.better-t-stack.dev/icons";
 
+type I18nOptionsDefaults = Omit<I18nOptions, "routing"> & {
+  routing: NonNullable<I18nOptions["routing"]>;
+};
+
+export const DEFAULT_I18N_OPTIONS: I18nOptionsDefaults = {
+  sourceLocale: "en",
+  locales: ["en", "es", "fr"],
+  routing: { strategy: "cookie", prefixDefaultLocale: false },
+  translateSkill: true,
+};
 const providerAddonOptions = PROVIDER_ADDONS.map((id) => {
   const { label, hint, iconSlug, color } = PROVIDER_ADDON_META[id];
   return {
@@ -18,16 +28,6 @@ const providerAddonOptions = PROVIDER_ADDONS.map((id) => {
     default: false,
   };
 });
-type I18nOptionsDefaults = Omit<I18nOptions, "routing"> & {
-  routing: NonNullable<I18nOptions["routing"]>;
-};
-
-export const DEFAULT_I18N_OPTIONS: I18nOptionsDefaults = {
-  sourceLocale: "en",
-  locales: ["en", "es", "fr"],
-  routing: { strategy: "cookie", prefixDefaultLocale: false },
-  translateSkill: true,
-};
 
 export const TECH_OPTIONS: TechOptions = {
   api: [
@@ -1061,11 +1061,11 @@ export const PRESET_TEMPLATES: {
       webDeploy: "none",
       serverDeploy: "none",
       yolo: "false",
-      portless: "false",
       shadcnPreset: "",
       shadcnBase: "baseui",
       shadcnRtl: false,
       shadcnPointer: false,
+      portless: "false",
     },
   },
   {
@@ -1095,11 +1095,11 @@ export const PRESET_TEMPLATES: {
       webDeploy: "none",
       serverDeploy: "none",
       yolo: "false",
-      portless: "false",
       shadcnPreset: "",
       shadcnBase: "baseui",
       shadcnRtl: false,
       shadcnPointer: false,
+      portless: "false",
     },
   },
   {
@@ -1129,11 +1129,11 @@ export const PRESET_TEMPLATES: {
       webDeploy: "none",
       serverDeploy: "none",
       yolo: "false",
-      portless: "false",
       shadcnPreset: "",
       shadcnBase: "baseui",
       shadcnRtl: false,
       shadcnPointer: false,
+      portless: "false",
     },
   },
   {
@@ -1163,11 +1163,11 @@ export const PRESET_TEMPLATES: {
       webDeploy: "none",
       serverDeploy: "none",
       yolo: "false",
-      portless: "false",
       shadcnPreset: "",
       shadcnBase: "baseui",
       shadcnRtl: false,
       shadcnPointer: false,
+      portless: "false",
     },
   },
 ];
@@ -1195,11 +1195,11 @@ export const DEFAULT_STACK: StackState = {
   webDeploy: "none",
   serverDeploy: "none",
   yolo: "false",
-  portless: "false",
   shadcnPreset: "",
   shadcnBase: "baseui",
   shadcnRtl: false,
   shadcnPointer: false,
+  portless: "false",
 };
 
 export const isStackDefault = <K extends keyof StackState>(
