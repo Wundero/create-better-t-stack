@@ -205,6 +205,9 @@
       },
     },
   },
+  "overrides": {
+    "mdast-util-to-markdown": "2.1.2",
+  },
   "catalog": {
     "@erquhart/convex-oss-stats": "^0.8.2",
     "@types/fs-extra": "^11.0.4",
