@@ -12257,7 +12257,7 @@ export const Route = createFileRoute("/_auth/dashboard")({
 });
 
 function RouteComponent() {
-  const { session{{#if (eq payments "polar") }}, hasProSubscription{{/if}} } = Route.useRouteContext();
+  const { session{{#if (eq payments "polar") }}, customerState{{/if}} } = Route.useRouteContext();
 
   {{#if (eq api "trpc") }}
   const trpc = useTRPC();
@@ -12268,7 +12268,11 @@ function RouteComponent() {
   {{/if}}
 
   {{#if (eq payments "polar") }}
+  {{#if (eq backend "self")}}
+  const hasProSubscription = Boolean(customerState);
+  {{else}}
   const hasProSubscription = (customerState?.active_subscriptions?.length ?? 0) > 0;
+  {{/if}}
   {{else if (and (ne payments "none") (ne payments "polar"))}}
   const { state, isLoading, checkout, portal } = usePayment();
   {{/if}}
