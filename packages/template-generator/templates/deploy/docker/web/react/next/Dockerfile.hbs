@@ -12,7 +12,9 @@ WORKDIR /app
 FROM base AS builder
 COPY --from=prune /app/out/json/ .
 {{> dockerInstall}}
+{{#if (includes addons "varlock")}}
 {{> dockerVarlockCli}}
+{{/if}}
 COPY --from=prune /app/out/full/ .
 {{> dockerPrismaGenerate}}
 
@@ -41,11 +43,14 @@ FROM node:26-slim AS runner
 WORKDIR /app
 ENV NODE_ENV=production
 
-COPY --from=builder /varlock/node_modules ./node_modules
 COPY --from=builder --chown=node:node /app/apps/web/.next/standalone ./
 COPY --from=builder --chown=node:node /app/apps/web/.next/static ./apps/web/.next/static
 COPY --from=builder /app/apps/web/public ./apps/web/public
+{{#if (includes addons "varlock")}}
+# auto-load needs the Varlock CLI and its installed dependencies.
+COPY --from=builder /varlock/node_modules ./node_modules
 COPY --from=builder /app/apps/web/.env.schema ./apps/web/.env.schema
+{{/if}}
 
 ENV HOSTNAME=0.0.0.0
 ENV PORT=3001
@@ -54,4 +59,8 @@ EXPOSE 3001
 WORKDIR /app/apps/web
 # Run as the image's unprivileged user, as the official Node.js images recommend
 USER node
+{{#if (includes addons "varlock")}}
 CMD ["node", "--import", "varlock/auto-load", "server.js"]
+{{else}}
+CMD ["node", "server.js"]
+{{/if}}
