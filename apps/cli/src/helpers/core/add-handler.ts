@@ -471,6 +471,14 @@ async function addHandlerInternal(
     addonsToAdd = promptResult.value;
   }
 
+  if (addonsToAdd.includes("varlock")) {
+    return Result.err(
+      new CLIError({
+        message: "Select Varlock during project creation to configure environment loading.",
+      }),
+    );
+  }
+
   if (addonsToAdd.includes("axiom")) {
     return Result.err(
       new CLIError({
