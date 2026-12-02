@@ -115,6 +115,30 @@ export function planWorkspaceApp(input: PlanWorkspaceAppInput): PlanWorkspaceApp
   }
 
   const config = buildTempConfig(input);
+  // Varlock is opt-in in the full generator (upstream #1317). Incremental app
+  // generation into a workspace that is already varlock-wired keeps that wiring.
+  if (!config.addons.includes("varlock")) {
+    const rootPkgRaw = existingFiles.get("package.json");
+    let usesVarlock = [...existingFiles.keys()].some((p) => p.endsWith(".env.schema"));
+    if (!usesVarlock && rootPkgRaw) {
+      try {
+        const rootPkg = JSON.parse(rootPkgRaw) as {
+          dependencies?: Record<string, string>;
+          devDependencies?: Record<string, string>;
+          workspaces?: { catalog?: Record<string, string> };
+          scripts?: Record<string, string>;
+        };
+        usesVarlock =
+          rootPkg.dependencies?.varlock !== undefined ||
+          rootPkg.devDependencies?.varlock !== undefined ||
+          rootPkg.workspaces?.catalog?.varlock !== undefined ||
+          Object.values(rootPkg.scripts ?? {}).some((c) => c.includes("varlock"));
+      } catch {
+        usesVarlock = false;
+      }
+    }
+    if (usesVarlock) config.addons.push("varlock");
+  }
   const i18nCompatibility = getNewAppI18nCompatibility(input);
   if (i18nCompatibility !== undefined && !i18nCompatibility.isCompatible) {
     throw new Error(i18nCompatibility.reason);

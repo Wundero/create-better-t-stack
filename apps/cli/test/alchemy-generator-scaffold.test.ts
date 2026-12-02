@@ -91,18 +91,18 @@ const SCAFFOLD_CONFIGS = {
 } satisfies Record<string, ProjectConfig>;
 
 const GOLDEN_HASHES = {
-  "cloudflare-self": "7248fec0561aae785049b2725a2c1db15edace3f2e9d944ba34baf8074e7ce19",
-  "cloudflare-self+axiom": "7165a09cc36bf5ee27b56db8946ce36f3012bb7deb5b608db8714932eba9aaea",
-  "cloudflare-split": "a4bf79696ae6d5076983995067fd312282c0de71047fa095d08449146169d7b1",
-  "cloudflare-split+axiom": "87feac42e872699373c80440ab68c320904981c2b10fafec6a12bbc308218bc0",
-  "prisma-web": "2200aedca5d4adcbeebf0ca6ab96409fc2fc7667eda4b1f46a256c4a3174cb6c",
-  "prisma-web+axiom": "b79639e11a29db2032ff135580612f1366e8da85d418c91e18db05f3436881e7",
-  "prisma-server": "fe530dc138f2f30912a80275ca2fe25032c0665befc16ab0274bbe7ace7ab044",
-  "prisma-server+axiom": "3cb99440873e692937082c34b294c1661c37bfa5514456e60461026e89d46275",
-  "aws-lambda": "e3fefeac02a96e953e9576012164eb15428bcc81b47c7d361e4d9c902d3acc3f",
-  "aws-lambda+axiom": "fb3c1d894ed683377a99c59f89f051750ee839d82f19759b95414d1ea0e1d781",
-  "aws-fargate": "504a68df36013d1c3ea0f53df701153e7e6eb630260c2f8fcf945c431b1b0fa0",
-  "aws-fargate+axiom": "2535dcc8fe18b34e7b3f8930cfb459ad28c425398d058f172cf5b7316e8fe709",
+  "cloudflare-self": "a0119bd1812543c701747ed99891e88321e80f31fc154ab6ab8ff4ff4f3388f1",
+  "cloudflare-self+axiom": "203ed7636bd785310b5716b5ced632ed1dde7abeb7fe5551a16d91a8b3ce247d",
+  "cloudflare-split": "bbef736dfe53350f3c0d5061c5b081f38dffea10b6c0229728c5fcc1f399371d",
+  "cloudflare-split+axiom": "6261648ac6f2371e7e234ded9b83932601fc719096e4a74581bf36e98216308b",
+  "prisma-web": "d9931b98352de410665a84de930026be28212d46b4e23b5160217554c54d2d3e",
+  "prisma-web+axiom": "989359d0b3ebe0eb15b247adf777f25bc706c3037f0edc9f2e7d785dd0f6e8d2",
+  "prisma-server": "9746ebc4680de0395233fdd1e12eecfe7f0742c4ec3ad54b1b100329729a8a2b",
+  "prisma-server+axiom": "d8a373170a818061d2d22c2ea7d98918b6521098049ba23790a0b0885796916d",
+  "aws-lambda": "570299713662ec0236b3af8b52f0a80886c30ed48a8679bb34fedd0c60a34ac5",
+  "aws-lambda+axiom": "5bd2c220af5bd5ab2b6f4f4e97417cbace4d951cb1d4f91d2ef8ff47ecc15a8c",
+  "aws-fargate": "cc20b887b96059e7ee84d038175544d92d1e3b13bc0b3397ea28e856f80dacd0",
+  "aws-fargate+axiom": "61cf018e44b00b3df10db324f69030052a886e60fd1a8fe589ae6537e5817317",
 };
 
 function renderHash(config: ProjectConfig): string {
