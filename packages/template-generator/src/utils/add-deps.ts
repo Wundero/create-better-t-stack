@@ -48,6 +48,7 @@ export const dependencyVersionMap = {
   ws: "^8.22.2",
 
   mysql2: "^3.24.6",
+  "@aws-sdk/client-rds-data": "^3.1140.0",
 
   "@prisma/client": "^7.10.1",
   prisma: "^7.10.1",
@@ -129,7 +130,7 @@ export const dependencyVersionMap = {
   "@trpc/client": "^11.28.0",
 
   next: "^16.4.6",
-  nitro: "3.0.261103-rc",
+  nitro: "3.0.260903-beta",
 
   convex: "^1.49.0",
   "@convex-dev/react-query": "^0.1.0",
@@ -178,6 +179,7 @@ export const dependencyVersionMap = {
   effect: "4.1.7",
   "@effect/platform-node": "4.1.7",
   "@effect/platform-bun": "4.1.7",
+  "@alchemy.run/aws": "2.0.0-beta.87",
 
   "babel-preset-expo": "~58.0.25",
   dotenv: "^17.4.2",
