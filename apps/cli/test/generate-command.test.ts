@@ -192,7 +192,7 @@ describe("generateAppHandler", () => {
     const seeded = await runCreateTest({
       projectName: "generate-app-varlock-pnpm",
       packageManager: "pnpm",
-      addons: ["turborepo"],
+      addons: ["turborepo", "varlock"],
       frontend: ["tanstack-router"],
       backend: "hono",
       api: "trpc",
@@ -220,7 +220,7 @@ describe("generateAppHandler", () => {
   it("wires the new app into the root env codegen scripts without dropping existing paths", async () => {
     const seeded = await runCreateTest({
       projectName: "generate-app-env-wiring",
-      addons: ["turborepo"],
+      addons: ["turborepo", "varlock"],
     });
     expectSuccess(seeded);
     const projectDir = seeded.projectDir;
