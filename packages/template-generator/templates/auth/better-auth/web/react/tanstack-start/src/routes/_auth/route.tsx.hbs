@@ -22,8 +22,10 @@ export const Route = createFileRoute("/_auth")({
       });
     }
     {{#if (eq payments "polar") }}
-    const hasProSubscription = await getPayment();
-    return { session, hasProSubscription };
+    const customerState = await getPayment();
+    return { session, customerState };
+    {{else if (and (ne payments "none") (ne payments "polar"))}}
+    return { session };
     {{else}}
     return { session };
     {{/if}}
@@ -36,8 +38,9 @@ export const Route = createFileRoute("/_auth")({
     }
     {{#if (eq payments "polar") }}
     const { data: customerState } = await authClient.customer.state();
-    const hasProSubscription = (customerState?.active_subscriptions.length ?? 0) > 0;
-    return { session, hasProSubscription };
+    return { session, customerState };
+    {{else if (and (ne payments "none") (ne payments "polar"))}}
+    return { session };
     {{else}}
     return { session };
     {{/if}}
