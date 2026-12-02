@@ -15898,7 +15898,7 @@ export * from "./todo";
 {{/if}}
 export {};`],
   ["db/drizzle/mysql/drizzle.config.ts.hbs", `import { defineConfig } from "drizzle-kit";
-import "varlock/auto-load";
+{{> databaseEnvLoader}}
 
 
 export default defineConfig({
@@ -15977,7 +15977,7 @@ export type Database = ReturnType<typeof createDb>;
   ["db/drizzle/mysql/src/migrations/.gitkeep", `
 `],
   ["db/drizzle/postgres/drizzle.config.ts.hbs", `import { defineConfig } from "drizzle-kit";
-import "varlock/auto-load";
+{{> databaseEnvLoader}}
 
 
 export default defineConfig({
@@ -16051,7 +16051,7 @@ export type Database = ReturnType<typeof createDb>;
   ["db/drizzle/postgres/src/migrations/.gitkeep", `
 `],
   ["db/drizzle/sqlite/drizzle.config.ts.hbs", `import { defineConfig } from "drizzle-kit";
-import "varlock/auto-load";
+{{> databaseEnvLoader}}
 
 
 export default defineConfig({
@@ -16128,7 +16128,7 @@ export type Database = Awaited<ReturnType<typeof createDb>>;
 `],
   ["db/prisma/mongodb/prisma.config.ts.hbs", `import path from "node:path";
 import type { PrismaConfig } from "prisma";
-import "varlock/auto-load";
+{{> databaseEnvLoader}}
 
 
 export default {
@@ -16169,7 +16169,7 @@ export type Database = ReturnType<typeof createPrismaClient>;
 `],
   ["db/prisma/mysql/prisma.config.ts.hbs", `import path from "node:path";
 import { defineConfig, env } from "prisma/config";
-import "varlock/auto-load";
+{{> databaseEnvLoader}}
 
 
 export default defineConfig({
@@ -16350,7 +16350,7 @@ export type Database = ReturnType<typeof createPrismaClient>;
 `],
   ["db/prisma/postgres/prisma.config.ts.hbs", `import path from "node:path";
 import { defineConfig, env } from 'prisma/config'
-import "varlock/auto-load";
+{{> databaseEnvLoader}}
 
 
 export default defineConfig({
@@ -16574,7 +16574,7 @@ export type Database = ReturnType<typeof createPrismaClient>;
 `],
   ["db/prisma/sqlite/prisma.config.ts.hbs", `import path from "node:path";
 import { defineConfig{{#unless (or (eq dbSetup "turso") (eq dbSetup "d1"))}}, env{{/unless}} } from "prisma/config";
-import "varlock/auto-load";
+{{> databaseEnvLoader}}
 
 
 export default defineConfig({
@@ -16957,26 +16957,29 @@ secrets:
 {{/if}}
 `],
   ["deploy/docker/server/Dockerfile.hbs", `{{#if (eq packageManager "bun")}}
-FROM oven/bun:1 AS builder
+FROM oven/bun:1 AS base
 {{else}}
-FROM node:26-slim AS builder
+FROM node:26-slim AS base
 {{/if}}
 {{#if (eq packageManager "pnpm")}}
 RUN npm install -g pnpm@12
 {{/if}}
 WORKDIR /app
 
-COPY . .
-{{#if (eq packageManager "bun")}}
-RUN --mount=type=secret,id=web_env,target=/app/apps/web/.env.local --mount=type=secret,id=server_env,target=/app/apps/server/.env.local --mount=type=cache,target=/root/.bun/install/cache bun install
-{{else if (eq packageManager "pnpm")}}
-RUN --mount=type=secret,id=web_env,target=/app/apps/web/.env.local --mount=type=secret,id=server_env,target=/app/apps/server/.env.local --mount=type=cache,target=/pnpm-store pnpm install --store-dir /pnpm-store
-{{else}}
-RUN --mount=type=secret,id=web_env,target=/app/apps/web/.env.local --mount=type=secret,id=server_env,target=/app/apps/server/.env.local --mount=type=cache,target=/root/.npm npm install
-{{/if}}
+{{> dockerPrune target="server"}}
 
+FROM base AS builder
+COPY --from=prune /app/out/json/ .
+{{> dockerInstall}}
+COPY --from=prune /app/out/full/ .
+{{> dockerPrismaGenerate}}
 ENV NODE_ENV=production
 RUN --mount=type=secret,id=web_env,target=/app/apps/web/.env.local --mount=type=secret,id=server_env,target=/app/apps/server/.env.local cd apps/server && {{packageManager}} run build
+
+# Production dependencies only; workspace packages are bundled into dist
+FROM base AS deps
+COPY --from=prune /app/out/json/ .
+{{> dockerProdInstall}}
 
 {{#if (eq runtime "bun")}}
 FROM oven/bun:1 AS runner
@@ -16988,7 +16991,8 @@ ENV NODE_ENV=production
 {{#if (eq backend "nitro")}}
 COPY --from=builder /app/apps/server/.output ./
 {{else}}
-COPY --from=builder /app /app
+COPY --from=deps /app ./
+COPY --from=builder /app/apps/server/dist ./apps/server/dist
 {{/if}}
 
 EXPOSE 3000
@@ -17004,12 +17008,9 @@ WORKDIR /app/apps/server
 # Run as the image's unprivileged user
 {{#if (eq runtime "bun")}}
 USER bun
-{{else}}
-USER node
-{{/if}}
-{{#if (eq runtime "bun")}}
 CMD ["bun", "dist/index.mjs"]
 {{else}}
+USER node
 CMD ["node", "dist/index.mjs"]
 {{/if}}
 {{/if}}
@@ -17023,14 +17024,13 @@ RUN npm install -g pnpm@12
 {{/if}}
 WORKDIR /app
 
-COPY . .
-{{#if (eq packageManager "bun")}}
-RUN --mount=type=secret,id=web_env,target=/app/apps/web/.env.local --mount=type=secret,id=server_env,target=/app/apps/server/.env.local --mount=type=cache,target=/root/.bun/install/cache bun install
-{{else if (eq packageManager "pnpm")}}
-RUN --mount=type=secret,id=web_env,target=/app/apps/web/.env.local --mount=type=secret,id=server_env,target=/app/apps/server/.env.local --mount=type=cache,target=/pnpm-store pnpm install --store-dir /pnpm-store
-{{else}}
-RUN --mount=type=secret,id=web_env,target=/app/apps/web/.env.local --mount=type=secret,id=server_env,target=/app/apps/server/.env.local --mount=type=cache,target=/root/.npm npm install
-{{/if}}
+{{> dockerPrune target="web"}}
+
+FROM base AS builder
+COPY --from=prune /app/out/json/ .
+{{> dockerInstall}}
+COPY --from=prune /app/out/full/ .
+{{> dockerPrismaGenerate}}
 
 {{#if (and (ne backend "self") (ne backend "none") (ne backend "convex"))}}
 ARG PUBLIC_SERVER_URL
@@ -17042,9 +17042,17 @@ ENV PUBLIC_CONVEX_URL=\${PUBLIC_CONVEX_URL}
 {{/if}}
 ENV NODE_ENV=production
 RUN --mount=type=secret,id=web_env,target=/app/apps/web/.env.local --mount=type=secret,id=server_env,target=/app/apps/server/.env.local cd apps/web && {{packageManager}} run build
-{{#if (eq orm "prisma")}}
-ENV DATABASE_URL=
-{{/if}}
+
+# Production dependencies only
+FROM base AS deps
+COPY --from=prune /app/out/json/ .
+{{> dockerProdInstall}}
+
+FROM node:26-slim AS runner
+WORKDIR /app
+ENV NODE_ENV=production
+COPY --from=deps /app ./
+COPY --from=builder /app/apps/web/dist ./apps/web/dist
 
 ENV HOST=0.0.0.0
 ENV PORT=3001
@@ -17055,7 +17063,7 @@ WORKDIR /app/apps/web
 USER node
 CMD ["node", "dist/server/entry.mjs"]
 `],
-  ["deploy/docker/web/nuxt/Dockerfile.hbs", `FROM node:26-slim AS builder
+  ["deploy/docker/web/nuxt/Dockerfile.hbs", `FROM node:26-slim AS base
 {{#if (eq packageManager "bun")}}
 COPY --from=oven/bun:1 /usr/local/bin/bun /usr/local/bin/bun
 {{/if}}
@@ -17063,30 +17071,34 @@ COPY --from=oven/bun:1 /usr/local/bin/bun /usr/local/bin/bun
 RUN npm install -g pnpm@12
 {{/if}}
 WORKDIR /app
+
+{{> dockerPrune target="web"}}
+
+FROM base AS builder
+COPY --from=prune /app/out/json/ .
+{{> dockerInstall}}
+{{#if (includes addons "varlock")}}
+{{> dockerVarlockCli}}
+{{/if}}
+COPY --from=prune /app/out/full/ .
+{{> dockerPrismaGenerate}}
+
 {{#if (and (ne backend "self") (ne backend "none") (ne backend "convex"))}}
 ARG NUXT_PUBLIC_SERVER_URL
 ENV NUXT_PUBLIC_SERVER_URL=\${NUXT_PUBLIC_SERVER_URL}
 {{/if}}
-
-COPY . .
-{{#if (eq packageManager "bun")}}
-RUN --mount=type=secret,id=web_env,target=/app/apps/web/.env.local --mount=type=secret,id=server_env,target=/app/apps/server/.env.local --mount=type=cache,target=/root/.bun/install/cache bun install
-{{else if (eq packageManager "pnpm")}}
-RUN --mount=type=secret,id=web_env,target=/app/apps/web/.env.local --mount=type=secret,id=server_env,target=/app/apps/server/.env.local --mount=type=cache,target=/pnpm-store pnpm install --store-dir /pnpm-store
-{{else}}
-RUN --mount=type=secret,id=web_env,target=/app/apps/web/.env.local --mount=type=secret,id=server_env,target=/app/apps/server/.env.local --mount=type=cache,target=/root/.npm npm install
-{{/if}}
-
 ENV NODE_ENV=production
 RUN --mount=type=secret,id=web_env,target=/app/apps/web/.env.local --mount=type=secret,id=server_env,target=/app/apps/server/.env.local cd apps/web && {{packageManager}} run build
 
 FROM node:26-slim AS runner
-WORKDIR /app
+WORKDIR /app/apps/web
 ENV NODE_ENV=production
 
-COPY --from=builder /app/apps/web/.output ./
-COPY --from=builder /app/node_modules ./node_modules
+COPY --from=builder /app/apps/web/.output ./.output
+{{#if (includes addons "varlock")}}
+COPY --from=builder /varlock/node_modules /app/node_modules
 COPY --from=builder /app/apps/web/.env.schema ./.env.schema
+{{/if}}
 
 ENV HOST=0.0.0.0
 ENV PORT=3001
@@ -17094,9 +17106,9 @@ EXPOSE 3001
 
 # Run as the image's unprivileged user, as the official Node.js images recommend
 USER node
-CMD ["node", "server/index.mjs"]
+CMD ["node", ".output/server/index.mjs"]
 `],
-  ["deploy/docker/web/react/next/Dockerfile.hbs", `FROM node:26-slim AS builder
+  ["deploy/docker/web/react/next/Dockerfile.hbs", `FROM node:26-slim AS base
 {{#if (eq packageManager "bun")}}
 COPY --from=oven/bun:1 /usr/local/bin/bun /usr/local/bin/bun
 {{/if}}
@@ -17105,14 +17117,16 @@ RUN npm install -g pnpm@12
 {{/if}}
 WORKDIR /app
 
-COPY . .
-{{#if (eq packageManager "bun")}}
-RUN --mount=type=secret,id=web_env,target=/app/apps/web/.env.local --mount=type=secret,id=server_env,target=/app/apps/server/.env.local --mount=type=cache,target=/root/.bun/install/cache bun install
-{{else if (eq packageManager "pnpm")}}
-RUN --mount=type=secret,id=web_env,target=/app/apps/web/.env.local --mount=type=secret,id=server_env,target=/app/apps/server/.env.local --mount=type=cache,target=/pnpm-store pnpm install --store-dir /pnpm-store
-{{else}}
-RUN --mount=type=secret,id=web_env,target=/app/apps/web/.env.local --mount=type=secret,id=server_env,target=/app/apps/server/.env.local --mount=type=cache,target=/root/.npm npm install
+{{> dockerPrune target="web"}}
+
+FROM base AS builder
+COPY --from=prune /app/out/json/ .
+{{> dockerInstall}}
+{{#if (includes addons "varlock")}}
+{{> dockerVarlockCli}}
 {{/if}}
+COPY --from=prune /app/out/full/ .
+{{> dockerPrismaGenerate}}
 
 {{#if (and (ne backend "self") (ne backend "none") (ne backend "convex"))}}
 ARG NEXT_PUBLIC_SERVER_URL
@@ -17142,9 +17156,11 @@ ENV NODE_ENV=production
 COPY --from=builder --chown=node:node /app/apps/web/.next/standalone ./
 COPY --from=builder --chown=node:node /app/apps/web/.next/static ./apps/web/.next/static
 COPY --from=builder /app/apps/web/public ./apps/web/public
+{{#if (includes addons "varlock")}}
 # auto-load needs the Varlock CLI and its installed dependencies.
-COPY --from=builder /app/node_modules ./node_modules
+COPY --from=builder /varlock/node_modules ./node_modules
 COPY --from=builder /app/apps/web/.env.schema ./apps/web/.env.schema
+{{/if}}
 
 ENV HOSTNAME=0.0.0.0
 ENV PORT=3001
@@ -17153,9 +17169,13 @@ EXPOSE 3001
 WORKDIR /app/apps/web
 # Run as the image's unprivileged user, as the official Node.js images recommend
 USER node
+{{#if (includes addons "varlock")}}
 CMD ["node", "--import", "varlock/auto-load", "server.js"]
+{{else}}
+CMD ["node", "server.js"]
+{{/if}}
 `],
-  ["deploy/docker/web/react/react-router/Dockerfile.hbs", `FROM node:26{{#unless (includes addons "vite-plus")}}-slim{{/unless}} AS builder
+  ["deploy/docker/web/react/react-router/Dockerfile.hbs", `FROM node:26{{#unless (includes addons "vite-plus")}}-slim{{/unless}} AS base
 {{#if (eq packageManager "bun")}}
 COPY --from=oven/bun:1 /usr/local/bin/bun /usr/local/bin/bun
 {{/if}}
@@ -17164,14 +17184,13 @@ RUN npm install -g pnpm@12
 {{/if}}
 WORKDIR /app
 
-COPY . .
-{{#if (eq packageManager "bun")}}
-RUN --mount=type=secret,id=web_env,target=/app/apps/web/.env.local --mount=type=secret,id=server_env,target=/app/apps/server/.env.local --mount=type=cache,target=/root/.bun/install/cache bun install
-{{else if (eq packageManager "pnpm")}}
-RUN --mount=type=secret,id=web_env,target=/app/apps/web/.env.local --mount=type=secret,id=server_env,target=/app/apps/server/.env.local --mount=type=cache,target=/pnpm-store pnpm install --store-dir /pnpm-store
-{{else}}
-RUN --mount=type=secret,id=web_env,target=/app/apps/web/.env.local --mount=type=secret,id=server_env,target=/app/apps/server/.env.local --mount=type=cache,target=/root/.npm npm install
-{{/if}}
+{{> dockerPrune target="web"}}
+
+FROM base AS builder
+COPY --from=prune /app/out/json/ .
+{{> dockerInstall}}
+COPY --from=prune /app/out/full/ .
+{{> dockerPrismaGenerate}}
 
 {{#if (and (ne backend "self") (ne backend "none") (ne backend "convex"))}}
 ARG VITE_SERVER_URL
@@ -17188,9 +17207,15 @@ ENV VITE_CLERK_PUBLISHABLE_KEY=\${VITE_CLERK_PUBLISHABLE_KEY}
 ENV NODE_ENV=production
 RUN --mount=type=secret,id=web_env,target=/app/apps/web/.env.local --mount=type=secret,id=server_env,target=/app/apps/server/.env.local cd apps/web && {{packageManager}} run build
 
+# Production dependencies only
+FROM base AS deps
+COPY --from=prune /app/out/json/ .
+{{> dockerProdInstall}}
+
 FROM node:26-slim AS runner
 WORKDIR /app
-COPY --from=builder /app .
+COPY --from=deps /app ./
+COPY --from=builder /app/apps/web/build ./apps/web/build
 ENV NODE_ENV=production
 ENV PORT=3001
 ENV HOST=0.0.0.0
@@ -17199,7 +17224,7 @@ EXPOSE 3001
 USER node
 CMD ["sh", "-c", "cd apps/web && npm run start"]
 `],
-  ["deploy/docker/web/react/tanstack-router/Dockerfile.hbs", `FROM node:26{{#unless (includes addons "vite-plus")}}-slim{{/unless}} AS builder
+  ["deploy/docker/web/react/tanstack-router/Dockerfile.hbs", `FROM node:26{{#unless (includes addons "vite-plus")}}-slim{{/unless}} AS base
 {{#if (eq packageManager "bun")}}
 COPY --from=oven/bun:1 /usr/local/bin/bun /usr/local/bin/bun
 {{/if}}
@@ -17208,14 +17233,13 @@ RUN npm install -g pnpm@12
 {{/if}}
 WORKDIR /app
 
-COPY . .
-{{#if (eq packageManager "bun")}}
-RUN --mount=type=secret,id=web_env,target=/app/apps/web/.env.local --mount=type=secret,id=server_env,target=/app/apps/server/.env.local --mount=type=cache,target=/root/.bun/install/cache bun install
-{{else if (eq packageManager "pnpm")}}
-RUN --mount=type=secret,id=web_env,target=/app/apps/web/.env.local --mount=type=secret,id=server_env,target=/app/apps/server/.env.local --mount=type=cache,target=/pnpm-store pnpm install --store-dir /pnpm-store
-{{else}}
-RUN --mount=type=secret,id=web_env,target=/app/apps/web/.env.local --mount=type=secret,id=server_env,target=/app/apps/server/.env.local --mount=type=cache,target=/root/.npm npm install
-{{/if}}
+{{> dockerPrune target="web"}}
+
+FROM base AS builder
+COPY --from=prune /app/out/json/ .
+{{> dockerInstall}}
+COPY --from=prune /app/out/full/ .
+{{> dockerPrismaGenerate}}
 
 {{#if (and (ne backend "self") (ne backend "none") (ne backend "convex"))}}
 ARG VITE_SERVER_URL
@@ -17258,9 +17282,9 @@ CMD ["nginx", "-g", "daemon off;"]
 }
 `],
   ["deploy/docker/web/react/tanstack-start/Dockerfile.hbs", `{{#if (and (eq packageManager "bun") (eq runtime "bun") (not (includes addons "vite-plus")))}}
-FROM oven/bun:1 AS builder
+FROM oven/bun:1 AS base
 {{else}}
-FROM node:26{{#unless (includes addons "vite-plus")}}-slim{{/unless}} AS builder
+FROM node:26{{#unless (includes addons "vite-plus")}}-slim{{/unless}} AS base
 {{#if (eq packageManager "bun")}}
 COPY --from=oven/bun:1 /usr/local/bin/bun /usr/local/bin/bun
 {{/if}}
@@ -17270,14 +17294,13 @@ RUN npm install -g pnpm@12
 {{/if}}
 WORKDIR /app
 
-COPY . .
-{{#if (eq packageManager "bun")}}
-RUN --mount=type=secret,id=web_env,target=/app/apps/web/.env.local --mount=type=secret,id=server_env,target=/app/apps/server/.env.local --mount=type=cache,target=/root/.bun/install/cache bun install
-{{else if (eq packageManager "pnpm")}}
-RUN --mount=type=secret,id=web_env,target=/app/apps/web/.env.local --mount=type=secret,id=server_env,target=/app/apps/server/.env.local --mount=type=cache,target=/pnpm-store pnpm install --store-dir /pnpm-store
-{{else}}
-RUN --mount=type=secret,id=web_env,target=/app/apps/web/.env.local --mount=type=secret,id=server_env,target=/app/apps/server/.env.local --mount=type=cache,target=/root/.npm npm install
-{{/if}}
+{{> dockerPrune target="web"}}
+
+FROM base AS builder
+COPY --from=prune /app/out/json/ .
+{{> dockerInstall}}
+COPY --from=prune /app/out/full/ .
+{{> dockerPrismaGenerate}}
 
 {{#if (and (ne backend "self") (ne backend "none") (ne backend "convex"))}}
 ARG VITE_SERVER_URL
@@ -17293,9 +17316,11 @@ ENV VITE_CLERK_PUBLISHABLE_KEY=\${VITE_CLERK_PUBLISHABLE_KEY}
 {{/if}}
 ENV NODE_ENV=production
 RUN --mount=type=secret,id=web_env,target=/app/apps/web/.env.local --mount=type=secret,id=server_env,target=/app/apps/server/.env.local cd apps/web && {{packageManager}} run build
-{{#if (eq orm "prisma")}}
-ENV DATABASE_URL=
-{{/if}}
+
+# Production dependencies only; SSR chunks import them at runtime
+FROM base AS deps
+COPY --from=prune /app/out/json/ .
+{{> dockerProdInstall}}
 
 {{#if (eq runtime "bun")}}
 FROM oven/bun:1 AS runner
@@ -17304,27 +17329,24 @@ FROM node:26-slim AS runner
 {{/if}}
 WORKDIR /app
 ENV NODE_ENV=production
-COPY --from=builder /app /app
+COPY --from=deps /app ./
+COPY --from=builder /app/apps/web/.output ./apps/web/.output
 
 ENV HOST=0.0.0.0
 ENV PORT=3001
 EXPOSE 3001
 
-# SSR chunks require workspace dependencies at runtime
 WORKDIR /app/apps/web
 # Run as the image's unprivileged user
 {{#if (eq runtime "bun")}}
 USER bun
-{{else}}
-USER node
-{{/if}}
-{{#if (eq runtime "bun")}}
 CMD ["bun", ".output/server/index.mjs"]
 {{else}}
+USER node
 CMD ["node", ".output/server/index.mjs"]
 {{/if}}
 `],
-  ["deploy/docker/web/solid/Dockerfile.hbs", `FROM node:26{{#unless (includes addons "vite-plus")}}-slim{{/unless}} AS builder
+  ["deploy/docker/web/solid/Dockerfile.hbs", `FROM node:26{{#unless (includes addons "vite-plus")}}-slim{{/unless}} AS base
 {{#if (and (eq orm "prisma") (not (includes addons "vite-plus")))}}
 RUN apt-get update -y \\
   && apt-get install -y --no-install-recommends openssl \\
@@ -17338,14 +17360,16 @@ RUN npm install -g pnpm@12
 {{/if}}
 WORKDIR /app
 
-COPY . .
-{{#if (eq packageManager "bun")}}
-RUN --mount=type=secret,id=web_env,target=/app/apps/web/.env.local --mount=type=secret,id=server_env,target=/app/apps/server/.env.local --mount=type=cache,target=/root/.bun/install/cache bun install
-{{else if (eq packageManager "pnpm")}}
-RUN --mount=type=secret,id=web_env,target=/app/apps/web/.env.local --mount=type=secret,id=server_env,target=/app/apps/server/.env.local --mount=type=cache,target=/pnpm-store pnpm install --store-dir /pnpm-store
-{{else}}
-RUN --mount=type=secret,id=web_env,target=/app/apps/web/.env.local --mount=type=secret,id=server_env,target=/app/apps/server/.env.local --mount=type=cache,target=/root/.npm npm install
+{{> dockerPrune target="web"}}
+
+FROM base AS builder
+COPY --from=prune /app/out/json/ .
+{{> dockerInstall}}
+{{#if (includes addons "varlock")}}
+{{> dockerVarlockCli}}
 {{/if}}
+COPY --from=prune /app/out/full/ .
+{{> dockerPrismaGenerate}}
 
 {{#if (and (ne backend "self") (ne backend "none") (ne backend "convex"))}}
 ARG VITE_SERVER_URL
@@ -17371,8 +17395,10 @@ WORKDIR /app/apps/web
 ENV NODE_ENV=production
 
 COPY --from=builder /app/apps/web/.output ./.output
-COPY --from=builder /app/node_modules /app/node_modules
+{{#if (includes addons "varlock")}}
+COPY --from=builder /varlock/node_modules /app/node_modules
 COPY --from=builder /app/apps/web/.env.schema ./.env.schema
+{{/if}}
 
 ENV HOST=0.0.0.0
 ENV PORT=3001
@@ -17391,14 +17417,13 @@ RUN npm install -g pnpm@12
 {{/if}}
 WORKDIR /app
 
-COPY . .
-{{#if (eq packageManager "bun")}}
-RUN --mount=type=secret,id=web_env,target=/app/apps/web/.env.local --mount=type=secret,id=server_env,target=/app/apps/server/.env.local --mount=type=cache,target=/root/.bun/install/cache bun install
-{{else if (eq packageManager "pnpm")}}
-RUN --mount=type=secret,id=web_env,target=/app/apps/web/.env.local --mount=type=secret,id=server_env,target=/app/apps/server/.env.local --mount=type=cache,target=/pnpm-store pnpm install --store-dir /pnpm-store
-{{else}}
-RUN --mount=type=secret,id=web_env,target=/app/apps/web/.env.local --mount=type=secret,id=server_env,target=/app/apps/server/.env.local --mount=type=cache,target=/root/.npm npm install
-{{/if}}
+{{> dockerPrune target="web"}}
+
+FROM base AS builder
+COPY --from=prune /app/out/json/ .
+{{> dockerInstall}}
+COPY --from=prune /app/out/full/ .
+{{> dockerPrismaGenerate}}
 
 {{#if (and (ne backend "self") (ne backend "none") (ne backend "convex"))}}
 ARG PUBLIC_SERVER_URL
@@ -17417,9 +17442,17 @@ ENV NODE_ENV=production
 RUN mkdir -p /app/.data
 {{/if}}
 RUN --mount=type=secret,id=web_env,target=/app/apps/web/.env.local --mount=type=secret,id=server_env,target=/app/apps/server/.env.local cd apps/web && {{packageManager}} run build
-{{#if (eq orm "prisma")}}
-ENV DATABASE_URL=
-{{/if}}
+
+# Production dependencies only
+FROM base AS deps
+COPY --from=prune /app/out/json/ .
+{{> dockerProdInstall}}
+
+FROM node:26-slim AS runner
+WORKDIR /app
+ENV NODE_ENV=production
+COPY --from=deps /app ./
+COPY --from=builder /app/apps/web/build ./apps/web/build
 
 ENV HOST=0.0.0.0
 ENV PORT=3001
@@ -17473,7 +17506,7 @@ local.db-*
 .alchemy/
 `],
   ["deploy/vercel/scripts/sync-vercel-env.ts.hbs", `import { spawnSync } from "node:child_process";
-{{#if (and (eq webDeploy "vercel") (includes frontend "next"))}}
+{{#if (and (includes addons "varlock") (eq webDeploy "vercel") (includes frontend "next"))}}
 import { randomBytes } from "node:crypto";
 {{/if}}
 import { existsSync, readFileSync } from "node:fs";
@@ -17545,9 +17578,9 @@ for (const file of envFiles) {
 		continue;
 	}
 
-	// Only the keys an app declares in its .env.schema are config; tools such as
+	// Only the keys an app declares in its {{#if (includes addons "varlock")}}.env.schema{{else}}.env.example{{/if}} are config; tools such as
 	// database CLIs also write local-only values (claim links, direct URLs) to .env
-	const schemaFile = join(dirname(file), ".env.schema");
+	const schemaFile = join(dirname(file), "{{#if (includes addons "varlock")}}.env.schema{{else}}.env.example{{/if}}");
 	const declaredKeys = existsSync(schemaFile)
 		? new Set(Object.keys(parseEnv(readFileSync(schemaFile, "utf8"))))
 		: undefined;
@@ -17568,7 +17601,7 @@ for (const file of envFiles) {
 }
 
 if (undeclaredKeys.length > 0) {
-	console.log(\`Skipping \${undeclaredKeys.join(", ")}: not declared in .env.schema.\`);
+	console.log(\`Skipping \${undeclaredKeys.join(", ")}: not declared in {{#if (includes addons "varlock")}}.env.schema{{else}}.env.example{{/if}}.\`);
 }
 if (emptyKeys.length > 0) {
 	console.warn(
@@ -17576,7 +17609,7 @@ if (emptyKeys.length > 0) {
 	);
 }
 
-{{#if (and (eq webDeploy "vercel") (includes frontend "next"))}}
+{{#if (and (includes addons "varlock") (eq webDeploy "vercel") (includes frontend "next"))}}
 // Varlock freezes the env into Next.js builds on Vercel, encrypted with this key. Vercel snapshots
 // env vars per deployment, so a fresh key on every sync never breaks a running deployment.
 env.set("_VARLOCK_ENV_KEY", randomBytes(32).toString("hex"));
@@ -17740,11 +17773,13 @@ export const ENV = new Proxy({} as CloudflareEnv, {
 // For Cloudflare Workers, env is accessed via cloudflare:workers module
 // Types are defined in env.d.ts based on your alchemy.run.ts bindings
 export { env as ENV } from "cloudflare:workers";
-{{else}}
+{{else if (includes addons "varlock")}}
 {{#if (ne backend "self")}}
 import "varlock/auto-load";
 {{/if}}
 export { ENV } from "./env{{#if (and (eq backend "self") (includes frontend "svelte"))}}.generated{{/if}}";
+{{else}}
+export { ENV } from "./env.runtime";
 {{/if}}
 {{#if (and (ne backend "self") (or (includes addons "electrobun") (includes addons "tauri")))}}
 
@@ -26485,9 +26520,9 @@ pnpm-debug.log*
 `],
   ["frontend/astro/astro.config.mjs.hbs", `// @ts-check
 import tailwindcss from "@tailwindcss/vite";
-{{#unless (eq webDeploy "cloudflare")}}
+{{#if (and (includes addons "varlock") (ne webDeploy "cloudflare"))}}
 import varlockAstroIntegration from "@varlock/astro-integration";
-{{/unless}}
+{{/if}}
 import { defineConfig } from "astro/config";
 {{#if (or (includes addons "electrobun") (includes addons "tauri"))}}
 {{else if (eq webDeploy "vercel")}}
@@ -26499,9 +26534,9 @@ import node from "@astrojs/node";
 
 // https://astro.build/config
 export default defineConfig({
-{{#unless (eq webDeploy "cloudflare")}}
+{{#if (and (includes addons "varlock") (ne webDeploy "cloudflare"))}}
   integrations: [varlockAstroIntegration({ ssrInjectMode: "{{#if (or (eq webDeploy "vercel") (eq webDeploy "prisma"))}}resolved-env{{else}}auto-load{{/if}}" })],
-{{/unless}}
+{{/if}}
 {{#if (or (includes addons "electrobun") (includes addons "tauri"))}}
   output: "static",
 {{else if (eq webDeploy "vercel")}}
@@ -27765,7 +27800,9 @@ const styles = StyleSheet.create({
   ["frontend/native/bare/babel.config.js.hbs", `module.exports = {
   presets: ["babel-preset-expo"],
   plugins: [
+{{#if (includes addons "varlock")}}
     require("@varlock/expo-integration/babel-plugin"),
+{{/if}}
     require("./babel-plugins/hermes-async-arrow-rest-params"),
   ],
 };
@@ -27900,7 +27937,9 @@ export function useColorScheme() {
 }
 
 `],
-  ["frontend/native/bare/metro.config.js.hbs", `const { withVarlockMetroConfig } = require("@varlock/expo-integration/metro-config");
+  ["frontend/native/bare/metro.config.js.hbs", `{{#if (includes addons "varlock")}}
+const { withVarlockMetroConfig } = require("@varlock/expo-integration/metro-config");
+{{/if}}
 // Learn more https://docs.expo.io/guides/customizing-metro
 const { getDefaultConfig } = require("expo/metro-config");
 
@@ -27916,7 +27955,7 @@ config.resolver.blockList = [
 ];
 {{/if}}
 
-module.exports = withVarlockMetroConfig(config);
+module.exports = {{#if (includes addons "varlock")}}withVarlockMetroConfig(config){{else}}config{{/if}};
 `],
   ["frontend/native/bare/package.json.hbs", `{
   "name": "native",
@@ -29192,7 +29231,9 @@ const styles = StyleSheet.create((theme) => ({
 	return {
 		presets: ["babel-preset-expo"],
 		plugins: [
+{{#if (includes addons "varlock")}}
       require("@varlock/expo-integration/babel-plugin"),
+{{/if}}
 			require("./babel-plugins/hermes-async-arrow-rest-params"),
 			[
 				"react-native-unistyles/plugin",
@@ -29288,7 +29329,9 @@ export const TabBarIcon = (props: {
   ["frontend/native/unistyles/index.js.hbs", `import './unistyles';
 import 'expo-router/entry';
 `],
-  ["frontend/native/unistyles/metro.config.js.hbs", `const { withVarlockMetroConfig } = require("@varlock/expo-integration/metro-config");
+  ["frontend/native/unistyles/metro.config.js.hbs", `{{#if (includes addons "varlock")}}
+const { withVarlockMetroConfig } = require("@varlock/expo-integration/metro-config");
+{{/if}}
 const { getDefaultConfig } = require("expo/metro-config");
 
 const config = getDefaultConfig(__dirname);
@@ -29303,7 +29346,7 @@ config.resolver.blockList = [
 ];
 {{/if}}
 
-module.exports = withVarlockMetroConfig(config);
+module.exports = {{#if (includes addons "varlock")}}withVarlockMetroConfig(config){{else}}config{{/if}};
 `],
   ["frontend/native/unistyles/package.json.hbs", `{
   "name": "native",
@@ -30319,7 +30362,9 @@ export default Modal;
   ["frontend/native/uniwind/babel.config.js.hbs", `module.exports = {
   presets: ["babel-preset-expo"],
   plugins: [
+{{#if (includes addons "varlock")}}
     require("@varlock/expo-integration/babel-plugin"),
+{{/if}}
     require("./babel-plugins/hermes-async-arrow-rest-params"),
   ],
 };
@@ -30474,7 +30519,9 @@ export function useAppTheme() {
 @import "uniwind";
 @import "heroui-native/styles";
 `],
-  ["frontend/native/uniwind/metro.config.js.hbs", `const { withVarlockMetroConfig } = require("@varlock/expo-integration/metro-config");
+  ["frontend/native/uniwind/metro.config.js.hbs", `{{#if (includes addons "varlock")}}
+const { withVarlockMetroConfig } = require("@varlock/expo-integration/metro-config");
+{{/if}}
 const { getDefaultConfig } = require("expo/metro-config");
 const { withUniwindConfig } = require("uniwind/metro");
 const { wrapWithReanimatedMetroConfig } = require("react-native-reanimated/metro-config");
@@ -30497,7 +30544,7 @@ const uniwindConfig = withUniwindConfig(wrapWithReanimatedMetroConfig(config), {
   dtsFile: "./uniwind-types.d.ts",
 });
 
-module.exports = withVarlockMetroConfig(uniwindConfig);
+module.exports = {{#if (includes addons "varlock")}}withVarlockMetroConfig(uniwindConfig){{else}}uniwindConfig{{/if}};
 `],
   ["frontend/native/uniwind/package.json.hbs", `{
   "name": "native",
@@ -30856,9 +30903,9 @@ export default defineNuxtConfig({
     payloadExtraction: 'client',
   },
   modules: [
-    {{#unless (eq webDeploy "cloudflare")}}
+    {{#if (and (includes addons "varlock") (ne webDeploy "cloudflare"))}}
     "@varlock/nuxt-integration",
-    {{/unless}}
+    {{/if}}
     {{#if (and (eq webDeploy "cloudflare") (eq backend "self") (eq orm "prisma"))}}
     prismaWasm,
     {{/if}}
@@ -30867,11 +30914,11 @@ export default defineNuxtConfig({
     'convex-nuxt'
     {{/if}}
   ],
-  {{#unless (eq webDeploy "cloudflare")}}
+  {{#if (and (includes addons "varlock") (ne webDeploy "cloudflare"))}}
   varlock: {
     ssrInjectMode: "{{#if (or (eq webDeploy "vercel") (eq webDeploy "prisma"))}}resolved-env{{else}}auto-load{{/if}}",
   },
-  {{/unless}}
+  {{/if}}
   css: ['~/assets/css/main.css'],
   {{#if (and (eq webDeploy "vercel") (eq serverDeploy "vercel"))}}
   icon: {
@@ -31025,7 +31072,7 @@ This block is written and re-added by \`next dev\` — verify at \`node_modules/
 // NOTE: This file should not be edited
 // see https://nextjs.org/docs/app/api-reference/config/typescript for more information.
 `],
-  ["frontend/react/next/next.config.ts.hbs", `{{#unless (eq webDeploy "cloudflare")}}
+  ["frontend/react/next/next.config.ts.hbs", `{{#if (and (includes addons "varlock") (ne webDeploy "cloudflare"))}}
 import { varlockNextConfigPlugin } from "@varlock/nextjs-integration/plugin";
 
 {{#if (eq webDeploy "docker")}}
@@ -31037,7 +31084,7 @@ const withVarlock = varlockNextConfigPlugin({ freezeIntoBundle: true });
 {{else}}
 const withVarlock = varlockNextConfigPlugin();
 {{/if}}
-{{/unless}}
+{{/if}}
 {{#if (eq webDeploy "cloudflare")}}
 import { initOpenNextCloudflareForDev } from "@opennextjs/cloudflare";
 {{/if}}
@@ -31062,7 +31109,7 @@ const nextConfig: NextConfig = {
 	{{/if}}
 };
 
-export default {{#if (eq webDeploy "cloudflare")}}nextConfig{{else}}withVarlock(nextConfig){{/if}};
+export default {{#if (and (includes addons "varlock") (ne webDeploy "cloudflare"))}}withVarlock(nextConfig){{else}}nextConfig{{/if}};
 
 {{#if (eq webDeploy "cloudflare")}}
 initOpenNextCloudflareForDev();
@@ -32009,9 +32056,9 @@ export default function Home() {
   }
 }
 `],
-  ["frontend/react/react-router/vite.config.ts.hbs", `{{#unless (eq webDeploy "cloudflare")}}
+  ["frontend/react/react-router/vite.config.ts.hbs", `{{#if (and (includes addons "varlock") (ne webDeploy "cloudflare"))}}
 import { varlockVitePlugin } from "@varlock/vite-integration";
-{{/unless}}
+{{/if}}
 {{#if (and (eq webDeploy "cloudflare") (not (or (includes addons "tauri") (includes addons "electrobun"))))}}
 import { fileURLToPath } from "node:url";
 {{/if}}
@@ -32027,9 +32074,9 @@ export default defineConfig({{#if (and (or (eq webDeploy "vercel") (eq webDeploy
     entries: ["src/**/*.{ts,tsx}"],
   },
   plugins: [
-{{#unless (eq webDeploy "cloudflare")}}
+{{#if (and (includes addons "varlock") (ne webDeploy "cloudflare"))}}
     varlockVitePlugin({ ssrInjectMode: "{{#if (or (eq webDeploy "vercel") (eq webDeploy "prisma"))}}resolved-env{{else}}auto-load{{/if}}" }),
-{{/unless}}
+{{/if}}
     tailwindcss(),
     reactRouter(),
   ],
@@ -32508,9 +32555,9 @@ function HomeComponent() {
   }
 }
 `],
-  ["frontend/react/tanstack-router/vite.config.ts.hbs", `{{#unless (eq webDeploy "cloudflare")}}
+  ["frontend/react/tanstack-router/vite.config.ts.hbs", `{{#if (and (includes addons "varlock") (ne webDeploy "cloudflare"))}}
 import { varlockVitePlugin } from "@varlock/vite-integration";
-{{/unless}}
+{{/if}}
 import tailwindcss from "@tailwindcss/vite";
 import { tanstackRouter } from "@tanstack/router-plugin/vite";
 import react from "@vitejs/plugin-react";
@@ -32524,9 +32571,9 @@ export default defineConfig({
     tsconfigPaths: true,
   },
   plugins: [
-{{#unless (eq webDeploy "cloudflare")}}
+{{#if (and (includes addons "varlock") (ne webDeploy "cloudflare"))}}
     varlockVitePlugin({ ssrInjectMode: "auto-load" }),
-{{/unless}}
+{{/if}}
     tailwindcss(),
     tanstackRouter({
       target: "react",
@@ -33130,9 +33177,9 @@ function HomeComponent() {
   }
 }
 `],
-  ["frontend/react/tanstack-start/vite.config.ts.hbs", `{{#unless (eq webDeploy "cloudflare")}}
+  ["frontend/react/tanstack-start/vite.config.ts.hbs", `{{#if (and (includes addons "varlock") (ne webDeploy "cloudflare"))}}
 import { varlockVitePlugin } from "@varlock/vite-integration";
-{{/unless}}
+{{/if}}
 import { defineConfig } from "{{#if (includes addons "vite-plus")}}vite-plus{{else}}vite{{/if}}";
 import { tanstackStart } from "@tanstack/react-start/plugin/vite";
 {{#if (or (eq webDeploy "docker") (eq webDeploy "vercel") (and (eq webDeploy "prisma") (ne backend "none")) (and (ne webDeploy "cloudflare") (not (and (eq webDeploy "prisma") (eq backend "none"))) (includes addons "axiom")))}}
@@ -33174,9 +33221,9 @@ export default defineConfig({
     tsconfigPaths: true,
   },
   plugins: [
-{{#unless (eq webDeploy "cloudflare")}}
+{{#if (and (includes addons "varlock") (ne webDeploy "cloudflare"))}}
     varlockVitePlugin({ ssrInjectMode: "{{#if (or (eq webDeploy "vercel") (eq webDeploy "prisma"))}}resolved-env{{else}}auto-load{{/if}}" }),
-{{/unless}}
+{{/if}}
 {{#if (and (eq webDeploy "cloudflare") (eq backend "self") (eq orm "prisma"))}}
     prismaWasm,
 {{/if}}
@@ -33654,9 +33701,9 @@ body {
   "exclude": ["dist", ".output"]
 }
 `],
-  ["frontend/solid/vite.config.ts.hbs", `{{#unless (eq webDeploy "cloudflare")}}
+  ["frontend/solid/vite.config.ts.hbs", `{{#if (and (includes addons "varlock") (ne webDeploy "cloudflare"))}}
 import { varlockVitePlugin } from "@varlock/vite-integration";
-{{/unless}}
+{{/if}}
 import tailwindcss from "@tailwindcss/vite";
 import solid from "@solidjs/vite-plugin";
 import { fileRoutes } from "filesystem-routing/vite";
@@ -33697,9 +33744,9 @@ export default defineConfig({
     entries: ["src/**/*.tsx"],
   },
   plugins: [
-{{#unless (eq webDeploy "cloudflare")}}
+{{#if (and (includes addons "varlock") (ne webDeploy "cloudflare"))}}
     varlockVitePlugin({ ssrInjectMode: "{{#if (or (eq webDeploy "vercel") (eq webDeploy "prisma"))}}resolved-env{{else}}auto-load{{/if}}" }),
-{{/unless}}
+{{/if}}
 {{#if (and (eq webDeploy "cloudflare") (eq backend "self") (eq orm "prisma"))}}
     prismaWasm,
 {{/if}}
@@ -34068,9 +34115,9 @@ const TITLE_TEXT = \`
 	}
 }
 `],
-  ["frontend/svelte/vite.config.ts.hbs", `{{#unless (eq webDeploy "cloudflare")}}
+  ["frontend/svelte/vite.config.ts.hbs", `{{#if (and (includes addons "varlock") (ne webDeploy "cloudflare"))}}
 import { varlockVitePlugin } from "@varlock/vite-integration";
-{{/unless}}
+{{/if}}
 import tailwindcss from "@tailwindcss/vite";
 import { sveltekit } from "@sveltejs/kit/vite";
 import { vitePreprocess } from "@sveltejs/vite-plugin-svelte";
@@ -34092,9 +34139,9 @@ import { unwasm } from "unwasm/plugin";
 
 export default defineConfig({
   plugins: [
-{{#unless (eq webDeploy "cloudflare")}}
+{{#if (and (includes addons "varlock") (ne webDeploy "cloudflare"))}}
     varlockVitePlugin({ ssrInjectMode: "{{#if (or (eq webDeploy "vercel") (eq webDeploy "prisma"))}}resolved-env{{else}}auto-load{{/if}}" }),
-{{/unless}}
+{{/if}}
 {{#if (and (eq webDeploy "cloudflare") (eq backend "self") (eq orm "prisma"))}}
     unwasm({ esmImport: true }),
 {{/if}}
