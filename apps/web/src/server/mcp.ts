@@ -167,6 +167,10 @@ function toStackState(input: HostedProjectInput): StackState {
     emailRenderer: DEFAULT_STACK.emailRenderer,
     emailDeploy: DEFAULT_STACK.emailDeploy,
     portless: DEFAULT_STACK.portless,
+    shadcnPreset: DEFAULT_STACK.shadcnPreset,
+    shadcnBase: DEFAULT_STACK.shadcnBase,
+    shadcnRtl: DEFAULT_STACK.shadcnRtl,
+    shadcnPointer: DEFAULT_STACK.shadcnPointer,
   } as StackState;
 }
 
