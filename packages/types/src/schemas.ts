@@ -89,6 +89,7 @@ export const AddonsSchema = z
     "neon-ai-gateway",
     "neon-buckets",
     "prisma-buckets",
+    "varlock",
     "none",
   ])
   .describe("Additional addons");
