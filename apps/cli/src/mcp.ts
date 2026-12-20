@@ -7,6 +7,8 @@ import {
   AddInputSchema,
   AddonOptionsSchema,
   AddonsSchema,
+  starterSearchTool,
+  starterSearchResults,
   APISchema,
   AuthSchema,
   BackendSchema,
@@ -131,6 +133,7 @@ function getMcpInstallTimeoutMessage(packageManager: string) {
 function getStackGuidance() {
   return {
     workflow: [
+      "Use bts_search_stacks to find a starting config by technology. Adjust it to match the requested stack.",
       "Call bts_get_schema or bts_get_stack_guidance before constructing a config if the request is ambiguous.",
       "For project creation, build a full explicit config before calling bts_plan_project.",
       "Always call bts_plan_project before bts_create_project.",
@@ -224,6 +227,12 @@ export function createBtsMcpServer() {
         return formatToolError(error);
       }
     },
+  );
+
+  server.registerTool(
+    "bts_search_stacks",
+    { ...starterSearchTool, outputSchema: ToolResponseSchema },
+    async ({ query }) => formatToolSuccess(starterSearchResults(query)),
   );
 
   server.registerTool(
