@@ -88,14 +88,14 @@ const SCAFFOLD_CONFIGS = {
 } satisfies Record<string, ProjectConfig>;
 
 const GOLDEN_HASHES = {
-  "cloudflare-self": "a0119bd1812543c701747ed99891e88321e80f31fc154ab6ab8ff4ff4f3388f1",
-  "cloudflare-self+axiom": "203ed7636bd785310b5716b5ced632ed1dde7abeb7fe5551a16d91a8b3ce247d",
-  "cloudflare-split": "bbef736dfe53350f3c0d5061c5b081f38dffea10b6c0229728c5fcc1f399371d",
-  "cloudflare-split+axiom": "6261648ac6f2371e7e234ded9b83932601fc719096e4a74581bf36e98216308b",
-  "prisma-web": "d9931b98352de410665a84de930026be28212d46b4e23b5160217554c54d2d3e",
-  "prisma-web+axiom": "989359d0b3ebe0eb15b247adf777f25bc706c3037f0edc9f2e7d785dd0f6e8d2",
-  "prisma-server": "9746ebc4680de0395233fdd1e12eecfe7f0742c4ec3ad54b1b100329729a8a2b",
-  "prisma-server+axiom": "d8a373170a818061d2d22c2ea7d98918b6521098049ba23790a0b0885796916d",
+  "cloudflare-self": "918b466b617a6b980722b82b15a3dc2d0a5866b01f94461cae8621e9fbe45578",
+  "cloudflare-self+axiom": "96cfa9eeb59eae33c2fa836e55dbdf11b25030888a8b1e34a2f7cb0818a27c0f",
+  "cloudflare-split": "46d360a739874a76e357fd79fd1b43cb560d7af603ea6d53add865ef46ab3643",
+  "cloudflare-split+axiom": "c533c6a9925c525bbe18d0af795f9445720bcdd6e1b4a52cb887b4c686ee4ea6",
+  "prisma-web": "63fa721759a22589af8169594f5c39bab24fb11379609937276c1f76c756dfb5",
+  "prisma-web+axiom": "058834eb8eb170d24f55369d8ca2f9bcb41cc45ddde0792ddf697052c1ebe07b",
+  "prisma-server": "3406315503b354ca6157bccd86c613cb5c60b8557018e78b332e57ec840257e4",
+  "prisma-server+axiom": "93a9512a75d4e55dd2a7795064e130d96090bdc259e561c56b6fc4ab201ffb67",
   "aws-lambda": "570299713662ec0236b3af8b52f0a80886c30ed48a8679bb34fedd0c60a34ac5",
   "aws-lambda+axiom": "5bd2c220af5bd5ab2b6f4f4e97417cbace4d951cb1d4f91d2ef8ff47ecc15a8c",
   "aws-fargate": "cc20b887b96059e7ee84d038175544d92d1e3b13bc0b3397ea28e856f80dacd0",
