@@ -47,6 +47,10 @@ export const stackParsers = {
     getStackOptionIds("serverDeploy"),
   ).withDefault(DEFAULT_STACK.serverDeploy),
   yolo: parseAsStringEnum<StackState["yolo"]>(["true", "false"]).withDefault(DEFAULT_STACK.yolo),
+
+  portless: parseAsStringEnum<StackState["portless"]>(["true", "false"]).withDefault(
+    DEFAULT_STACK.portless,
+  ),
 };
 
 export const serializeStackParams = createSerializer(stackParsers, {

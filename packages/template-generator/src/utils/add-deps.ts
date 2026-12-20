@@ -78,6 +78,7 @@ export const dependencyVersionMap = {
 
   tsx: "^4.23.16",
   "@types/node": "^26.6.12",
+  portless: "^0.15.6",
 
   "@types/bun": "^1.4.5",
 

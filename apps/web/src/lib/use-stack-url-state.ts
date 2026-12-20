@@ -35,6 +35,7 @@ function getStackFromQueryState(queryState: RawStackLists): StackState {
     dbSetup: queryState.dbSetup,
     auth: queryState.auth,
     payments: queryState.payments,
+    portless: queryState.portless,
     packageManager: queryState.packageManager,
     addons: queryState.addons,
     examples: queryState.examples,
