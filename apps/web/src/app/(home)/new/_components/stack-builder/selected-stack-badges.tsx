@@ -1,13 +1,13 @@
 import { X } from "lucide-react";
 
 import type { StackState } from "@/lib/constant";
-import { getSelectedTechs } from "@/lib/stack-utils";
+import { TECH_OPTIONS } from "@/lib/constant";
+import { CATEGORY_ORDER } from "@/lib/stack-utils";
 import { getCategoryDisplayName } from "@/lib/stack-validation";
 import type { TechCategory } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 import { TechIcon } from "../tech-icon";
-import { canRemoveSelection } from "./use-stack-builder";
 
 type SelectedStackBadgesProps = {
   stack: StackState;
@@ -16,7 +16,24 @@ type SelectedStackBadgesProps = {
 };
 
 export function SelectedStackBadges({ stack, onRemove, onJump }: SelectedStackBadgesProps) {
-  const selections = getSelectedTechs(stack);
+  const selections = CATEGORY_ORDER.flatMap((category) => {
+    const options = TECH_OPTIONS[category];
+    const selectedValue = stack[category as keyof StackState];
+    if (!options || selectedValue === undefined) return [];
+
+    const ids = Array.isArray(selectedValue) ? selectedValue : [selectedValue];
+    return ids
+      .filter(
+        (id) =>
+          id !== "none" &&
+          id !== "false" &&
+          !(["git", "install", "auth"].includes(category) && id === "true"),
+      )
+      .flatMap((id) => {
+        const tech = options.find((opt) => opt.id === id);
+        return tech ? [{ category: category as TechCategory, tech }] : [];
+      });
+  });
 
   if (selections.length === 0) {
     return (
@@ -28,9 +45,7 @@ export function SelectedStackBadges({ stack, onRemove, onJump }: SelectedStackBa
 
   return (
     <div className="flex flex-wrap gap-1.5">
-      {selections.map((tech) => {
-        const { category } = tech;
-        const removable = onRemove && canRemoveSelection(stack, category);
+      {selections.map(({ category, tech }) => {
         const categoryLabel = getCategoryDisplayName(category);
         const chipContent = (
           <>
@@ -38,11 +53,11 @@ export function SelectedStackBadges({ stack, onRemove, onJump }: SelectedStackBa
               <TechIcon
                 icon={tech.icon}
                 name={tech.name}
-                className={cn("h-3 w-3", tech.className)}
+                className={cn("h-3 w-3", "className" in tech ? tech.className : undefined)}
               />
             )}
             {tech.name}
-            {tech.experimental && (
+            {"experimental" in tech && tech.experimental && (
               <span className="rounded-[3px] bg-amber-500/10 px-1 py-0.5 text-[9px] text-amber-700 uppercase leading-none tracking-[0.08em] dark:text-amber-300">
                 Experimental
               </span>
@@ -55,7 +70,7 @@ export function SelectedStackBadges({ stack, onRemove, onJump }: SelectedStackBa
             key={`${category}-${tech.id}`}
             className={cn(
               "inline-flex items-center gap-1 rounded-[4px] border pl-2 font-mono text-[11px] text-fd-foreground",
-              removable ? "pr-1" : "pr-2",
+              onRemove ? "pr-1" : "pr-2",
             )}
           >
             {onJump ? (
@@ -70,7 +85,7 @@ export function SelectedStackBadges({ stack, onRemove, onJump }: SelectedStackBa
             ) : (
               <span className="flex items-center gap-1.5 py-0.5">{chipContent}</span>
             )}
-            {removable && (
+            {onRemove && (
               <button
                 type="button"
                 onClick={() => onRemove(category, tech.id)}

@@ -1,12 +1,6 @@
+import type { I18nOptions } from "@better-t-stack/types";
 import { CheckCircle2, InfoIcon, Terminal } from "lucide-react";
 
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { StackState } from "@/lib/constant";
 import { TECH_OPTIONS } from "@/lib/constant";
@@ -20,12 +14,14 @@ import type { TechCategory } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 import { TechIcon } from "../tech-icon";
+import { I18nOptionsEditor } from "./i18n-options";
 
 type TechCategoriesProps = {
   mode: "desktop" | "mobile";
   stack: StackState;
   compatibilityNotes: Record<string, { hasIssue: boolean; notes: string[] }>;
   onSelect: (category: keyof typeof TECH_OPTIONS, techId: string) => void;
+  onUpdateI18nOptions: (options: I18nOptions) => void;
   showAllCategories?: boolean;
 };
 
@@ -49,6 +45,7 @@ export function TechCategories({
   stack,
   compatibilityNotes,
   onSelect,
+  onUpdateI18nOptions,
   showAllCategories = false,
 }: TechCategoriesProps) {
   const isDesktop = mode === "desktop";
@@ -109,7 +106,15 @@ export function TechCategories({
                   categoryKey as TechCategory,
                   tech.id,
                 );
-                const mobileReason = !isDesktop && isDisabled && disabledReason;
+                // The "Install Dependencies" card reflects the currently selected
+                // package manager (bun / npm / pnpm).
+                const installPmOption =
+                  categoryKey === "install" && tech.id === "true"
+                    ? TECH_OPTIONS.packageManager.find((pm) => pm.id === stack.packageManager)
+                    : undefined;
+                const iconValue = installPmOption?.icon ?? tech.icon;
+                const iconClassName =
+                  installPmOption?.className ?? ("className" in tech ? tech.className : undefined);
 
                 const card = (
                   <button
@@ -138,18 +143,15 @@ export function TechCategories({
                         <div
                           className={cn(
                             "flex items-center justify-between gap-2",
-                            (!isDesktop || (tech.default && !isSelected)) && "pr-14",
+                            tech.default && !isSelected && "pr-14",
                           )}
                         >
                           <div className="flex min-w-0 items-center">
-                            {tech.icon !== "" && (
+                            {iconValue !== "" && (
                               <TechIcon
-                                icon={tech.icon}
+                                icon={iconValue}
                                 name={tech.name}
-                                className={cn(
-                                  "mr-1.5 h-4 w-4 shrink-0",
-                                  "className" in tech ? tech.className : undefined,
-                                )}
+                                className={cn("mr-1.5 h-4 w-4 shrink-0", iconClassName)}
                               />
                             )}
                             <span
@@ -169,17 +171,14 @@ export function TechCategories({
                           {isSelected && (
                             <CheckCircle2
                               aria-hidden="true"
-                              className={cn(
-                                "h-3.5 w-3.5 shrink-0 text-primary",
-                                !isDesktop && "absolute right-3",
-                              )}
+                              className="h-3.5 w-3.5 shrink-0 text-primary"
                             />
                           )}
                         </div>
                         <p className="mt-0.5 font-mono text-[11px] text-fd-muted-foreground leading-[1.5]">
                           {tech.description}
                         </p>
-                        {isDesktop && (
+                        {isDesktop ? (
                           <div className="mt-2 min-h-7">
                             {isDisabled && disabledReason ? (
                               <p className="py-1 font-mono text-[10px] text-destructive/90 leading-tight">
@@ -189,10 +188,17 @@ export function TechCategories({
                               <div aria-hidden className="h-7" />
                             )}
                           </div>
+                        ) : (
+                          isDisabled &&
+                          disabledReason && (
+                            <p className="mt-2 py-1 font-mono text-[10px] text-destructive/90 leading-tight">
+                              {disabledReason}
+                            </p>
+                          )
                         )}
                       </div>
                     </div>
-                    {tech.default && !isSelected && !mobileReason && (
+                    {tech.default && !isSelected && (
                       <span className="absolute top-2 right-2 ml-2 shrink-0 font-mono text-[10px] text-fd-muted-foreground uppercase tracking-[0.10em]">
                         Default
                       </span>
@@ -212,27 +218,16 @@ export function TechCategories({
                 }
 
                 return (
-                  <div key={`${mode}-${categoryKey}-${tech.id}`} className="relative h-full">
+                  <div key={`${mode}-${categoryKey}-${tech.id}`} className="h-full">
                     {card}
-                    {mobileReason && (
-                      <Dialog>
-                        <DialogTrigger
-                          aria-label={`Why is ${tech.name} unavailable?`}
-                          className="builder-focus-ring absolute inset-0 flex items-start justify-end gap-1 rounded-[4px] p-3 font-mono text-[10px] text-fd-muted-foreground uppercase"
-                        >
-                          <InfoIcon className="size-3.5" aria-hidden="true" />
-                          Why?
-                        </DialogTrigger>
-                        <DialogContent>
-                          <DialogTitle>{tech.name} is unavailable</DialogTitle>
-                          <DialogDescription>{mobileReason}</DialogDescription>
-                        </DialogContent>
-                      </Dialog>
-                    )}
                   </div>
                 );
               })}
             </div>
+
+            {categoryKey === "i18n" && (
+              <I18nOptionsEditor stack={stack} onChange={onUpdateI18nOptions} />
+            )}
           </section>
         );
       })}

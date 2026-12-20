@@ -31,6 +31,9 @@ function starter<const S extends string>(
     auth: "better-auth",
     api: "orpc",
     payments: "none",
+    emailRenderer: "none",
+    emailDeploy: "none",
+    i18n: "none",
     examples: ["todo"],
     addons: [],
     git: false,
@@ -299,7 +302,10 @@ const servers = {
   express: ["Express", "node"],
   fastify: ["Fastify", "node"],
   elysia: ["Elysia", "bun"],
-} as const satisfies Record<Exclude<Backend, "none" | "self" | "convex">, [string, Runtime]>;
+} as const satisfies Record<
+  Exclude<Backend, "none" | "self" | "convex" | "nitro">,
+  [string, Runtime]
+>;
 
 const databases = [
   ["sqlite", "SQLite", "sqlite", "drizzle", "none"],
@@ -314,6 +320,9 @@ const databases = [
   ["mongodb-atlas", "MongoDB Atlas", "mongodb", "mongoose", "mongodb-atlas"],
   ["turso", "Turso", "sqlite", "drizzle", "turso"],
   ["docker", "Docker Compose", "postgres", "drizzle", "docker"],
+  ["aurora", "AWS Aurora", "postgres", "drizzle", "aurora"],
+  ["fly", "Fly.io Postgres", "postgres", "drizzle", "fly"],
+  ["railway", "Railway Postgres", "postgres", "drizzle", "railway"],
 ] as const satisfies readonly [string, string, Database, ORM, DatabaseSetup][];
 
 function* combinations() {
@@ -389,12 +398,25 @@ function* databaseStarters(
     const driver = { drizzle: "Drizzle", prisma: "Prisma Client", mongoose: "Mongoose" }[orm];
     const storage =
       dbSetup === "none" ? engine : `${engine} ${dbSetup === "docker" ? "in" : "on"} ${label}`;
+    const deployment =
+      dbSetup === "aurora"
+        ? api.backend === "self"
+          ? { webDeploy: "aws" as const }
+          : { serverDeploy: "aws" as const }
+        : {};
     yield starter(
       `${slug}-${suffix}`,
       `${name} + ${label}`,
       `Use ${driver} to read and write todos in ${storage} from ${location}. The oRPC router lives in packages/api.`,
       [frontend],
-      { ...api, database, orm, dbSetup, auth: frontend === "none" ? "none" : "better-auth" },
+      {
+        ...api,
+        database,
+        orm,
+        dbSetup,
+        auth: frontend === "none" ? "none" : "better-auth",
+        ...deployment,
+      },
     );
   }
 }

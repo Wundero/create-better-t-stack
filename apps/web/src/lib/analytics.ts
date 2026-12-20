@@ -14,6 +14,10 @@ export type StackSnapshot = {
   dbSetup: string;
   auth: string;
   payments: string;
+  emailRenderer: string;
+  emailDeploy: string;
+  i18n: string;
+  i18nLocaleCount: number;
   addons: string;
   examples: string;
   packageManager: string;
@@ -30,8 +34,6 @@ export type SharePage = "builder" | "stack";
 type SponsorTarget = "github" | "website" | "sponsor-me";
 
 export type AnalyticsEvents = {
-  starter_copy: { target: string };
-  starter_customize: { slug: string };
   builder_tech_select: { category: string; tech: string; selected: boolean };
   builder_tech_remove: { category: string; tech: string };
   builder_category_jump: { category: string; source: "nav" | "badge" };
@@ -230,6 +232,10 @@ export function stackSnapshot(stack: StackState): StackSnapshot {
     dbSetup: stack.dbSetup,
     auth: stack.auth,
     payments: stack.payments,
+    emailRenderer: stack.emailRenderer,
+    emailDeploy: stack.emailDeploy,
+    i18n: stack.i18n,
+    i18nLocaleCount: stack.i18nOptions?.locales.length ?? 0,
     addons: joinList(stack.addons),
     examples: joinList(stack.examples),
     packageManager: stack.packageManager,

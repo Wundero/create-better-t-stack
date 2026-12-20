@@ -1,7 +1,6 @@
 "use client";
 
 import { memo, useMemo } from "react";
-import { toast } from "sonner";
 
 import type { BundledLanguage } from "@/components/ui/kibo-ui/code-block";
 import {
@@ -32,12 +31,8 @@ function getLanguage(extension: string): BundledLanguage | null {
     ts: "typescript",
     tsx: "tsx",
     js: "javascript",
-    mjs: "javascript",
-    cjs: "javascript",
     jsx: "jsx",
     json: "json",
-    jsonc: "jsonc",
-    svg: "xml",
     md: "markdown",
     mdx: "mdx",
     css: "css",
@@ -69,9 +64,9 @@ export const CodeViewer = memo(function CodeViewer({
   content,
   extension,
 }: CodeViewerProps) {
-  const filename = useMemo(() => filePath.split("/").pop() || filePath, [filePath]);
-  const language = getLanguage(filename.startsWith(".env") ? "env" : extension || filename);
+  const language = useMemo(() => getLanguage(extension), [extension]);
   const languageId = language ?? "text";
+  const filename = useMemo(() => filePath.split("/").pop() || filePath, [filePath]);
 
   const codeData = useMemo(
     () => [
@@ -95,19 +90,12 @@ export const CodeViewer = memo(function CodeViewer({
         <CodeBlockHeader>
           <CodeBlockFiles>
             {(item) => (
-              <CodeBlockFilename key={item.language} value={item.language} title={filePath}>
+              <CodeBlockFilename key={item.language} value={item.language}>
                 {filePath}
               </CodeBlockFilename>
             )}
           </CodeBlockFiles>
-          {content !== "[Binary file]" && (
-            <CodeBlockCopyButton
-              onCopy={() => track("preview_file_copy", { path: filePath })}
-              onError={() =>
-                toast.error("Unable to copy this file. Select the code and copy it manually.")
-              }
-            />
-          )}
+          <CodeBlockCopyButton onCopy={() => track("preview_file_copy", { path: filePath })} />
         </CodeBlockHeader>
         <CodeBlockBody className="flex-1 overflow-auto [&_.shiki]:bg-fd-background! dark:[&_.shiki]:bg-fd-background! bg-fd-background">
           {(item) => (
