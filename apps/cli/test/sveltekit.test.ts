@@ -41,9 +41,7 @@ async function generate(config: Partial<CreateInput> = {}) {
 const targets = [
   { webDeploy: "none", adapter: "auto" },
   { webDeploy: "docker", adapter: "node" },
-  { webDeploy: "prisma", adapter: "node" },
   { webDeploy: "vercel", adapter: "vercel" },
-  { webDeploy: "cloudflare", adapter: "cloudflare" },
   { webDeploy: "none", adapter: "static", addons: ["electrobun"] },
   { webDeploy: "none", adapter: "static", addons: ["tauri"] },
 ] satisfies Array<{
@@ -160,13 +158,36 @@ describe("SvelteKit configuration", () => {
     expect(files.get("apps/web/src/routes/+layout.svelte")).toContain("$app/env/public");
   });
 
-  it("uses native Cloudflare bindings in fullstack request handlers", async () => {
+  it("uses Alchemy website builds without a SvelteKit adapter for cloudflare and prisma", async () => {
+    for (const webDeploy of ["cloudflare", "prisma"] as const) {
+      const files = await generate({ webDeploy });
+      const source = new Project({ useInMemoryFileSystem: true }).createSourceFile(
+        "vite.config.ts",
+        files.get("apps/web/vite.config.ts")!,
+      );
+      expect(
+        source
+          .getImportDeclarations()
+          .some((decl) => decl.getModuleSpecifierValue().startsWith("@sveltejs/adapter-")),
+      ).toBe(false);
+      const call = source
+        .getDescendants()
+        .find(
+          (node) => Node.isCallExpression(node) && node.getExpression().getText() === "sveltekit",
+        );
+      expect(
+        call && Node.isCallExpression(call) && call.getArguments()[0]?.getText(),
+      ).not.toContain("adapter:");
+    }
+  });
+
+  it("uses request-scoped Cloudflare bindings in fullstack request handlers", async () => {
     const files = await generate({ backend: "self", api: "orpc", webDeploy: "cloudflare" });
-    expect(files.get("apps/web/src/env.server.ts")).toContain('from "cloudflare:workers"');
+    const env = files.get("apps/web/src/env.server.ts")!;
+    expect(env).toContain('from "$app/server"');
+    expect(env).toContain("platform.env");
     for (const [file, content] of files) {
       if (file.startsWith("apps/web/src/")) expect(content).not.toContain("platform?.env");
     }
-    const pkg = packageSchema.parse(JSON.parse(files.get("apps/web/package.json")!));
-    expect(pkg.devDependencies.wrangler).toBeDefined();
   });
 });
