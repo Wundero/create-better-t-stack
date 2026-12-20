@@ -48,6 +48,14 @@ export const dependencyVersionMap = {
 
   mysql2: "^3.27.0",
   "@aws-sdk/client-rds-data": "^3.1140.0",
+  "@aws-sdk/client-s3": "^3.1143.0",
+  "@aws-sdk/client-sqs": "^3.1143.0",
+  "@aws-sdk/client-sns": "^3.1143.0",
+  "@aws-sdk/client-kinesis": "^3.1143.0",
+  "@aws-sdk/client-eventbridge": "^3.1143.0",
+  "@aws-sdk/client-scheduler": "^3.1143.0",
+  "@aws-sdk/client-lambda-microvms": "^3.1143.0",
+  ioredis: "^6.0.0",
 
   "@prisma/client": "^7.10.1",
   prisma: "^7.10.1",
@@ -117,6 +125,7 @@ export const dependencyVersionMap = {
   "@ai-sdk/devtools": "^1.0.100",
   streamdown: "^2.8.3",
   shiki: "^4.6.1",
+  "@ai-sdk/amazon-bedrock": "^5.0.102",
 
   "@orpc/server": "^1.17.3",
   "@orpc/client": "^1.17.3",
