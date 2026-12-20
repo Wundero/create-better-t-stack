@@ -32,6 +32,7 @@ import {
   formatPostInstallSpecialSponsorsSection,
 } from "../../utils/sponsors";
 import { cliLog } from "../../utils/terminal-output";
+import { formatDatabaseReferral } from "../database-providers/referrals";
 
 function getEslintPreferenceNote(): string {
   return `${pc.yellow(
@@ -312,6 +313,10 @@ export async function displayPostInstallInstructions(
   if (i18nInstructions) output += `\n${i18nInstructions.trim()}\n`;
   // Deploy steps come last so env sync happens after auth/payment keys exist
   if (alchemyDeployInstructions) output += `\n${alchemyDeployInstructions.trim()}\n`;
+  // Prisma Postgres setup already shows the same referral.
+  if (dbSetup !== "prisma-postgres" && (webDeploy === "prisma" || serverDeploy === "prisma")) {
+    output += `${formatDatabaseReferral("prisma-postgres")}\n`;
+  }
 
   if (noOrmWarning) output += `\n${noOrmWarning.trim()}\n`;
   if (eslintPreferenceNote) output += `\n${eslintPreferenceNote.trim()}\n`;
@@ -451,7 +456,9 @@ async function getDatabaseInstructions(
     notes.push(
       `${pc.cyan("INFO:")} Alchemy provisions ${provider}, injects its connection credentials, and applies checked-in migrations during deploy.`,
     );
-    if (dbSetup === "planetscale") {
+    if (dbSetup === "prisma-postgres" || dbSetup === "neon") {
+      notes.push(formatDatabaseReferral(dbSetup));
+    } else if (dbSetup === "planetscale") {
       notes.push(
         `${pc.yellow("NOTE:")} The generated PlanetScale database uses the PS_DEV size, which may incur usage charges.`,
       );

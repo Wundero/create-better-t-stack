@@ -76,6 +76,12 @@ export function processRuntimeDeps(vfs: VirtualFileSystem, config: ProjectConfig
     pkgJson.scripts.start = "bun run src/lambda.ts";
   }
 
+  if (config.serverDeploy === "prisma") {
+    // Local commands run outside the deployed Compute environment.
+    pkgJson.scripts.dev = `varlock run --inject vars -- ${pkgJson.scripts.dev}`;
+    pkgJson.scripts.start = `varlock run --inject vars -- ${pkgJson.scripts.start}`;
+  }
+
   vfs.writeJson(serverPath, pkgJson);
 
   if (runtime === "lambda") {
