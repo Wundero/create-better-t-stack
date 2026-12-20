@@ -1,7 +1,6 @@
 name: Deploy next (Cloudflare)
 
 # `push` workflows run from the pushed branch, so this file lives on `next`.
-# Triggered by aggregate-next.yml pushing `next` with NEXT_SYNC_TOKEN.
 #
 # Order matters: force-static pages in apps/web fetch from the API at BUILD time,
 # so bts-api must be deployed (and D1 migrated) before bts-web is built.
