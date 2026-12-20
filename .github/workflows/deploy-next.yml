@@ -1,7 +1,6 @@
 name: Deploy next (Cloudflare)
 
 # `push` workflows run from the pushed branch, so this file lives on `next`.
-# aggregate-next.yml pushes `next` with NEXT_SYNC_TOKEN to trigger this.
 #
 # apps/web is a Vite + Cloudflare Workers app deployed via Alchemy
 # (apps/web/alchemy.run.ts). It embeds VITE_CONVEX_URL (Convex deployment) at
