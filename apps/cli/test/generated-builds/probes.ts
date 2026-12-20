@@ -600,6 +600,9 @@ export async function bootAndValidatePrismaWebsite(
   const commands = framework === "sveltekit" ? ["bun", "node"] : ["bun"];
 
   const infraDir = path.join(projectDir, "packages/infra");
+  const runtimeEnv = sample.config.addons?.includes("varlock")
+    ? {}
+    : parseEnv(await fs.readFile(path.join(projectDir, "apps/web/.env"), "utf8"));
 
   // Use the same builder and dependency packager as the Prisma Website provider, without cloud resources.
   const probe = "prisma-website-probe.ts";
@@ -648,7 +651,7 @@ await Effect.runPromise(Effect.gen(function* () {
       yield* Effect.acquireRelease(
         Effect.sync(() => Bun.spawn([command, artifact.entrypoint], {
           cwd: artifact.directory,
-          env: { ...process.env, HOST: "127.0.0.1", NODE_ENV: "production", PORT: port },
+          env: { ...process.env, ...${JSON.stringify(runtimeEnv)}, HOST: "127.0.0.1", NODE_ENV: "production", PORT: port },
           stdout: "inherit",
           stderr: "inherit",
         })),
@@ -660,6 +663,7 @@ await Effect.runPromise(Effect.gen(function* () {
       yield* Effect.tryPromise(() => check("http://127.0.0.1:" + port + "/"));
     }));
   }
+  Object.assign(process.env, ${JSON.stringify(runtimeEnv)});
   const dev = yield* framework.dev({ root, host: "127.0.0.1", port: 0 });
   yield* Effect.tryPromise(() => check(dev.url));
   console.log("Prisma ${framework} production and dev checks passed");
@@ -836,10 +840,13 @@ export async function prepareManagedDatabase(sample: SelectedBuildSample, projec
   await runCommand(sample.name, projectDir, sample.packageManager, ["run", "db:generate"]);
   // Load the real stack without deploying. Its child process must see the newly injected URL.
   const infra = path.join(projectDir, "packages/infra");
+  const varlockImport = sample.config.addons?.includes("varlock")
+    ? 'import "varlock/auto-load"; '
+    : "";
   await runCommand(sample.name, infra, "bun", [
     "-e",
     `import "./alchemy.run.ts";
-    const child = Bun.spawnSync(["bun", "-e", 'import "varlock/auto-load"; if (!process.env.DATABASE_URL) process.exit(1)'], {
+    const child = Bun.spawnSync(["bun", "-e", '${varlockImport}if (!process.env.DATABASE_URL) process.exit(1)'], {
       cwd: "../../apps/web",
       env: { ...process.env, DATABASE_URL: "postgresql://localhost:5432/local_build" },
       stderr: "inherit",
