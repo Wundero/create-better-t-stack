@@ -178,6 +178,9 @@ export const dependencyVersionMap = {
   effect: "4.2.1",
   "@effect/platform-node": "4.2.1",
   "@effect/platform-bun": "4.2.1",
+  "@cloudflare/containers": "^0.3.7",
+  "@cloudflare/sandbox": "0.12.6",
+  "workers-ai-provider": "^4.0.0",
   "@alchemy.run/aws": "2.0.0-beta.88",
 
   "babel-preset-expo": "~58.0.30",
