@@ -1,6 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { join } from "node:path";
 
+import { starters } from "@better-t-stack/types";
 import fs from "fs-extra";
 
 import { add, CLIError, create, createVirtual, ValidationError } from "../src/index";
@@ -33,6 +34,24 @@ describe("Varlock environment setup", () => {
       }
     }
   });
+});
+
+describe("named starters", () => {
+  for (const { slug, config } of starters) {
+    it(`resolves --template ${slug} with a custom project name`, async () => {
+      const result = await create(join(SMOKE_DIR, slug), {
+        template: slug,
+        yes: true,
+        dryRun: true,
+      });
+      if (result.isErr()) throw result.error;
+      expect(result.value.projectConfig).toMatchObject({
+        ...config,
+        projectName: slug,
+        frontend: config.frontend.filter((id) => id !== "none"),
+      });
+    });
+  }
 });
 
 describe("programmatic API input validation", () => {
