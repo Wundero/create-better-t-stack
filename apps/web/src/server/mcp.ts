@@ -16,6 +16,8 @@ import {
   RuntimeSchema,
   ServerDeploySchema,
   WebDeploySchema,
+  I18nOptionsSchema,
+  I18nSchema,
 } from "@better-t-stack/types";
 import { getAllJsonSchemas } from "@better-t-stack/types/json-schema";
 import { McpServer } from "@modelcontextprotocol/server";
@@ -84,6 +86,8 @@ const HostedProjectInputSchema = z
     dbSetup: DatabaseSetupSchema.describe("Explicit database setup/provisioning choice"),
     webDeploy: WebDeploySchema.describe("Explicit web deployment choice"),
     serverDeploy: ServerDeploySchema.describe("Explicit server deployment choice"),
+    i18n: I18nSchema.optional(),
+    i18nOptions: I18nOptionsSchema.optional(),
   })
   // Nested addonOptions/dbSetupOptions have cross-field rules only the CLI enforces, so the
   // hosted server rejects them rather than returning a command the CLI would refuse.
