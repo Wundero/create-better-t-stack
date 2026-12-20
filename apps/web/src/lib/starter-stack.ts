@@ -74,6 +74,9 @@ export function toStackState(input: StarterConfigInput): StackState {
     packageManager: input.packageManager,
     git: input.git ? "true" : "false",
     install: input.install ? "true" : "false",
+    i18n: input.i18n ?? DEFAULT_STACK.i18n,
+    emailRenderer: input.emailRenderer ?? "none",
+    emailDeploy: input.emailDeploy ?? "none",
     yolo: "false",
   } as StackState;
 }
