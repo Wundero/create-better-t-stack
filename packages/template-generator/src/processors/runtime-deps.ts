@@ -70,5 +70,11 @@ export function processRuntimeDeps(vfs: VirtualFileSystem, config: ProjectConfig
     }
   }
 
+  if (config.serverDeploy === "prisma") {
+    // Local commands run outside the deployed Compute environment.
+    pkgJson.scripts.dev = `varlock run --inject vars -- ${pkgJson.scripts.dev}`;
+    pkgJson.scripts.start = `varlock run --inject vars -- ${pkgJson.scripts.start}`;
+  }
+
   vfs.writeJson(serverPath, pkgJson);
 }
