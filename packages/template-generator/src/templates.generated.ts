@@ -145,9 +145,9 @@ export default {
   "type": "module",
   "scripts": {},
   "devDependencies": {
-    "@types/bun": "^1.4.4",
-    "concurrently": "^10.0.7",
-    "electrobun": "^2.0.6",
+    "@types/bun": "^1.4.5",
+    "concurrently": "^10.1.0",
+    "electrobun": "^2.0.8",
     "typescript": "^6.0.3"
   }
 }
@@ -14556,7 +14556,7 @@ export default defineSchema({
   "license": "ISC",
   "description": "",
   "devDependencies": {
-    "@types/node": "^26.6.6"
+    "@types/node": "^26.6.12"
   },
   "dependencies": {}
 }
@@ -15244,12 +15244,12 @@ import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { logger } from "hono/logger";
 {{#if (and (includes examples "ai") (or (eq runtime "bun") (eq runtime "node")))}}
-import { createUIMessageStreamResponse, streamText, toUIMessageStream, convertToModelMessages, wrapLanguageModel } from "ai";
+import { createUIMessageStreamResponse, streamText, toUIMessageStream, type UIMessage, convertToModelMessages, wrapLanguageModel } from "ai";
 import { google } from "@ai-sdk/google";
 import { devToolsMiddleware } from "@ai-sdk/devtools";
 {{/if}}
 {{#if (and (includes examples "ai") (eq runtime "workers"))}}
-import { createUIMessageStreamResponse, streamText, toUIMessageStream, convertToModelMessages, wrapLanguageModel } from "ai";
+import { createUIMessageStreamResponse, streamText, toUIMessageStream, type UIMessage, convertToModelMessages, wrapLanguageModel } from "ai";
 import { createGoogleGenerativeAI } from "@ai-sdk/google";
 import { devToolsMiddleware } from "@ai-sdk/devtools";
 {{/if}}
@@ -15369,7 +15369,7 @@ app.use(
 
 {{#if (and (includes examples "ai") (or (eq runtime "bun") (eq runtime "node")))}}
 app.post("{{apiPrefix webDeploy serverDeploy}}/ai", async (c) => {
-	const body = await c.req.json();
+	const body = await c.req.json<{ messages?: UIMessage[] }>();
 	const uiMessages = body.messages || [];
 	const model = wrapLanguageModel({
 		model: google("gemini-2.5-flash"),
@@ -15388,7 +15388,7 @@ app.post("{{apiPrefix webDeploy serverDeploy}}/ai", async (c) => {
 
 {{#if (and (includes examples "ai") (eq runtime "workers"))}}
 app.post("{{apiPrefix webDeploy serverDeploy}}/ai", async (c) => {
-	const body = await c.req.json();
+	const body = await c.req.json<{ messages?: UIMessage[] }>();
 	const uiMessages = body.messages || [];
 	const google = createGoogleGenerativeAI({
 		apiKey: ENV.GOOGLE_GENERATIVE_AI_API_KEY,
@@ -15714,7 +15714,7 @@ temp
   ],
 {{#if (and (includes frontend "solid") (ne packageManager "pnpm"))}}
   "overrides": {
-    "solid-js": "^2.0.0"
+    "solid-js": "^2.0.5"
   },
 {{/if}}
   "scripts": {}
@@ -17875,35 +17875,6 @@ WORKDIR /app/apps/web
 USER node
 CMD ["node", "build/index.js"]
 `],
-  ["deploy/prisma/web/react/react-router/prisma.server.ts", `import path from "node:path";
-import { fileURLToPath } from "node:url";
-
-import { createRequestHandler } from "@react-router/express";
-import express from "express";
-
-const app = express();
-const clientDirectory = fileURLToPath(new URL("../client/", import.meta.url));
-
-app.disable("x-powered-by");
-app.use(
-  "/assets",
-  express.static(path.join(clientDirectory, "assets"), {
-    immutable: true,
-    maxAge: "1y",
-  }),
-);
-app.use(express.static(clientDirectory));
-app.use(
-  createRequestHandler({
-    build: () => import("virtual:react-router/server-build"),
-  }),
-);
-
-const port = Number(process.env.PORT ?? 3000);
-app.listen(port, "0.0.0.0", () => {
-  console.log(\`React Router server listening on port \${port}\`);
-});
-`],
   ["deploy/vercel/_vercelignore", `# Local env files must never ship in deployments: Vercel project env vars are
 # the source of truth (bun env:vercel:*), and frameworks like Next.js would
 # otherwise load these localhost values at runtime.
@@ -18160,15 +18131,16 @@ export async function getEnvAsync() {
 }
 
 export const ENV = createEnvProxy(resolveEnvValue);
-{{else if (and (eq backend "self") (eq webDeploy "cloudflare") (includes frontend "svelte"))}}
-/// <reference path="../cloudflare-env.d.ts" />
-export type { CloudflareEnv } from "../cloudflare-env.d.ts";
-export { env as ENV } from "cloudflare:workers";
 {{else if (usesRequestScopedCloudflareEnv backend webDeploy frontend)}}
+{{#if (includes frontend "svelte")}}
+import { getRequestEvent } from "$app/server";
+{{/if}}
 import type { CloudflareEnv } from "../cloudflare-env.d.ts";
 export type { CloudflareEnv } from "../cloudflare-env.d.ts";
 
+{{#unless (includes frontend "svelte")}}
 const runtimeEnv = typeof process === "undefined" ? {} : process.env;
+{{/unless}}
 
 export const ENV = new Proxy({} as CloudflareEnv, {
 	get(_target, prop) {
@@ -18176,7 +18148,14 @@ export const ENV = new Proxy({} as CloudflareEnv, {
 			return undefined;
 		}
 
+{{#if (includes frontend "svelte")}}
+		// Alchemy supplies bindings on the current SvelteKit request, including in development.
+		const { platform } = getRequestEvent();
+		if (!platform) throw new Error("Cloudflare bindings require Alchemy dev or a deployed Worker");
+		return platform.env[prop as keyof CloudflareEnv];
+{{else}}
 		return runtimeEnv[prop];
+{{/if}}
 	},
 });
 {{else if (and (eq backend "self") (eq webDeploy "cloudflare"))}}
@@ -18185,6 +18164,11 @@ export const ENV = new Proxy({} as CloudflareEnv, {
 // For Cloudflare Workers, env is accessed via cloudflare:workers module
 // Types are defined in env.d.ts based on your alchemy.run.ts bindings
 export { env as ENV } from "cloudflare:workers";
+{{else if (and (eq serverDeploy "prisma") (includes addons "varlock"))}}
+import type { EnvSchemaAsStrings } from "./env";
+
+// Alchemy validates the inputs with Varlock and injects them into the standalone Compute bundle.
+export const ENV = process.env as Readonly<EnvSchemaAsStrings>;
 {{else if (includes addons "varlock")}}
 {{#if (ne backend "self")}}
 import "varlock/auto-load";
@@ -18207,7 +18191,9 @@ export const desktopOrigins = [
 ];
 {{/if}}
 `],
-  ["env/services.ts.hbs", `import { ENV{{#if (and (ne backend "self") (or (includes addons "electrobun") (includes addons "tauri")))}}, desktopOrigins{{/if}} } from "./env.server";
+  ["env/services.ts.hbs", `{{#unless (usesRequestScopedCloudflareEnv backend webDeploy frontend)}}
+import { ENV{{#if (and (ne backend "self") (or (includes addons "electrobun") (includes addons "tauri")))}}, desktopOrigins{{/if}} } from "./env.server";
+{{/unless}}
 {{#if (usesRequestScopedCloudflareEnv backend webDeploy frontend)}}
 import type { CloudflareEnv } from "../cloudflare-env.d.ts";
 {{/if}}
@@ -26939,7 +26925,7 @@ import { defineConfig } from "astro/config";
 {{#if (or (includes addons "electrobun") (includes addons "tauri"))}}
 {{else if (eq webDeploy "vercel")}}
 import vercel from "@astrojs/vercel";
-{{else if (or (eq webDeploy "cloudflare") (eq webDeploy "prisma"))}}
+{{else if (or (eq webDeploy "cloudflare") (usesPrismaWebsite this))}}
 {{else}}
 import node from "@astrojs/node";
 {{/if}}
@@ -26954,7 +26940,7 @@ export default defineConfig({
 {{else if (eq webDeploy "vercel")}}
   output: "server",
   adapter: vercel(),
-{{else if (or (eq webDeploy "cloudflare") (eq webDeploy "prisma"))}}
+{{else if (or (eq webDeploy "cloudflare") (usesPrismaWebsite this))}}
   output: "server",
 {{else}}
   output: "server",
@@ -26962,6 +26948,10 @@ export default defineConfig({
 {{/if}}
   vite: {
     plugins: [tailwindcss()],
+{{#if (and (eq webDeploy "prisma") (not (usesPrismaWebsite this)))}}
+    // Compute uploads dist without workspace dependencies.
+    ssr: { noExternal: true },
+{{/if}}
   },
 });
 `],
@@ -26972,18 +26962,18 @@ export default defineConfig({
   "version": "0.0.1",
   "scripts": {
     "dev": "astro dev",
-{{#unless (or (eq webDeploy "cloudflare") (eq webDeploy "prisma"))}}
+{{#unless (or (eq webDeploy "cloudflare") (usesPrismaWebsite this))}}
     "build": "{{#if (and (eq api "orpc") (ne backend "convex") (ne backend "none"))}}tsc -b ../../packages/api && {{/if}}astro build",
 
 {{/unless}}
 		"check-types": "{{#if (and (eq api "orpc") (ne backend "convex") (ne backend "none"))}}tsc -b ../../packages/api && {{/if}}astro check",
-{{#unless (or (eq webDeploy "cloudflare") (eq webDeploy "prisma"))}}
+{{#unless (or (eq webDeploy "cloudflare") (usesPrismaWebsite this))}}
     "preview": "astro preview",
 {{/unless}}
     "astro": "astro"
   },
   "dependencies": {
-    "astro": "^7.4.11"
+    "astro": "^7.5.2"
   },
   "devDependencies": {
 		"@astrojs/check": "^0.9.12",
@@ -27181,6 +27171,7 @@ const TITLE_TEXT = \`
   ["frontend/astro/tsconfig.json.hbs", `{
   {{#if (and (eq api "orpc") (ne backend "convex") (ne backend "none"))}}
   "references": [{ "path": "../../packages/api" }],
+  "compilerOptions": { "disableSourceOfProjectReferenceRedirect": true },
   {{/if}}
   "extends": "astro/tsconfigs/strict",
   "include": [".astro/types.d.ts", "**/*"],
@@ -28382,38 +28373,38 @@ module.exports = {{#if (includes addons "varlock")}}withVarlockMetroConfig(confi
     "check-types": "{{#if (and (eq api "orpc") (ne backend "convex") (ne backend "none"))}}tsc -b ../../packages/api && {{/if}}tsc --noEmit"
   },
   "dependencies": {
-    "@expo/ui": "~58.0.30",
-    "@expo/vector-icons": "^15.0.2",
-    "@tanstack/react-query": "^5.107.1",
+    "@expo/ui": "~58.1.2",
+    "@expo/vector-icons": "^15.1.1",
+    "@tanstack/react-query": "^5.108.7",
     {{#if (includes examples "ai")}}
     "@stardazed/streams-text-encoding": "^1.0.2",
     "@ungap/structured-clone": "^1.4.0",
     {{/if}}
-    "expo": "~58.1.0",
+    "expo": "~58.1.3",
     "expo-constants": "~58.0.16",
-    "expo-dev-client": "~58.0.22",
+    "expo-dev-client": "~58.0.23",
     "expo-crypto": "~58.0.9",
     "expo-font": "~58.0.12",
     "expo-linking": "~58.0.17",
     "expo-network": "~58.0.6",
-    "expo-router": "~58.0.33",
-    "expo-secure-store": "~58.0.3",
+    "expo-router": "~58.1.0",
+    "expo-secure-store": "~58.0.4",
     "expo-splash-screen": "~58.0.15",
-    "expo-status-bar": "~58.0.5",
+    "expo-status-bar": "~58.0.6",
     "expo-system-ui": "~58.0.7",
     "expo-web-browser": "~58.1.0",
     "react": "19.3.0",
     "react-dom": "19.3.0",
-    "react-native": "0.88.1",
+    "react-native": "0.88.2",
     "react-native-gesture-handler": "~3.3.0",
     "react-native-reanimated": "4.7.1",
     "react-native-safe-area-context": "~5.11.1",
-    "react-native-screens": "~4.30.1",
+    "react-native-screens": "~4.31.0",
     "react-native-web": "~0.21.4",
     "react-native-worklets": "0.13.0"
   },
   "devDependencies": {
-    "@types/react": "~19.3.0",
+    "@types/react": "~19.3.4",
     "typescript": "~6.0.3"
   },
   "private": true
@@ -29773,40 +29764,40 @@ module.exports = {{#if (includes addons "varlock")}}withVarlockMetroConfig(confi
     "check-types": "{{#if (and (eq api "orpc") (ne backend "convex") (ne backend "none"))}}tsc -b ../../packages/api && {{/if}}tsc --noEmit"
   },
   "dependencies": {
-    "@expo/vector-icons": "^15.0.2",
+    "@expo/vector-icons": "^15.1.1",
     {{#if (includes examples "ai")}}
     "@stardazed/streams-text-encoding": "^1.0.2",
     "@ungap/structured-clone": "^1.4.0",
     {{/if}}
-    "expo": "~58.1.0",
+    "expo": "~58.1.3",
     "expo-constants": "~58.0.16",
     "expo-crypto": "~58.0.9",
-    "expo-dev-client": "~58.0.22",
+    "expo-dev-client": "~58.0.23",
     "expo-font": "~58.0.12",
     "expo-linking": "~58.0.17",
     "expo-network": "~58.0.6",
-    "expo-router": "~58.0.33",
-    "expo-secure-store": "~58.0.3",
+    "expo-router": "~58.1.0",
+    "expo-secure-store": "~58.0.4",
     "expo-splash-screen": "~58.0.15",
-    "expo-status-bar": "~58.0.5",
+    "expo-status-bar": "~58.0.6",
     "expo-system-ui": "~58.0.7",
     "expo-web-browser": "~58.1.0",
     "react": "19.3.0",
     "react-dom": "19.3.0",
-    "react-native": "0.88.1",
+    "react-native": "0.88.2",
     "react-native-gesture-handler": "~3.3.0",
     "react-native-nitro-modules": "0.37.2",
     "react-native-reanimated": "4.7.1",
     "react-native-safe-area-context": "~5.11.1",
-    "react-native-screens": "~4.30.1",
-    "react-native-unistyles": "^3.8.1",
+    "react-native-screens": "~4.31.0",
+    "react-native-unistyles": "^3.9.1",
     "react-native-web": "~0.21.4",
     "react-native-worklets": "0.13.0"
   },
   "devDependencies": {
     "ajv": "^8.20.0",
-    "@babel/core": "^7.29.7",
-    "@types/react": "~19.3.0",
+    "@babel/core": "^7.29.19",
+    "@types/react": "~19.3.4",
     "typescript": "~6.0.3"
   }
 }
@@ -30973,46 +30964,45 @@ module.exports = {{#if (includes addons "varlock")}}withVarlockMetroConfig(uniwi
     "check-types": "{{#if (and (eq api "orpc") (ne backend "convex") (ne backend "none"))}}tsc -b ../../packages/api && {{/if}}tsc --noEmit"
   },
   "dependencies": {
-    "@expo/metro-runtime": "~58.0.17",
-    "@expo/vector-icons": "^15.0.2",
-    "@gorhom/bottom-sheet": "^5.2.14",
+    "@expo/metro-runtime": "~58.0.19",
+    "@expo/vector-icons": "^15.1.1",
     {{#if (includes examples "ai")}}
     "@stardazed/streams-text-encoding": "^1.0.2",
     "@ungap/structured-clone": "^1.4.0",
     {{/if}}
-    "expo": "~58.1.0",
+    "expo": "~58.1.3",
     "expo-constants": "~58.0.16",
-    "expo-dev-client": "~58.0.22",
+    "expo-dev-client": "~58.0.23",
     "expo-font": "~58.0.12",
     "expo-haptics": "~58.0.8",
     "expo-linking": "~58.0.17",
     "expo-network": "~58.0.6",
-    "expo-router": "~58.0.33",
-    "expo-secure-store": "~58.0.3",
+    "expo-router": "~58.1.0",
+    "expo-secure-store": "~58.0.4",
     "expo-splash-screen": "~58.0.15",
-    "expo-status-bar": "~58.0.5",
+    "expo-status-bar": "~58.0.6",
     "expo-system-ui": "~58.0.7",
     "expo-web-browser": "~58.1.0",
-    "heroui-native": "^1.0.11",
+    "heroui-native": "^1.1.2",
     "react": "19.3.0",
     "react-dom": "19.3.0",
-    "react-native": "0.88.1",
+    "react-native": "0.88.2",
     "react-native-gesture-handler": "~3.3.0",
     "react-native-keyboard-controller": "1.22.7",
     "react-native-reanimated": "4.7.1",
     "react-native-safe-area-context": "~5.11.1",
-    "react-native-screens": "~4.30.1",
+    "react-native-screens": "~4.31.0",
     "react-native-svg": "15.16.0",
     "react-native-web": "~0.21.4",
     "react-native-worklets": "0.13.0",
-    "tailwind-merge": "^3.7.0",
-    "tailwind-variants": "^3.3.1",
+    "tailwind-merge": "^3.7.3",
+    "tailwind-variants": "^4.1.0",
     "tailwindcss": "^4.3.5",
-    "uniwind": "^1.13.2"
+    "uniwind": "^1.14.1"
   },
   "devDependencies": {
-    "@types/node": "^26.6.6",
-    "@types/react": "~19.3.0",
+    "@types/node": "^26.6.12",
+    "@types/react": "~19.3.4",
     "typescript": "~6.0.3"
   }
 }
@@ -31338,6 +31328,10 @@ export default defineNuxtConfig({
   },
   {{/if}}
   vite: {
+{{#if (and (eq backend "self") (eq database "postgres") (eq orm "drizzle") (ne dbSetup "neon") (ne webDeploy "cloudflare"))}}
+    // Keep pg's CommonJS pool constructor intact in the server bundle.
+    ssr: { external: ["pg"] },
+{{/if}}
     optimizeDeps: {
       include: [
 {{#if (eq packageManager "npm")}}
@@ -31430,15 +31424,15 @@ export default defineNuxtConfig({
     "postinstall": "nuxt prepare"
   },
   "dependencies": {
-    "@nuxt/ui": "^4.12.0",
-    "nuxt": "^4.6.4",
-    "vue": "^3.5.45",
-    "vue-router": "^5.5.0"
+    "@nuxt/ui": "^4.13.2",
+    "nuxt": "^4.7.1",
+    "vue": "^3.5.47",
+    "vue-router": "^5.7.1"
   },
   "devDependencies": {
     "tailwindcss": "^4.3.5",
-    "@iconify-json/lucide": "^1.2.154",
-    "vue-tsc": "^3.3.14"
+    "@iconify-json/lucide": "^1.2.166",
+    "vue-tsc": "^3.4.1"
   },
   "engines": {
     "node": "^22.22.3 || ^24.15.0 || >=26.0.0"
@@ -31497,9 +31491,6 @@ const withVarlock = varlockNextConfigPlugin({ freezeIntoBundle: true });
 const withVarlock = varlockNextConfigPlugin();
 {{/if}}
 {{/if}}
-{{#if (eq webDeploy "cloudflare")}}
-import { initOpenNextCloudflareForDev } from "@opennextjs/cloudflare";
-{{/if}}
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
@@ -31522,10 +31513,6 @@ const nextConfig: NextConfig = {
 };
 
 export default {{#if (and (includes addons "varlock") (ne webDeploy "cloudflare"))}}withVarlock(nextConfig){{else}}nextConfig{{/if}};
-
-{{#if (eq webDeploy "cloudflare")}}
-initOpenNextCloudflareForDev();
-{{/if}}
 `],
   ["frontend/react/next/package.json.hbs", `{
   "name": "web",
@@ -31540,8 +31527,8 @@ initOpenNextCloudflareForDev();
   "dependencies": {
     "@{{projectName}}/ui": "{{#if (eq packageManager "npm")}}*{{else}}workspace:*{{/if}}",
     "@swc/helpers": "^0.5.24",
-    "lucide-react": "^1.72.0",
-    "next": "^16.4.6",
+    "lucide-react": "^1.92.0",
+    "next": "^16.5.2",
     "next-themes": "^0.4.6",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
@@ -31550,8 +31537,8 @@ initOpenNextCloudflareForDev();
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4.3.5",
-    "@types/node": "^26.6.6",
-    "@types/react": "^19.3.0",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "tailwindcss": "^4.3.5"
   }
@@ -31957,25 +31944,25 @@ export function ThemeProvider({
   },
   "dependencies": {
     "@{{projectName}}/ui": "{{#if (eq packageManager "npm")}}*{{else}}workspace:*{{/if}}",
-    "@react-router/fs-routes": "^8.5.1",
-    "@react-router/node": "^8.5.1",
-    "@react-router/serve": "^8.5.1",
-    "isbot": "^5.2.3",
-    "lucide-react": "^1.72.0",
+    "@react-router/fs-routes": "^8.5.4",
+    "@react-router/node": "^8.5.4",
+    "@react-router/serve": "^8.5.4",
+    "isbot": "^5.2.5",
+    "lucide-react": "^1.92.0",
     "next-themes": "^0.4.6",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "react-router": "^8.5.1",
+    "react-router": "^8.5.4",
     "sonner": "^2.0.8"
   },
   "devDependencies": {
-    "@react-router/dev": "^8.5.1",
+    "@react-router/dev": "^8.5.4",
     "@tailwindcss/vite": "^4.3.5",
-    "@types/node": "^26.6.6",
-    "@types/react": "^19.3.0",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "tailwindcss": "^4.3.5",
-    "vite": "^8.3.8"
+    "vite": "^8.4.4"
   }
 }
 `],
@@ -32470,7 +32457,7 @@ import { reactRouter } from "@react-router/dev/vite";
 import tailwindcss from "@tailwindcss/vite";
 import { defineConfig } from "{{#if (includes addons "vite-plus")}}vite-plus{{else}}vite{{/if}}";
 
-export default defineConfig({{#if (and (or (eq webDeploy "vercel") (eq webDeploy "prisma")) (not (or (includes addons "tauri") (includes addons "electrobun"))))}}({ command }) => ({{/if}}{
+export default defineConfig({{#if (and (eq webDeploy "vercel") (not (or (includes addons "tauri") (includes addons "electrobun"))))}}({ command }) => ({{/if}}{
   resolve: {
     tsconfigPaths: true,
   },
@@ -32484,21 +32471,10 @@ export default defineConfig({{#if (and (or (eq webDeploy "vercel") (eq webDeploy
     tailwindcss(),
     reactRouter(),
   ],
-{{#if (and (or (eq webDeploy "vercel") (eq webDeploy "prisma")) (not (or (includes addons "tauri") (includes addons "electrobun"))))}}
+{{#if (and (eq webDeploy "vercel") (not (or (includes addons "tauri") (includes addons "electrobun"))))}}
   ssr: {
     // The deployment artifact has no node_modules; bundle all server dependencies.
     noExternal: command === "build" ? true : undefined,
-  },
-{{/if}}
-{{#if (and (eq webDeploy "prisma") (not (or (includes addons "tauri") (includes addons "electrobun"))))}}
-  environments: {
-    ssr: {
-      build: {
-        rollupOptions: {
-          input: "./prisma.server.ts",
-        },
-      },
-    },
   },
 {{/if}}
 {{#if (and (eq webDeploy "cloudflare") (not (or (includes addons "tauri") (includes addons "electrobun"))))}}
@@ -32513,7 +32489,7 @@ export default defineConfig({{#if (and (or (eq webDeploy "vercel") (eq webDeploy
     },
   },
 {{/if}}
-}{{#if (and (or (eq webDeploy "vercel") (eq webDeploy "prisma")) (not (or (includes addons "tauri") (includes addons "electrobun"))))}}){{/if}});
+}{{#if (and (eq webDeploy "vercel") (not (or (includes addons "tauri") (includes addons "electrobun"))))}}){{/if}});
 `],
   ["frontend/react/tanstack-router/index.html.hbs", `<!DOCTYPE html>
 <html lang="en">
@@ -32544,23 +32520,23 @@ export default defineConfig({{#if (and (or (eq webDeploy "vercel") (eq webDeploy
 	"dependencies": {
         "@{{projectName}}/ui": "{{#if (eq packageManager "npm")}}*{{else}}workspace:*{{/if}}",
 		"@tailwindcss/vite": "^4.3.5",
-		"@tanstack/react-router": "^1.170.46",
-		"lucide-react": "^1.72.0",
+		"@tanstack/react-router": "^1.171.0",
+		"lucide-react": "^1.92.0",
         "next-themes": "^0.4.6",
 		"react": "^19.3.1",
 		"react-dom": "^19.3.1",
         "sonner": "^2.0.8"
 	},
 	"devDependencies": {
-		"@tanstack/react-router-devtools": "^1.167.3",
-		"@tanstack/router-plugin": "^1.169.0",
-		"@types/node": "^26.6.6",
-		"@types/react": "^19.3.0",
+		"@tanstack/react-router-devtools": "^1.167.5",
+		"@tanstack/router-plugin": "^1.170.1",
+		"@types/node": "^26.6.12",
+		"@types/react": "^19.3.4",
 		"@types/react-dom": "^19.3.0",
-		"@vitejs/plugin-react": "^6.3.0",
-		"postcss": "^8.5.32",
+		"@vitejs/plugin-react": "^6.3.1",
+		"postcss": "^8.5.35",
 		"tailwindcss": "^4.3.5",
-		"vite": "^8.3.8"
+		"vite": "^8.4.4"
 	}
 }
 `],
@@ -32997,10 +32973,10 @@ export default defineConfig({
   "dependencies": {
     "@{{projectName}}/ui": "{{#if (eq packageManager "npm")}}*{{else}}workspace:*{{/if}}",
     "@tailwindcss/vite": "^4.3.5",
-    "@tanstack/react-query": "^5.107.1",
-    "@tanstack/react-router": "^1.170.46",
-    "@tanstack/react-start": "^1.169.5",
-    "lucide-react": "^1.72.0",
+    "@tanstack/react-query": "^5.108.7",
+    "@tanstack/react-router": "^1.171.0",
+    "@tanstack/react-start": "^1.170.1",
+    "lucide-react": "^1.92.0",
     "next-themes": "^0.4.6",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
@@ -33008,14 +32984,14 @@ export default defineConfig({
     "tailwindcss": "^4.3.5"
   },
   "devDependencies": {
-    "@tanstack/react-router-devtools": "^1.167.3",
+    "@tanstack/react-router-devtools": "^1.167.5",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/react": "^16.3.3",
-    "@types/react": "^19.3.0",
+    "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
-    "@vitejs/plugin-react": "^6.3.0",
-    "jsdom": "^31.0.0",
-    "vite": "^8.3.8",
+    "@vitejs/plugin-react": "^6.3.1",
+    "jsdom": "^31.3.0",
+    "vite": "^8.4.4",
     "web-vitals": "^6.2.3"
   }
 }
@@ -33572,7 +33548,7 @@ import { varlockVitePlugin } from "@varlock/vite-integration";
 {{/if}}
 import { defineConfig } from "{{#if (includes addons "vite-plus")}}vite-plus{{else}}vite{{/if}}";
 import { tanstackStart } from "@tanstack/react-start/plugin/vite";
-{{#if (or (eq webDeploy "docker") (eq webDeploy "vercel") (and (eq webDeploy "prisma") (ne backend "none")) (and (ne webDeploy "cloudflare") (not (and (eq webDeploy "prisma") (eq backend "none"))) (includes addons "axiom")))}}
+{{#if (or (eq webDeploy "docker") (eq webDeploy "vercel") (and (eq webDeploy "prisma") (not (usesPrismaWebsite this))) (and (ne webDeploy "cloudflare") (ne webDeploy "prisma") (includes addons "axiom")))}}
 import { nitro } from "nitro/vite";
 {{/if}}
 import tailwindcss from "@tailwindcss/vite";
@@ -33625,12 +33601,12 @@ export default defineConfig({
         },
       },
 {{/if}}),
-{{#if (or (eq webDeploy "docker") (eq webDeploy "vercel") (and (eq webDeploy "prisma") (ne backend "none")) (and (ne webDeploy "cloudflare") (not (and (eq webDeploy "prisma") (eq backend "none"))) (includes addons "axiom")))}}
+{{#if (or (eq webDeploy "docker") (eq webDeploy "vercel") (and (eq webDeploy "prisma") (not (usesPrismaWebsite this))) (and (ne webDeploy "cloudflare") (ne webDeploy "prisma") (includes addons "axiom")))}}
     nitro({{#if (eq webDeploy "docker")}}{ preset: "{{#if (eq runtime "bun")}}bun{{else}}node-server{{/if}}" }{{/if}}),
 {{/if}}
     viteReact(),
   ],
-{{#if (or (eq webDeploy "vercel") (and (eq webDeploy "prisma") (ne backend "none")))}}
+{{#if (or (eq webDeploy "vercel") (and (eq webDeploy "prisma") (not (usesPrismaWebsite this))))}}
   // These deployments run the standalone build artifact.
   ssr: {
     noExternal: true,
@@ -33849,17 +33825,17 @@ dist
   },
   "dependencies": {
     "@solidjs/meta": "^2.0.0",
-    "@solidjs/router": "^2.0.0",
-    "@solidjs/web": "^2.0.0",
-    "solid-js": "^2.0.0"
+    "@solidjs/router": "^2.0.1",
+    "@solidjs/web": "^2.0.5",
+    "solid-js": "^2.0.5"
   },
   "devDependencies": {
     "@solidjs/vite-plugin": "^3.0.1",
     "@tailwindcss/vite": "^4.3.5",
     "filesystem-routing": "0.5.0",
     "tailwindcss": "^4.3.5",
-    "vite": "^8.3.8"{{#unless (eq webDeploy "cloudflare")}},
-    "nitro": "3.0.261103-rc"{{/unless}}
+    "vite": "^8.4.4"{{#unless (eq webDeploy "cloudflare")}},
+    "nitro": "3.0.261211-rc"{{/unless}}
   },
   "engines": {
     "node": ">=24"
@@ -34240,18 +34216,16 @@ vite.config.ts.timestamp-*
 	"devDependencies": {
 		{{#if (or (includes addons "electrobun") (includes addons "tauri"))}}
 		"@sveltejs/adapter-static": "^4.0.1",
-		{{else if (eq webDeploy "prisma")}}
-		"@sveltejs/adapter-node": "^6.0.2",
-		{{else}}
-		"@sveltejs/adapter-auto": "^9.0.0",
+		{{else if (eq webDeploy "none")}}
+		"@sveltejs/adapter-auto": "^10.0.0",
 		{{/if}}
-		"@sveltejs/kit": "^3.2.0",
-		"@sveltejs/vite-plugin-svelte": "^7.3.1",
+		"@sveltejs/kit": "^3.5.3",
+		"@sveltejs/vite-plugin-svelte": "^7.3.3",
 		"@tailwindcss/vite": "^4.3.5",
-		"svelte": "^5.57.3",
-		"svelte-check": "^4.7.8",
+		"svelte": "^5.61.1",
+		"svelte-check": "^4.8.1",
 		"tailwindcss": "^4.3.5",
-		"vite": "^8.3.8"
+		"vite": "^8.4.4"
 	},
 	"dependencies": {}
 }
@@ -34278,7 +34252,13 @@ declare global {
 		// interface Locals {}
 		// interface PageData {}
 		// interface PageState {}
+{{#if (and (eq backend "self") (eq webDeploy "cloudflare"))}}
+    interface Platform {
+      env: import("../cloudflare-env.d.ts").CloudflareEnv;
+    }
+{{else}}
 		// interface Platform {}
+{{/if}}
 	}
 }
 
@@ -34513,13 +34493,11 @@ import { sveltekit } from "@sveltejs/kit/vite";
 import { vitePreprocess } from "@sveltejs/vite-plugin-svelte";
 {{#if (or (includes addons "electrobun") (includes addons "tauri"))}}
 import adapter from "@sveltejs/adapter-static";
-{{else if (eq webDeploy "cloudflare")}}
-import adapter from "@sveltejs/adapter-cloudflare";
-{{else if (or (eq webDeploy "docker") (eq webDeploy "prisma"))}}
+{{else if (or (eq webDeploy "docker") (and (eq webDeploy "prisma") (not (usesPrismaWebsite this))))}}
 import adapter from "@sveltejs/adapter-node";
 {{else if (eq webDeploy "vercel")}}
 import adapter from "@sveltejs/adapter-vercel";
-{{else}}
+{{else if (eq webDeploy "none")}}
 import adapter from "@sveltejs/adapter-auto";
 {{/if}}
 import { defineConfig } from "{{#if (includes addons "vite-plus")}}vite-plus{{else}}vite{{/if}}";
@@ -34545,18 +34523,14 @@ export default defineConfig({
       adapter: adapter({ pages: "build", assets: "build", fallback: "index.html" }),
 {{else if (eq webDeploy "vercel")}}
       adapter: adapter({ runtime: "nodejs24.x" }),
-{{else}}
+{{else if (and (ne webDeploy "cloudflare") (not (usesPrismaWebsite this)))}}
       adapter: adapter(),
 {{/if}}
     }),
   ],
-{{#if (eq webDeploy "prisma")}}
-  // Prisma Compute uploads only the build artifact, so keep the official
-  // adapter-node output self-contained. The adapter respects noExternal rules
-  // when deciding which production dependencies to externalize.
-  ssr: {
-    noExternal: [/.*/],
-  },
+{{#if (and (eq webDeploy "prisma") (not (usesPrismaWebsite this)))}}
+  // Compute uploads only the adapter-node build directory.
+  ssr: { noExternal: [/.*/] },
 {{/if}}
 });
 `],
@@ -34656,19 +34630,19 @@ export default defineConfig({
   "dependencies": {
     "@base-ui/react": "^1.9.0",
     "@shadcn/react": "^0.3.1",
-    "shadcn": "^4.23.0",
+    "shadcn": "^4.24.1",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",
-    "lucide-react": "^1.72.0",
+    "lucide-react": "^1.92.0",
     "next-themes": "^0.4.6",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "sonner": "^2.0.8",
-    "tw-animate-css": "^1.4.0"
+    "tw-animate-css": "^1.5.0"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4.3.5",
-    "@types/react": "^19.3.0",
+    "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "tailwindcss": "^4.3.5"
   },
@@ -36596,4 +36570,4 @@ export default function Success() {
 `]
 ]);
 
-export const TEMPLATE_COUNT = 549;
+export const TEMPLATE_COUNT = 548;

@@ -14,7 +14,7 @@ import { parse, stringify } from "yaml";
 
 import type { JsonValue } from "../core/json-types";
 import type { VirtualFileSystem } from "../core/virtual-fs";
-import { dependencyVersionMap } from "../utils/add-deps";
+import { addPackageDependency, dependencyVersionMap } from "../utils/add-deps";
 import { getDbScriptSupport } from "../utils/db-scripts";
 import { getAllowedDependencyScripts } from "../utils/dependency-scripts";
 
@@ -55,6 +55,14 @@ const VITE_PLUS_CORE_VERSION = dependencyVersionMap["@voidzero-dev/vite-plus-cor
  */
 export function processPackageConfigs(vfs: VirtualFileSystem, config: ProjectConfig): void {
   updateRootPackageJson(vfs, config);
+  if (config.addons.includes("vite-plus")) {
+    addPackageDependency({
+      vfs,
+      packagePath: "package.json",
+      devDependencies: ["vite-plus", "rolldown"],
+      updateExisting: true,
+    });
+  }
   processNpmScriptApprovals(vfs, config);
   updateConfigPackageJson(vfs, config);
   updateUiPackageJson(vfs, config);
@@ -373,7 +381,11 @@ function getPackageManagerConfig(
       dev: "turbo run dev",
       build: "turbo run build",
       checkTypes: "turbo run check-types",
-      filter: (workspace, script) => `turbo run ${script} -F ${workspace} --`,
+      // Turbo requires a terminal for interactive tasks and filters Alchemy's stage and credentials.
+      filter: (workspace, script) =>
+        ["db:generate", "deploy", "destroy"].includes(script)
+          ? getWorkspaceCommands(packageManager).filter(workspace, script)
+          : `turbo run ${script} -F ${workspace} --`,
     };
   }
 
@@ -395,6 +407,12 @@ function getPackageManagerConfig(
     };
   }
 
+  return getWorkspaceCommands(packageManager);
+}
+
+function getWorkspaceCommands(
+  packageManager: ProjectConfig["packageManager"],
+): PackageManagerConfig {
   switch (packageManager) {
     case "pnpm":
       return {
@@ -732,7 +750,10 @@ export function finalizeAlchemyDevScripts(vfs: VirtualFileSystem, config: Projec
       vfs.writeJson(webPkgPath, webPkg);
     }
     if (rootPkg?.scripts?.["dev:web"]) {
-      if (hasAxiomWebRuntime) {
+      if (backend === "self") {
+        // Self-hosted routes need the same bindings and credentials as the root dev command.
+        rootPkg.scripts["dev:web"] = pmConfig.filter(`@${config.projectName}/infra`, "dev");
+      } else if (hasAxiomWebRuntime) {
         delete rootPkg.scripts["dev:web"];
       } else {
         rootPkg.scripts["dev:web"] = pmConfig.filter("web", "dev:bare");
