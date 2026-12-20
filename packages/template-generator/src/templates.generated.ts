@@ -13963,7 +13963,7 @@ export const Route = createFileRoute("/_auth/dashboard")({
 });
 
 function RouteComponent() {
-  const { session{{#if (eq payments "polar") }}, hasProSubscription{{/if}} } = Route.useRouteContext();
+  const { session{{#if (eq payments "polar") }}, customerState{{/if}} } = Route.useRouteContext();
 
   {{#if (eq api "trpc") }}
   const trpc = useTRPC();
@@ -13973,7 +13973,13 @@ function RouteComponent() {
   const privateData = useQuery(orpc.privateData.queryOptions());
   {{/if}}
 
-  {{#if (and (ne payments "none") (ne payments "polar"))}}
+  {{#if (eq payments "polar") }}
+  {{#if (eq backend "self")}}
+  const hasProSubscription = Boolean(customerState);
+  {{else}}
+  const hasProSubscription = (customerState?.active_subscriptions?.length ?? 0) > 0;
+  {{/if}}
+  {{else if (and (ne payments "none") (ne payments "polar"))}}
   const { state, isLoading, checkout, portal } = usePayment();
   {{/if}}
 
@@ -14046,8 +14052,8 @@ export const Route = createFileRoute("/_auth")({
       });
     }
     {{#if (eq payments "polar") }}
-    const hasProSubscription = await getPayment();
-    return { session, hasProSubscription };
+    const customerState = await getPayment();
+    return { session, customerState };
     {{else if (and (ne payments "none") (ne payments "polar"))}}
     return { session };
     {{else}}
@@ -14062,8 +14068,7 @@ export const Route = createFileRoute("/_auth")({
     }
     {{#if (eq payments "polar") }}
     const { data: customerState } = await authClient.customer.state();
-    const hasProSubscription = (customerState?.active_subscriptions.length ?? 0) > 0;
-    return { session, hasProSubscription };
+    return { session, customerState };
     {{else if (and (ne payments "none") (ne payments "polar"))}}
     return { session };
     {{else}}

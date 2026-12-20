@@ -23,6 +23,8 @@ const LEGACY_ADD_PACKAGE_JSON_PATHS = [
   "packages/env/package.json",
   "packages/infra/package.json",
   "packages/ui/package.json",
+  "packages/i18n/package.json",
+  "packages/email/package.json",
 ];
 
 describe("workspace paths", () => {
