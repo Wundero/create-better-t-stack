@@ -190,6 +190,9 @@ const connectionSteps = {
     "Allow your development IP in Atlas. Set `DATABASE_URL` to the MongoDB connection URI with the database name.",
   turso:
     "Set `DATABASE_URL` to the Turso database URL and `DATABASE_AUTH_TOKEN` to a database token.",
+  aurora: "Set `DATABASE_URL` to the PostgreSQL connection string for your Aurora database.",
+  fly: "Set `DATABASE_URL` to the PostgreSQL connection string for your Fly database.",
+  railway: "Set `DATABASE_URL` to the database connection string from Railway.",
 };
 
 function setupSteps(config: Starter["config"]) {
