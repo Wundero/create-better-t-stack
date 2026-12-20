@@ -177,6 +177,8 @@ export const dependencyVersionMap = {
   effect: "4.2.1",
   "@effect/platform-node": "4.2.1",
   "@effect/platform-bun": "4.2.1",
+  "@aws-sdk/client-sesv2": "^3.910.0",
+  "@alchemy.run/aws": "2.0.0-beta.88",
 
   "babel-preset-expo": "~58.0.30",
   dotenv: "^17.4.2",

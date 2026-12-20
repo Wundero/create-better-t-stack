@@ -17,6 +17,8 @@ const CATEGORY_ORDER: Array<keyof typeof TECH_OPTIONS> = [
   "serverDeploy",
   "auth",
   "payments",
+  "emailRenderer",
+  "emailDeploy",
   "packageManager",
   "addons",
   "examples",
@@ -76,6 +78,8 @@ export const stackCategoryLabels = {
   serverDeploy: "Server deployment",
   webDeploy: "Web deployment",
   webFrontend: "Web frontend",
+  emailDeploy: "Email deploy",
+  emailRenderer: "Email renderer",
 } satisfies Record<SelectedTech["category"], string>;
 
 export function getSelectedTechs(stack: StackState): SelectedTech[] {
@@ -174,6 +178,8 @@ export function generateStackCommand(stack: StackState) {
     `--api ${stack.api}`,
     `--auth ${stack.auth}`,
     `--payments ${stack.payments}`,
+    `--email-renderer ${stack.emailRenderer}`,
+    `--email-deploy ${stack.emailDeploy}`,
     `--database ${stack.database}`,
     `--orm ${stack.orm}`,
     `--db-setup ${stack.dbSetup}`,
