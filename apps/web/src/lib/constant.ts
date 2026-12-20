@@ -462,6 +462,20 @@ export const TECH_OPTIONS: TechOptions = {
       color: "from-amber-500 to-orange-600",
     },
     {
+      id: "fly",
+      name: "Fly.io Postgres",
+      description: "Managed PostgreSQL on Fly.io",
+      icon: "/icon/fly.svg",
+      color: "from-violet-500 to-violet-700",
+    },
+    {
+      id: "railway",
+      name: "Railway Postgres",
+      description: "Managed PostgreSQL on Railway",
+      icon: "/icon/railway.svg",
+      color: "from-slate-500 to-slate-700",
+    },
+    {
       id: "none",
       name: "Basic Setup",
       description: "No cloud DB integration",
