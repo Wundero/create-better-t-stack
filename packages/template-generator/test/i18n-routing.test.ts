@@ -736,7 +736,9 @@ describe("routing generation", () => {
       }),
     );
     const start = tanstackStart.readFile("apps/web/src/start.ts") ?? "";
-    expect(start).toContain("requestMiddleware: [i18nRequestMiddleware, clerkMiddleware()]");
+    expect(start).toContain(
+      "requestMiddleware: [i18nRequestMiddleware, csrfMiddleware, clerkMiddleware()]",
+    );
     expect(start).toContain('import { i18nRequestMiddleware } from "./i18n-middleware";');
     expect(tanstackStart.exists("apps/web/src/i18n-middleware.ts")).toBe(true);
     expect(tanstackStart.exists("apps/web/src/i18n-link.ts")).toBe(false);
