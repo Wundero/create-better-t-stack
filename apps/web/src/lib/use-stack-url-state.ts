@@ -5,6 +5,7 @@ import { useCallback, useMemo } from "react";
 import { type StackState } from "@/lib/constant";
 
 import { sanitizeStackState, type RawStackLists } from "./sanitize-stack-addons";
+import { composeI18nOptions, flattenI18nOptions } from "./stack-i18n";
 import { stackParsers as sharedParsers } from "./stack-parsers";
 import { stackUrlKeys } from "./stack-url-keys";
 export const stackParsers = {
@@ -22,7 +23,14 @@ export const stackQueryStatesOptions = {
   clearOnDefault: true,
 };
 
-function getStackFromQueryState(queryState: RawStackLists): StackState {
+type I18nQueryFields = {
+  locales: string[];
+  sourceLocale: string;
+  routing: string;
+  domains: string;
+};
+
+function getStackFromQueryState(queryState: RawStackLists & I18nQueryFields): StackState {
   return sanitizeStackState({
     projectName: queryState.projectName,
     webFrontend: queryState.webFrontend,
@@ -35,6 +43,14 @@ function getStackFromQueryState(queryState: RawStackLists): StackState {
     dbSetup: queryState.dbSetup,
     auth: queryState.auth,
     payments: queryState.payments,
+    i18n: queryState.i18n,
+    i18nOptions: composeI18nOptions({
+      i18n: queryState.i18n,
+      locales: queryState.locales,
+      sourceLocale: queryState.sourceLocale,
+      routing: queryState.routing,
+      domains: queryState.domains,
+    }),
     packageManager: queryState.packageManager,
     addons: queryState.addons,
     examples: queryState.examples,
@@ -44,6 +60,11 @@ function getStackFromQueryState(queryState: RawStackLists): StackState {
     serverDeploy: queryState.serverDeploy,
     yolo: queryState.yolo,
   });
+}
+
+function toQueryUpdate(stack: StackState) {
+  const { i18nOptions, ...stackFields } = stack;
+  return { ...stackFields, ...flattenI18nOptions(i18nOptions) };
 }
 
 export function useStackState() {
@@ -61,7 +82,7 @@ export function useStackState() {
         const newStack = updates instanceof Function ? updates(currentStack) : updates;
         const finalStack = sanitizeStackState({ ...currentStack, ...newStack });
 
-        return finalStack;
+        return toQueryUpdate(finalStack);
       });
     },
     [setQueryState],
