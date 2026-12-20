@@ -43,7 +43,7 @@ await Effect.runPromise(Effect.gen(function* () {
   if ("${framework}" === "nextjs") {
     // An incompatible Next.js version can build successfully but return 500 in workerd.
     const provider = yield* source.make({
-      buildCommand: "${sample.packageManager} run build",
+      buildCommand: "bun x --no-install next build --webpack",
       dev: { mode: "preview" },
     }, { rootDir });
     const server = yield* provider.dev({
