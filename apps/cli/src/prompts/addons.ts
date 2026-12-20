@@ -8,6 +8,7 @@ import {
   type ProjectConfig,
   type Runtime,
 } from "../types";
+import { isProviderAddon, PROVIDER_ADDON_META } from "../types";
 import {
   OBSERVABILITY_ADDONS,
   TASK_RUNNER_ADDONS,
@@ -119,6 +120,10 @@ function getAddonDisplay(addon: Addons): AddonDisplay {
       hint = "Validate environment variables and generate typed accessors";
       break;
     default:
+      if (isProviderAddon(addon)) {
+        const { label: providerLabel, hint: providerHint } = PROVIDER_ADDON_META[addon];
+        return { label: providerLabel, hint: providerHint };
+      }
       label = addon;
       hint = `Add ${addon}`;
   }
@@ -188,7 +193,9 @@ export async function getAddonsChoice(
 ) {
   if (addons !== undefined) return addons;
 
-  const allAddons = AddonsSchema.options.filter((addon) => addon !== "none");
+  const allAddons = AddonsSchema.options.filter(
+    (addon) => addon !== "none" && !isProviderAddon(addon),
+  );
   const groupedOptions = createGroupedOptions();
 
   const frontendsArray = frontends || [];
@@ -237,7 +244,8 @@ export async function getAddonsToAdd(config: AddonProjectConfig) {
 
   const compatibleAddons = getCompatibleAddons(
     AddonsSchema.options.filter(
-      (addon) => addon !== "none" && addon !== "axiom" && addon !== "varlock",
+      (addon) =>
+        addon !== "none" && addon !== "axiom" && !isProviderAddon(addon) && addon !== "varlock",
     ),
     frontendArray,
     config.addons,

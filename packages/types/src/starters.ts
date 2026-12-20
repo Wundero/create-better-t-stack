@@ -315,6 +315,8 @@ const databases = [
   ["turso", "Turso", "sqlite", "drizzle", "turso"],
   ["docker", "Docker Compose", "postgres", "drizzle", "docker"],
   ["aurora", "AWS Aurora", "postgres", "drizzle", "aurora"],
+  ["fly", "Fly.io Postgres", "postgres", "drizzle", "fly"],
+  ["railway", "Railway Postgres", "postgres", "drizzle", "railway"],
 ] as const satisfies readonly [string, string, Database, ORM, DatabaseSetup][];
 
 function* combinations() {
