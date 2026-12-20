@@ -31,6 +31,7 @@ function starter<const S extends string>(
     auth: "better-auth",
     api: "orpc",
     payments: "none",
+    i18n: "none",
     examples: ["todo"],
     addons: [],
     git: false,
