@@ -22,6 +22,7 @@ const CATEGORY_ORDER: Array<keyof typeof TECH_OPTIONS> = [
   "examples",
   "git",
   "install",
+  "portless",
 ];
 
 const desktopAddonNames = {
@@ -76,6 +77,7 @@ export const stackCategoryLabels = {
   serverDeploy: "Server deployment",
   webDeploy: "Web deployment",
   webFrontend: "Web frontend",
+  portless: "Portless mode",
 } satisfies Record<SelectedTech["category"], string>;
 
 export function getSelectedTechs(stack: StackState): SelectedTech[] {
@@ -197,6 +199,10 @@ export function generateStackCommand(stack: StackState) {
 
   if (stack.yolo === "true") {
     flags.push("--yolo");
+  }
+
+  if (stack.portless === "true") {
+    flags.push("--portless");
   }
 
   return `${base} ${projectName} ${flags.join(" ")}`;

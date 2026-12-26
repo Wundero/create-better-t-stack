@@ -67,6 +67,7 @@ export async function displayPostInstallInstructions(
     webDeploy,
     serverDeploy,
     dbSetupOptions,
+    portless,
   } = config;
 
   const isConvex = backend === "convex";
@@ -146,9 +147,17 @@ export async function displayPostInstallInstructions(
   // TanStack Router/Start, Next, Nuxt and Solid all dev on 3001; only React Router and SvelteKit use Vite's default 5173.
   const webPort = hasReactRouter || hasSvelte ? "5173" : hasAstro ? "4321" : "3001";
 
+  const portlessSlug = sanitizePortlessName(config.projectName);
+  const convexSiteUrl = portless
+    ? hasWeb
+      ? `https://${portlessSlug}.localhost`
+      : hasNative
+        ? `https://native.${portlessSlug}.localhost`
+        : `http://localhost:${webPort}`
+    : `http://localhost:${webPort}`;
   const betterAuthConvexInstructions =
     isConvex && config.auth === "better-auth"
-      ? getBetterAuthConvexInstructions(hasWeb ?? false, webPort, packageManager, runCmd)
+      ? getBetterAuthConvexInstructions(hasWeb ?? false, convexSiteUrl, packageManager, runCmd)
       : "";
   const polarInstructions =
     config.payments === "polar" && config.auth === "better-auth"
@@ -269,6 +278,17 @@ export async function displayPostInstallInstructions(
     }
   }
 
+  const portlessInstructions =
+    portless === true
+      ? getPortlessInstructions(
+          config.projectName,
+          hasWeb === true,
+          hasNative === true,
+          hasStandaloneBackend && !isConvex && !isBackendSelf,
+        )
+      : "";
+
+  if (portlessInstructions) output += `\n${portlessInstructions.trim()}\n`;
   if (nativeInstructions) output += `\n${nativeInstructions.trim()}\n`;
   if (databaseInstructions) output += `\n${databaseInstructions.trim()}\n`;
   if (tauriInstructions) output += `\n${tauriInstructions.trim()}\n`;
@@ -551,6 +571,55 @@ function getPwaInstructions() {
   )} Verify PWA behavior with a production build on HTTPS or localhost.\n   Offline navigation shows a precached fallback page.\n   Server-rendered pages require a connection.`;
 }
 
+function sanitizePortlessName(projectName: string): string {
+  const sanitized = projectName
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+
+  return sanitized.length > 0 ? sanitized : "app";
+}
+
+function getPortlessInstructions(
+  projectName: string,
+  hasWeb: boolean,
+  hasNative: boolean,
+  hasServer: boolean,
+) {
+  const slug = sanitizePortlessName(projectName);
+  const urls: Array<{ label: string; url: string }> = [];
+
+  if (hasWeb) {
+    urls.push({ label: "Web", url: `https://${slug}.localhost` });
+  }
+
+  if (hasNative) {
+    urls.push({ label: "Native", url: `https://native.${slug}.localhost` });
+  }
+
+  if (hasServer) {
+    urls.push({ label: "API", url: `https://api.${slug}.localhost` });
+  }
+
+  const lines = [
+    pc.bold("Portless dev mode:"),
+    `${pc.cyan("•")} Requires Node.js 24 or newer`,
+    `${pc.cyan("•")} Install the CLI: ${pc.white("npm i -g portless")} ${pc.dim(
+      "(or use the project devDependency)",
+    )}`,
+    `${pc.cyan("•")} Trust the local CA once: ${pc.white("portless trust")}`,
+  ];
+
+  if (urls.length > 0) {
+    const labelWidth = Math.max(...urls.map(({ label }) => label.length));
+    lines.push(
+      ...urls.map(({ label, url }) => `${pc.dim(label.padEnd(labelWidth))}  ${pc.cyan(url)}`),
+    );
+  }
+
+  return lines.join("\n");
+}
+
 function getStarlightInstructions(runCmd: string) {
   return `\n${pc.bold("Documentation with Starlight:")}\n${pc.cyan(
     "•",
@@ -674,7 +743,7 @@ function getClerkInstructions(frontend: Frontend[], backend: Backend, api: Proje
 
 function getBetterAuthConvexInstructions(
   hasWeb: boolean,
-  webPort: string,
+  siteUrl: string,
   packageManager: string,
   runCmd: string,
 ) {
@@ -686,7 +755,7 @@ function getBetterAuthConvexInstructions(
     `${pc.cyan("•")} Set environment variables from ${pc.white("packages/backend")}:\n` +
     `${pc.white("   cd packages/backend")}\n` +
     `${pc.white(`   ${cmd} convex env set BETTER_AUTH_SECRET=$(openssl rand -base64 32)`)}\n` +
-    (hasWeb ? `${pc.white(`   ${cmd} convex env set SITE_URL http://localhost:${webPort}`)}\n` : "")
+    (hasWeb ? `${pc.white(`   ${cmd} convex env set SITE_URL ${siteUrl}`)}\n` : "")
   );
 }
 

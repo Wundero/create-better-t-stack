@@ -329,6 +329,10 @@ export function validatePrismaWebDeployDesktopAddons(
   );
 }
 
+export function validatePortlessCompatibility(_config: Partial<ProjectConfig>): ValidationResult {
+  return Result.ok(undefined);
+}
+
 export function getCompatibleAddons(
   allAddons: Addons[],
   frontend: Frontend[],

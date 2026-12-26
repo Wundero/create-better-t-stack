@@ -299,7 +299,10 @@ const servers = {
   express: ["Express", "node"],
   fastify: ["Fastify", "node"],
   elysia: ["Elysia", "bun"],
-} as const satisfies Record<Exclude<Backend, "none" | "self" | "convex">, [string, Runtime]>;
+} as const satisfies Record<
+  Exclude<Backend, "none" | "self" | "convex" | "nitro">,
+  [string, Runtime]
+>;
 
 const databases = [
   ["sqlite", "SQLite", "sqlite", "drizzle", "none"],

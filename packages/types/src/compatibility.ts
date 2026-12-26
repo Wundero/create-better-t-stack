@@ -49,6 +49,14 @@ export const FULLSTACK_FRONTENDS = [
 
 export type FullstackFrontend = (typeof FULLSTACK_FRONTENDS)[number];
 
+export const NATIVE_FRONTENDS: readonly Frontend[] = [
+  "native-bare",
+  "native-uniwind",
+  "native-unistyles",
+];
+
+export const PORTLESS_BLOCKED_ADDONS: readonly Addons[] = [];
+
 export const SERVER_BACKENDS: readonly Backend[] = ["hono", "express", "fastify", "elysia"];
 const EVLOG_FULLSTACK_FRONTENDS: readonly Frontend[] = [
   "next",
@@ -416,4 +424,19 @@ export function getBackendDisabledOptions(backend: Backend) {
 
 export function getDatabaseSetupDatabases(dbSetup: DatabaseSetup) {
   return dbSetup === "none" ? [] : DATABASE_SETUP_DATABASES[dbSetup];
+}
+
+/**
+ * Portless dev mode works with every supported stack configuration: web and
+ * native apps, desktop addons, Convex, Workers, and container deployments.
+ */
+export function supportsPortlessMode(_input: {
+  frontend: readonly string[];
+  addons: readonly string[];
+  backend: string;
+  runtime: string;
+  webDeploy: string;
+  serverDeploy: string;
+}): boolean {
+  return true;
 }
