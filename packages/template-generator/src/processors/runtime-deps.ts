@@ -87,5 +87,12 @@ export function processRuntimeDeps(vfs: VirtualFileSystem, config: ProjectConfig
       packagePath: serverPath,
       customDevDependencies: { "@types/aws-lambda": "^8.10.163" },
     });
+    if (backend === "hono") {
+      addPackageDependency({
+        vfs,
+        packagePath: serverPath,
+        dependencies: ["@hono/aws-lambda"],
+      });
+    }
   }
 }
