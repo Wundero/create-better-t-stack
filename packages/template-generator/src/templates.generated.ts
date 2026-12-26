@@ -345,14 +345,27 @@ export function putAsset(key: string, value: string) {
 
 export const realtimeKitAppId = ENV.REALTIME_KIT_APP_ID;
 `],
-  ["addons/cloudflare-sandboxes/apps/server/src/cloudflare/sandbox.ts", `import { getSandbox, type Sandbox } from "@cloudflare/sandbox";
+  ["addons/cloudflare-sandboxes/apps/server/src/cloudflare/sandbox.ts", `import { DurableObject } from "cloudflare:workers";
+import { Files } from "@cloudflare/sandbox";
 
 import { ENV } from "../env.server";
 
-export { Sandbox } from "@cloudflare/sandbox";
+export class Sandbox extends DurableObject<Env> {
+  async writeFile(path: string, content: string) {
+    const container = this.ctx.container;
+    if (!container) {
+      throw new Error("The container binding is not configured");
+    }
+    if (!container.running) {
+      container.start({ image: container.images.sandbox, enableInternet: false });
+    }
+    const files = new Files(container);
+    await files.writeFile(path, content);
+  }
+}
 
 export function getAppSandbox(id = "default") {
-  return getSandbox(ENV.SANDBOX as DurableObjectNamespace<Sandbox>, id);
+  return ENV.SANDBOX.getByName(id);
 }
 `],
   ["addons/cloudflare-stream/apps/server/src/cloudflare/stream.ts", `import { ENV } from "../env.server";
@@ -360,14 +373,14 @@ export function getAppSandbox(id = "default") {
 export const stream = ENV.STREAM;
 export const liveInputId = ENV.STREAM_LIVE_INPUT_ID;
 `],
-  ["addons/cloudflare-workers-ai/apps/server/src/cloudflare/workers-ai.ts", `import { generateText } from "ai";
-import { createWorkersAI } from "workers-ai-provider";
+  ["addons/cloudflare-workers-ai/apps/server/src/cloudflare/workers-ai.ts", `import { createAI } from "agents/models/ai-sdk";
+import { generateText } from "ai";
 
 import { ENV } from "../env.server";
 
 export function askWorkersAI(prompt: string) {
-  const workersai = createWorkersAI({ binding: ENV.AI });
-  return generateText({ model: workersai("@cf/meta/llama-3.1-8b-instruct"), prompt });
+  const ai = createAI({ binding: ENV.AI });
+  return generateText({ model: ai("@cf/meta/llama-3.1-8b-instruct"), prompt });
 }
 `],
   ["addons/electrobun/apps/desktop/.gitignore", `.hutch/
