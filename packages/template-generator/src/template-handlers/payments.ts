@@ -5,14 +5,10 @@ import type { VirtualFileSystem } from "../core/virtual-fs";
 import { type TemplateData, processTemplatesFromPrefix } from "./utils";
 
 const REACT_WEB_FRONTENDS = ["tanstack-router", "react-router", "tanstack-start", "next"] as const;
-const COMMET_FULLSTACK_FRAMEWORKS = [
-  "next",
-  "tanstack-start",
-  "nuxt",
-  "svelte",
-  "solid",
-  "astro",
-] as const;
+const PAYMENT_FULLSTACK_FRAMEWORKS = {
+  commet: ["next", "tanstack-start", "nuxt", "svelte", "solid", "astro"],
+  autumn: ["next", "tanstack-start"],
+} as const satisfies Record<"commet" | "autumn", readonly string[]>;
 
 type WebLanguage = "react" | "nuxt" | "svelte" | "solid" | "astro";
 
@@ -48,18 +44,20 @@ function processWebTemplates(
   }
 }
 
-function processCommetFullstackRoutes(
+function processPaymentFullstackRoutes(
   vfs: VirtualFileSystem,
   templates: TemplateData,
   config: ProjectConfig,
+  provider: "commet" | "autumn",
 ): void {
   const web = resolveWebLanguage(config);
   if (!web) return;
-  if (!(COMMET_FULLSTACK_FRAMEWORKS as readonly string[]).includes(web.framework)) return;
+  if (!PAYMENT_FULLSTACK_FRAMEWORKS[provider].some((framework) => framework === web.framework))
+    return;
   processTemplatesFromPrefix(
     vfs,
     templates,
-    `payments/commet/fullstack/${web.framework}`,
+    `payments/${provider}/fullstack/${web.framework}`,
     "apps/web",
     config,
   );
@@ -101,8 +99,8 @@ export async function processPaymentsTemplates(
     );
   }
 
-  if (config.backend === "self" && provider === "commet") {
-    processCommetFullstackRoutes(vfs, templates, config);
+  if (config.backend === "self" && (provider === "commet" || provider === "autumn")) {
+    processPaymentFullstackRoutes(vfs, templates, config, provider);
   }
 
   processWebTemplates(vfs, templates, config, `payments/${config.payments}`);

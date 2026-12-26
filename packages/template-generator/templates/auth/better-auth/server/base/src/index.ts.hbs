@@ -1,4 +1,4 @@
-import { betterAuth } from "better-auth";
+import { betterAuth{{#if (or (eq payments "creem") (eq payments "chargebee"))}}, type Auth{{/if}} } from "better-auth";
 {{#if (eq orm "prisma")}}
 import { prismaAdapter } from "better-auth/adapters/prisma";
 {{else if (eq orm "drizzle")}}
@@ -17,9 +17,6 @@ import { createPolarClient } from "./lib/payments";
 {{#if (eq payments "stripe")}}
 import { stripe } from "@better-auth/stripe";
 import Stripe from "stripe";
-{{/if}}
-{{#if (eq payments "autumn")}}
-import { autumn } from "autumn-js/better-auth";
 {{/if}}
 {{#if (eq payments "dodo")}}
 import { dodopayments, checkout, portal, webhooks } from "@dodopayments/better-auth";
@@ -74,10 +71,10 @@ export type AuthConfig = {
 {{/if}}
 };
 
-export function createAuth(env: AuthConfig{{#if (ne database "none")}}, database: Database{{/if}}{{#if (ne backend "self")}}, desktopOrigins: readonly string[] = []{{/if}}) {
+export function createAuth(env: AuthConfig{{#if (ne database "none")}}, database: Database{{/if}}{{#if (ne backend "self")}}, desktopOrigins: readonly string[] = []{{/if}}){{#if (or (eq payments "creem") (eq payments "chargebee"))}}: Auth<any>{{/if}} {
 {{#if (eq payments "stripe")}}
   const stripeClient = new Stripe(env.STRIPE_SECRET_KEY, {
-    apiVersion: "2026-08-26.dahlia",
+    apiVersion: "2026-12-16.endive",
   });
 {{/if}}
 {{#if (eq payments "dodo")}}
@@ -160,9 +157,6 @@ export function createAuth(env: AuthConfig{{#if (ne database "none")}}, database
           ],
         },
       }),
-{{/if}}
-{{#if (eq payments "autumn")}}
-      autumn(),
 {{/if}}
 {{#if (eq payments "dodo")}}
       dodopayments({

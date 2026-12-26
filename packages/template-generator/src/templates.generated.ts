@@ -145,7 +145,7 @@ export default {
   "type": "module",
   "scripts": {},
   "devDependencies": {
-    "@types/bun": "^1.4.5",
+    "@types/bun": "^1.5.0",
     "concurrently": "^10.1.0",
     "electrobun": "^2.0.8",
     "typescript": "^6.0.3"
@@ -8478,7 +8478,7 @@ report.[0-9]_.[0-9]_.[0-9]_.[0-9]_.json
   },
   "devDependencies": {}
 }`],
-  ["auth/better-auth/server/base/src/index.ts.hbs", `import { betterAuth } from "better-auth";
+  ["auth/better-auth/server/base/src/index.ts.hbs", `import { betterAuth{{#if (or (eq payments "creem") (eq payments "chargebee"))}}, type Auth{{/if}} } from "better-auth";
 {{#if (eq orm "prisma")}}
 import { prismaAdapter } from "better-auth/adapters/prisma";
 {{else if (eq orm "drizzle")}}
@@ -8497,9 +8497,6 @@ import { createPolarClient } from "./lib/payments";
 {{#if (eq payments "stripe")}}
 import { stripe } from "@better-auth/stripe";
 import Stripe from "stripe";
-{{/if}}
-{{#if (eq payments "autumn")}}
-import { autumn } from "autumn-js/better-auth";
 {{/if}}
 {{#if (eq payments "dodo")}}
 import { dodopayments, checkout, portal, webhooks } from "@dodopayments/better-auth";
@@ -8554,10 +8551,10 @@ export type AuthConfig = {
 {{/if}}
 };
 
-export function createAuth(env: AuthConfig{{#if (ne database "none")}}, database: Database{{/if}}{{#if (ne backend "self")}}, desktopOrigins: readonly string[] = []{{/if}}) {
+export function createAuth(env: AuthConfig{{#if (ne database "none")}}, database: Database{{/if}}{{#if (ne backend "self")}}, desktopOrigins: readonly string[] = []{{/if}}){{#if (or (eq payments "creem") (eq payments "chargebee"))}}: Auth<any>{{/if}} {
 {{#if (eq payments "stripe")}}
   const stripeClient = new Stripe(env.STRIPE_SECRET_KEY, {
-    apiVersion: "2026-08-26.dahlia",
+    apiVersion: "2026-12-16.endive",
   });
 {{/if}}
 {{#if (eq payments "dodo")}}
@@ -8640,9 +8637,6 @@ export function createAuth(env: AuthConfig{{#if (ne database "none")}}, database
           ],
         },
       }),
-{{/if}}
-{{#if (eq payments "autumn")}}
-      autumn(),
 {{/if}}
 {{#if (eq payments "dodo")}}
       dodopayments({
@@ -15120,7 +15114,7 @@ export default defineConfig({
   plugins: [unwasm({ esmImport: true })],
   {{/if}}
   deps: {
-    alwaysBundle: [/@{{projectName}}\\/.*/],
+    alwaysBundle: (id) => id.startsWith("@{{projectName}}/"),
     {{#if (eq runtime "workers")}}
     neverBundle: ["cloudflare:workers"],
     {{/if}}
@@ -15134,14 +15128,41 @@ import { node } from "@elysiajs/node";
 import { Elysia } from "elysia";
 import { cors } from "@elysiajs/cors";
 {{#if (includes examples "ai")}}
-import { google } from "@ai-sdk/google";
-import { convertToModelMessages, createUIMessageStreamResponse, streamText, toUIMessageStream, type UIMessage, wrapLanguageModel } from "ai";
-import { devToolsMiddleware } from "@ai-sdk/devtools";
+{{> aiImports}}
 {{/if}}
 {{#if (eq api "trpc")}}
 import { createContext } from "@{{projectName}}/api/context";
 import { appRouter } from "@{{projectName}}/api/routers/index";
 import { fetchRequestHandler } from "@trpc/server/adapters/fetch";
+{{/if}}
+{{#if (eq payments "autumn")}}
+	.post("/api/payments/autumn", async (context) => {
+		const session = await auth.api.getSession({ headers: context.request.headers });
+		if (!session?.user) {
+			return context.status(401, { error: "Unauthorized" });
+		}
+
+		const body = (await context.request.json().catch(() => ({}))) as {
+			action?: "state" | "checkout" | "portal";
+			planId?: string;
+		};
+		if (body.action === "checkout") {
+			const url = await createAutumnCheckoutUrl({
+				userId: session.user.id,
+				planId: body.planId ?? "pro",
+				successUrl: \`\${ENV.CORS_ORIGIN}/success\`,
+			});
+			return { url };
+		}
+		if (body.action === "portal") {
+			const url = await createAutumnPortalUrl({
+				userId: session.user.id,
+				returnUrl: \`\${ENV.CORS_ORIGIN}/dashboard\`,
+			});
+			return { url };
+		}
+		return getAutumnPaymentState(session.user.id);
+	})
 {{/if}}
 {{#if (eq api "orpc")}}
 import { OpenAPIHandler } from "@orpc/openapi/fetch";
@@ -15157,6 +15178,9 @@ import { auth } from "@{{projectName}}/auth";
 {{/if}}
 {{#if (eq payments "commet")}}
 import { createCommetCheckoutUrl } from "@{{projectName}}/auth/lib/payments";
+{{/if}}
+{{#if (eq payments "autumn")}}
+import { createAutumnCheckoutUrl, createAutumnPortalUrl, getAutumnPaymentState } from "@{{projectName}}/auth/lib/payments";
 {{/if}}
 
 {{#if (eq api "orpc")}}
@@ -15291,20 +15315,8 @@ const apiHandler = new OpenAPIHandler(appRouter, {
 {{/if}}
 {{#if (includes examples "ai")}}
 	.post("{{apiPrefix webDeploy serverDeploy}}/ai", async (context) => {
-		const body = (await context.request.json()) as { messages?: UIMessage[] };
-		const uiMessages = body.messages || [];
-		const model = wrapLanguageModel({
-			model: google("gemini-2.5-flash"),
-			middleware: devToolsMiddleware(),
-		});
-		const result = streamText({
-			model,
-			messages: await convertToModelMessages(uiMessages),
-		});
-
-		return createUIMessageStreamResponse({
-			stream: toUIMessageStream({ stream: result.stream }),
-		});
+		const { messages } = context.body as { messages: UIMessage[] };
+		{{> aiStream signal="context.request.signal"}}
 	})
 {{/if}}
 	.get("/", () => "OK")
@@ -15342,17 +15354,48 @@ import { createContext } from "@{{projectName}}/api/context";
 {{/if}}
 import cors from "cors";
 import express from "express";
+{{#if (eq payments "autumn")}}
+app.post("/api/payments/autumn", async (req, res) => {
+	const session = await auth.api.getSession({ headers: fromNodeHeaders(req.headers) });
+	if (!session?.user) {
+		res.status(401).json({ error: "Unauthorized" });
+		return;
+	}
+
+	const body = (req.body ?? {}) as { action?: "state" | "checkout" | "portal"; planId?: string };
+	if (body.action === "checkout") {
+		const url = await createAutumnCheckoutUrl({
+			userId: session.user.id,
+			planId: body.planId ?? "pro",
+			successUrl: \`\${ENV.CORS_ORIGIN}/success\`,
+		});
+		res.json({ url });
+		return;
+	}
+	if (body.action === "portal") {
+		const url = await createAutumnPortalUrl({
+			userId: session.user.id,
+			returnUrl: \`\${ENV.CORS_ORIGIN}/dashboard\`,
+		});
+		res.json({ url });
+		return;
+	}
+	res.json(await getAutumnPaymentState(session.user.id));
+});
+{{/if}}
+
 {{#if (includes examples "ai")}}
-import { pipeUIMessageStreamToResponse, streamText, toUIMessageStream, type UIMessage, convertToModelMessages, wrapLanguageModel } from "ai";
-import { google } from "@ai-sdk/google";
-import { devToolsMiddleware } from "@ai-sdk/devtools";
+{{> aiImports}}
 {{/if}}
 {{#if (eq auth "better-auth")}}
 import { auth } from "@{{projectName}}/auth";
-import { toNodeHandler{{#if (eq payments "commet")}}, fromNodeHeaders{{/if}} } from "better-auth/node";
+import { toNodeHandler{{#if (or (eq payments "commet") (eq payments "autumn"))}}, fromNodeHeaders{{/if}} } from "better-auth/node";
 {{/if}}
 {{#if (eq payments "commet")}}
 import { createCommetCheckoutUrl } from "@{{projectName}}/auth/lib/payments";
+{{/if}}
+{{#if (eq payments "autumn")}}
+import { createAutumnCheckoutUrl, createAutumnPortalUrl, getAutumnPaymentState } from "@{{projectName}}/auth/lib/payments";
 {{/if}}
 {{#if (eq auth "clerk")}}
 import { clerkMiddleware } from "@clerk/express";
@@ -15482,19 +15525,8 @@ app.post("/api/payments/commet/checkout", async (req, res) => {
 
 {{#if (includes examples "ai")}}
 app.post("{{apiPrefix webDeploy serverDeploy}}/ai", async (req, res) => {
-	const { messages = [] } = (req.body || {}) as { messages: UIMessage[] };
-	const model = wrapLanguageModel({
-		model: google("gemini-2.5-flash"),
-		middleware: devToolsMiddleware(),
-	});
-	const result = streamText({
-		model,
-		messages: await convertToModelMessages(messages),
-	});
-	pipeUIMessageStreamToResponse({
-		response: res,
-		stream: toUIMessageStream({ stream: result.stream }),
-	});
+  const { messages }: { messages: UIMessage[] } = req.body;
+  {{> aiStream}}
 });
 {{/if}}
 
@@ -15509,6 +15541,40 @@ app.listen(3000, () => {
   ["backend/server/fastify/src/index.ts.hbs", `{{#if (and (ne backend "self") (or (includes addons "electrobun") (includes addons "tauri")))}}import { desktopOrigins, ENV } from "./env.server";{{else}}import { ENV } from "./env.server";{{/if}}
 import Fastify from "fastify";
 import fastifyCors from "@fastify/cors";
+
+{{#if (eq payments "autumn")}}
+fastify.post("/api/payments/autumn", async (request, reply) => {
+	const headers = new Headers();
+	Object.entries(request.headers).forEach(([key, value]) => {
+		if (value) headers.append(key, value.toString());
+	});
+	const session = await auth.api.getSession({ headers });
+	if (!session?.user) {
+		reply.status(401).send({ error: "Unauthorized" });
+		return;
+	}
+
+	const body = (request.body ?? {}) as { action?: "state" | "checkout" | "portal"; planId?: string };
+	if (body.action === "checkout") {
+		const url = await createAutumnCheckoutUrl({
+			userId: session.user.id,
+			planId: body.planId ?? "pro",
+			successUrl: \`\${ENV.CORS_ORIGIN}/success\`,
+		});
+		reply.send({ url });
+		return;
+	}
+	if (body.action === "portal") {
+		const url = await createAutumnPortalUrl({
+			userId: session.user.id,
+			returnUrl: \`\${ENV.CORS_ORIGIN}/dashboard\`,
+		});
+		reply.send({ url });
+		return;
+	}
+	reply.send(await getAutumnPaymentState(session.user.id));
+});
+{{/if}}
 
 {{#if (eq api "trpc")}}
 import { fastifyTRPCPlugin, type FastifyTRPCPluginOptions } from "@trpc/server/adapters/fastify";
@@ -15527,9 +15593,7 @@ import { appRouter } from "@{{projectName}}/api/routers/index";
 {{/if}}
 
 {{#if (includes examples "ai")}}
-import { createUIMessageStreamResponse, streamText, toUIMessageStream, type UIMessage, convertToModelMessages, wrapLanguageModel } from "ai";
-import { google } from "@ai-sdk/google";
-import { devToolsMiddleware } from "@ai-sdk/devtools";
+{{> aiImports}}
 {{/if}}
 
 {{#if (eq auth "better-auth")}}
@@ -15537,6 +15601,9 @@ import { auth } from "@{{projectName}}/auth";
 {{/if}}
 {{#if (eq payments "commet")}}
 import { createCommetCheckoutUrl } from "@{{projectName}}/auth/lib/payments";
+{{/if}}
+{{#if (eq payments "autumn")}}
+import { createAutumnCheckoutUrl, createAutumnPortalUrl, getAutumnPaymentState } from "@{{projectName}}/auth/lib/payments";
 {{/if}}
 {{#if (eq auth "clerk")}}
 import { clerkPlugin } from "@clerk/fastify";
@@ -15722,25 +15789,14 @@ fastify.register(fastifyTRPCPlugin, {
 {{/if}}
 
 {{#if (includes examples "ai")}}
-interface AiRequestBody {
-	id?: string;
-	messages: UIMessage[];
-}
-
-fastify.post('{{apiPrefix webDeploy serverDeploy}}/ai', async function (request) {
-	const { messages } = request.body as AiRequestBody;
-	const model = wrapLanguageModel({
-		model: google('gemini-2.5-flash'),
-		middleware: devToolsMiddleware(),
-	});
-	const result = streamText({
-		model,
-		messages: await convertToModelMessages(messages),
-	});
-
-	return createUIMessageStreamResponse({
-		stream: toUIMessageStream({ stream: result.stream }),
-	});
+fastify.post<{ Body: { messages: UIMessage[] } }>("{{apiPrefix webDeploy serverDeploy}}/ai", async function (request, reply) {
+  const { messages } = request.body;
+  const controller = new AbortController();
+  // The request body can close while the response is still streaming.
+  reply.raw.once("close", () => {
+    if (!reply.raw.writableFinished) controller.abort();
+  });
+  {{> aiStream signal="controller.signal"}}
 });
 {{/if}}
 
@@ -15781,18 +15837,14 @@ import { auth } from "@{{projectName}}/auth";
 {{#if (eq payments "commet")}}
 import { createCommetCheckoutUrl } from "@{{projectName}}/auth/lib/payments";
 {{/if}}
+{{#if (eq payments "autumn")}}
+import { createAutumnCheckoutUrl, createAutumnPortalUrl, getAutumnPaymentState } from "@{{projectName}}/auth/lib/payments";
+{{/if}}
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { logger } from "hono/logger";
-{{#if (and (includes examples "ai") (or (eq runtime "bun") (eq runtime "node")))}}
-import { createUIMessageStreamResponse, streamText, toUIMessageStream, type UIMessage, convertToModelMessages, wrapLanguageModel } from "ai";
-import { google } from "@ai-sdk/google";
-import { devToolsMiddleware } from "@ai-sdk/devtools";
-{{/if}}
-{{#if (and (includes examples "ai") (eq runtime "workers"))}}
-import { createUIMessageStreamResponse, streamText, toUIMessageStream, type UIMessage, convertToModelMessages, wrapLanguageModel } from "ai";
-import { createGoogleGenerativeAI } from "@ai-sdk/google";
-import { devToolsMiddleware } from "@ai-sdk/devtools";
+{{#if (includes examples "ai")}}
+{{> aiImports}}
 {{/if}}
 
 const app = new Hono();
@@ -15852,6 +15904,41 @@ app.post("/api/payments/commet/checkout", async (c) => {
 });
 {{/if}}
 
+
+{{#if (eq payments "autumn")}}
+app.post("/api/payments/autumn", async (c) => {
+{{#if (or (eq runtime "workers") (eq serverDeploy "cloudflare") (and (eq backend "self") (eq webDeploy "cloudflare")))}}
+	const authInstance = await createAuth();
+{{else}}
+	const authInstance = auth;
+{{/if}}
+	const session = await authInstance.api.getSession({ headers: c.req.raw.headers });
+	if (!session?.user) {
+		return c.json({ error: "Unauthorized" }, 401);
+	}
+
+	const body = (await c.req.json().catch(() => ({}))) as {
+		action?: "state" | "checkout" | "portal";
+		planId?: string;
+	};
+	if (body.action === "checkout") {
+		const url = await createAutumnCheckoutUrl({
+			userId: session.user.id,
+			planId: body.planId ?? "pro",
+			successUrl: \`\${ENV.CORS_ORIGIN}/success\`,
+		});
+		return c.json({ url });
+	}
+	if (body.action === "portal") {
+		const url = await createAutumnPortalUrl({
+			userId: session.user.id,
+			returnUrl: \`\${ENV.CORS_ORIGIN}/dashboard\`,
+		});
+		return c.json({ url });
+	}
+	return c.json(await getAutumnPaymentState(session.user.id));
+});
+{{/if}}
 {{#if (and (eq auth "better-auth") (eq payments "polar") (or (includes frontend "native-bare") (includes frontend "native-uniwind") (includes frontend "native-unistyles")))}}
 const nativeAppUrl = "{{projectName}}://";
 const allowedNativeProtocols = new Set(["exp:", new URL(nativeAppUrl).protocol]);
@@ -15935,50 +16022,14 @@ app.use(
 );
 {{/if}}
 
-{{#if (and (includes examples "ai") (or (eq runtime "bun") (eq runtime "node")))}}
+{{#if (includes examples "ai")}}
 app.post("{{apiPrefix webDeploy serverDeploy}}/ai", async (c) => {
-	const body = await c.req.json<{ messages?: UIMessage[] }>();
-	const uiMessages = body.messages || [];
-	const model = wrapLanguageModel({
-		model: google("gemini-2.5-flash"),
-		middleware: devToolsMiddleware(),
-	});
-	const result = streamText({
-		model,
-		messages: await convertToModelMessages(uiMessages),
-	});
-
-	return createUIMessageStreamResponse({
-		stream: toUIMessageStream({ stream: result.stream }),
-	});
+  const { messages } = await c.req.json<{ messages: UIMessage[] }>();
+  {{> aiStream signal="c.req.raw.signal"}}
 });
 {{/if}}
 
-{{#if (and (includes examples "ai") (eq runtime "workers"))}}
-app.post("{{apiPrefix webDeploy serverDeploy}}/ai", async (c) => {
-	const body = await c.req.json<{ messages?: UIMessage[] }>();
-	const uiMessages = body.messages || [];
-	const google = createGoogleGenerativeAI({
-		apiKey: ENV.GOOGLE_GENERATIVE_AI_API_KEY,
-	});
-	const model = wrapLanguageModel({
-		model: google("gemini-2.5-flash"),
-		middleware: devToolsMiddleware(),
-	});
-	const result = streamText({
-		model,
-		messages: await convertToModelMessages(uiMessages),
-	});
-
-	return createUIMessageStreamResponse({
-		stream: toUIMessageStream({ stream: result.stream }),
-	});
-});
-{{/if}}
-
-app.get("/", (c) => {
-	return c.text("OK");
-});
+app.get("/", (c) => c.text("OK"));
 
 {{#if (eq runtime "node")}}
 import { serve } from "@hono/node-server";
@@ -16243,6 +16294,7 @@ local.db-*
 # Logs
 logs
 .evlog/
+.devtools/
 *.log
 npm-debug.log*
 yarn-debug.log*
@@ -16278,7 +16330,7 @@ temp
   ],
 {{#if (and (includes frontend "solid") (ne packageManager "pnpm"))}}
   "overrides": {
-    "solid-js": "^2.0.5"
+    "solid-js": "^2.0.6"
   },
 {{/if}}
   "scripts": {}
@@ -16339,7 +16391,7 @@ volumes:
 
 services:
   postgres:
-    image: postgres:18
+    image: postgres:19
     container_name: {{projectName}}-postgres
     environment:
       POSTGRES_DB: {{projectName}}
@@ -17452,7 +17504,7 @@ services:
 {{#if (eq dbSetup "docker")}}
 {{#if (eq database "postgres")}}
   postgres:
-    image: postgres:18
+    image: postgres:19
     container_name: {{projectName}}-postgres
     environment:
       POSTGRES_DB: {{projectName}}
@@ -18328,6 +18380,7 @@ export const ENV = process.env as Readonly<EnvSchemaAsStrings>;
 {{else if (includes addons "varlock")}}
 {{#if (ne backend "self")}}
 import "varlock/auto-load";
+
 {{/if}}
 export { ENV } from "./env{{#if (and (eq backend "self") (includes frontend "svelte"))}}.generated{{/if}}";
 {{else}}
@@ -18386,7 +18439,7 @@ import { components } from "./_generated/api";
 
 export const chatAgent = new Agent(components.agent, {
   name: "Chat Agent",
-  languageModel: google("gemini-2.5-flash"),
+  languageModel: google("gemini-3.5-flash-lite"),
   instructions: "You are a helpful AI assistant. Be concise and friendly in your responses.",
 });
 `],
@@ -18458,108 +18511,39 @@ export const generateResponseAsync = internalAction({
   },
 });
 `],
-  ["examples/ai/fullstack/next/src/app/api/ai/route.ts.hbs", `import { google } from "@ai-sdk/google";
-import { createUIMessageStreamResponse, streamText, toUIMessageStream, type UIMessage, convertToModelMessages, wrapLanguageModel } from "ai";
-import { devToolsMiddleware } from "@ai-sdk/devtools";
+  ["examples/ai/fullstack/next/src/app/api/ai/route.ts.hbs", `{{> aiImports}}
 
 export const maxDuration = 30;
 
 export async function POST(req: Request) {
-	const { messages }: { messages: UIMessage[] } = await req.json();
-
-	const model = wrapLanguageModel({
-		model: google("gemini-2.5-flash"),
-		middleware: devToolsMiddleware(),
-	});
-	const result = streamText({
-		model,
-		messages: await convertToModelMessages(messages),
-	});
-
-	return createUIMessageStreamResponse({
-		stream: toUIMessageStream({ stream: result.stream }),
-	});
+  const { messages }: { messages: UIMessage[] } = await req.json();
+  {{> aiStream signal="req.signal"}}
 }
 `],
-  ["examples/ai/fullstack/nuxt/server/api/ai.post.ts.hbs", `import { devToolsMiddleware } from "@ai-sdk/devtools";
-import { google } from "@ai-sdk/google";
-import { createUIMessageStreamResponse, streamText, toUIMessageStream, convertToModelMessages, wrapLanguageModel } from "ai";
+  ["examples/ai/fullstack/nuxt/server/api/ai.post.ts.hbs", `{{> aiImports}}
 
 export default defineEventHandler(async (event) => {
-  const body = await readBody(event);
-  const uiMessages = body.messages || [];
-
-  const model = wrapLanguageModel({
-    model: google("gemini-2.5-flash"),
-    middleware: devToolsMiddleware(),
-  });
-
-  const result = streamText({
-    model,
-    messages: await convertToModelMessages(uiMessages),
-  });
-
-  return createUIMessageStreamResponse({
-    stream: toUIMessageStream({ stream: result.stream }),
-  });
+  const { messages } = await readBody<{ messages: UIMessage[] }>(event);
+  {{> aiStream}}
 });
 `],
-  ["examples/ai/fullstack/svelte/src/routes/api/ai/+server.ts.hbs", `import { devToolsMiddleware } from "@ai-sdk/devtools";
-import { google } from "@ai-sdk/google";
-import { convertToModelMessages, createUIMessageStreamResponse, streamText, toUIMessageStream, type UIMessage, wrapLanguageModel } from "ai";
-import type { RequestHandler } from "@sveltejs/kit";
+  ["examples/ai/fullstack/svelte/src/routes/api/ai/+server.ts.hbs", `import type { RequestHandler } from "@sveltejs/kit";
+{{> aiImports}}
 
 export const POST: RequestHandler = async ({ request }) => {
-	const { messages }: { messages: UIMessage[] } = await request.json();
-
-	const model = wrapLanguageModel({
-		model: google("gemini-2.5-flash"),
-		middleware: devToolsMiddleware(),
-	});
-	const result = streamText({
-		model,
-		messages: await convertToModelMessages(messages),
-	});
-
-	return createUIMessageStreamResponse({
-		stream: toUIMessageStream({ stream: result.stream }),
-	});
+  const { messages }: { messages: UIMessage[] } = await request.json();
+  {{> aiStream signal="request.signal"}}
 };
 `],
   ["examples/ai/fullstack/tanstack-start/src/routes/api/ai/$.ts.hbs", `import { createFileRoute } from "@tanstack/react-router";
-import { google } from "@ai-sdk/google";
-import { createUIMessageStreamResponse, streamText, toUIMessageStream, type UIMessage, convertToModelMessages, wrapLanguageModel } from "ai";
-import { devToolsMiddleware } from "@ai-sdk/devtools";
+{{> aiImports}}
 
 export const Route = createFileRoute("/api/ai/$")({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        try {
-          const { messages }: { messages: UIMessage[] } = await request.json();
-
-          const model = wrapLanguageModel({
-            model: google("gemini-2.5-flash"),
-            middleware: devToolsMiddleware(),
-          });
-          const result = streamText({
-            model,
-            messages: await convertToModelMessages(messages),
-          });
-
-          return createUIMessageStreamResponse({
-            stream: toUIMessageStream({ stream: result.stream }),
-          });
-        } catch (error) {
-          console.error("AI API error:", error);
-          return new Response(
-            JSON.stringify({ error: "Failed to process AI request" }),
-            {
-              status: 500,
-              headers: { "Content-Type": "application/json" },
-            },
-          );
-        }
+        const { messages }: { messages: UIMessage[] } = await request.json();
+        {{> aiStream signal="request.signal"}}
       },
     },
   },
@@ -23529,15 +23513,18 @@ function RouteComponent() {
 
 		{#each chat.messages as message (message.id)}
 			<div
-				class="p-3 rounded-lg w-fit max-w-[85%] text-sm md:text-base"
-				class:ml-auto={message.role === "user"}
-				class:bg-primary={message.role === "user"}
-				class:bg-secondary={message.role === "assistant"}
+				class={[
+					"p-3 rounded-lg w-fit max-w-[85%] text-sm md:text-base",
+					message.role === "user" && "ml-auto bg-primary",
+					message.role === "assistant" && "bg-secondary",
+				]}
 			>
 				<p
-					class="mb-1 text-sm font-semibold"
-					class:text-indigo-600={message.role === "user"}
-					class:text-neutral-400={message.role === "assistant"}
+					class={[
+						"mb-1 text-sm font-semibold",
+						message.role === "user" && "text-indigo-600",
+						message.role === "assistant" && "text-neutral-400",
+					]}
 				>
 					{message.role === "user" ? "You" : "AI Assistant"}
 				</p>
@@ -27129,7 +27116,7 @@ export default defineConfig({
     "astro": "astro"
   },
   "dependencies": {
-    "astro": "^7.5.2"
+    "astro": "^7.5.3"
   },
   "devDependencies": {
 		"@astrojs/check": "^0.9.12",
@@ -28503,6 +28490,7 @@ const { withVarlockMetroConfig } = require("@varlock/expo-integration/metro-conf
 const { getDefaultConfig } = require("expo/metro-config");
 
 const config = getDefaultConfig(__dirname);
+{{> convexAuthMetro}}
 {{#if (or (eq webDeploy "cloudflare") (eq serverDeploy "cloudflare"))}}
 // Alchemy writes runtime state here; block it to avoid Metro refresh loops.
 const blockList = config.resolver.blockList ?? [];
@@ -28529,23 +28517,23 @@ module.exports = {{#if (includes addons "varlock")}}withVarlockMetroConfig(confi
     "check-types": "{{#if (and (eq api "orpc") (ne backend "convex") (ne backend "none"))}}tsc -b ../../packages/api && {{/if}}tsc --noEmit"
   },
   "dependencies": {
-    "@expo/ui": "~58.1.2",
+    "@expo/ui": "~58.2.1",
     "@expo/vector-icons": "^15.1.1",
-    "@tanstack/react-query": "^5.108.7",
+    "@tanstack/react-query": "^5.108.10",
     {{#if (includes examples "ai")}}
     "@stardazed/streams-text-encoding": "^1.0.2",
-    "@ungap/structured-clone": "^1.4.0",
+    "@ungap/structured-clone": "^1.4.1",
     {{/if}}
-    "expo": "~58.1.3",
+    "expo": "~58.1.5",
     "expo-constants": "~58.0.16",
     "expo-dev-client": "~58.0.23",
     "expo-crypto": "~58.0.9",
     "expo-font": "~58.0.12",
-    "expo-linking": "~58.0.17",
+    "expo-linking": "~58.0.18",
     "expo-network": "~58.0.6",
-    "expo-router": "~58.1.0",
+    "expo-router": "~58.1.2",
     "expo-secure-store": "~58.0.4",
-    "expo-splash-screen": "~58.0.15",
+    "expo-splash-screen": "~58.0.16",
     "expo-status-bar": "~58.0.6",
     "expo-system-ui": "~58.0.7",
     "expo-web-browser": "~58.1.0",
@@ -28557,7 +28545,7 @@ module.exports = {{#if (includes addons "varlock")}}withVarlockMetroConfig(confi
     "react-native-safe-area-context": "~5.11.1",
     "react-native-screens": "~4.31.0",
     "react-native-web": "~0.21.4",
-    "react-native-worklets": "0.13.0"
+    "react-native-worklets": "0.13.3"
   },
   "devDependencies": {
     "@types/react": "~19.3.4",
@@ -29894,6 +29882,7 @@ const { withVarlockMetroConfig } = require("@varlock/expo-integration/metro-conf
 const { getDefaultConfig } = require("expo/metro-config");
 
 const config = getDefaultConfig(__dirname);
+{{> convexAuthMetro}}
 {{#if (or (eq webDeploy "cloudflare") (eq serverDeploy "cloudflare"))}}
 // Alchemy writes runtime state here; block it to avoid Metro refresh loops.
 const blockList = config.resolver.blockList ?? [];
@@ -29923,18 +29912,18 @@ module.exports = {{#if (includes addons "varlock")}}withVarlockMetroConfig(confi
     "@expo/vector-icons": "^15.1.1",
     {{#if (includes examples "ai")}}
     "@stardazed/streams-text-encoding": "^1.0.2",
-    "@ungap/structured-clone": "^1.4.0",
+    "@ungap/structured-clone": "^1.4.1",
     {{/if}}
-    "expo": "~58.1.3",
+    "expo": "~58.1.5",
     "expo-constants": "~58.0.16",
     "expo-crypto": "~58.0.9",
     "expo-dev-client": "~58.0.23",
     "expo-font": "~58.0.12",
-    "expo-linking": "~58.0.17",
+    "expo-linking": "~58.0.18",
     "expo-network": "~58.0.6",
-    "expo-router": "~58.1.0",
+    "expo-router": "~58.1.2",
     "expo-secure-store": "~58.0.4",
-    "expo-splash-screen": "~58.0.15",
+    "expo-splash-screen": "~58.0.16",
     "expo-status-bar": "~58.0.6",
     "expo-system-ui": "~58.0.7",
     "expo-web-browser": "~58.1.0",
@@ -29948,11 +29937,11 @@ module.exports = {{#if (includes addons "varlock")}}withVarlockMetroConfig(confi
     "react-native-screens": "~4.31.0",
     "react-native-unistyles": "^3.9.1",
     "react-native-web": "~0.21.4",
-    "react-native-worklets": "0.13.0"
+    "react-native-worklets": "0.13.3"
   },
   "devDependencies": {
-    "ajv": "^8.20.0",
-    "@babel/core": "^7.29.19",
+    "ajv": "^8.21.0",
+    "@babel/core": "^7.29.21",
     "@types/react": "~19.3.4",
     "typescript": "~6.0.3"
   }
@@ -31087,6 +31076,7 @@ const { wrapWithReanimatedMetroConfig } = require("react-native-reanimated/metro
 
 /** @type {import('expo/metro-config').MetroConfig} */
 const config = getDefaultConfig(__dirname);
+{{> convexAuthMetro}}
 {{#if (or (eq webDeploy "cloudflare") (eq serverDeploy "cloudflare"))}}
 // Alchemy writes runtime state here; block it to avoid Metro refresh loops.
 const blockList = config.resolver.blockList ?? [];
@@ -31124,18 +31114,18 @@ module.exports = {{#if (includes addons "varlock")}}withVarlockMetroConfig(uniwi
     "@expo/vector-icons": "^15.1.1",
     {{#if (includes examples "ai")}}
     "@stardazed/streams-text-encoding": "^1.0.2",
-    "@ungap/structured-clone": "^1.4.0",
+    "@ungap/structured-clone": "^1.4.1",
     {{/if}}
-    "expo": "~58.1.3",
+    "expo": "~58.1.5",
     "expo-constants": "~58.0.16",
     "expo-dev-client": "~58.0.23",
     "expo-font": "~58.0.12",
     "expo-haptics": "~58.0.8",
-    "expo-linking": "~58.0.17",
+    "expo-linking": "~58.0.18",
     "expo-network": "~58.0.6",
-    "expo-router": "~58.1.0",
+    "expo-router": "~58.1.2",
     "expo-secure-store": "~58.0.4",
-    "expo-splash-screen": "~58.0.15",
+    "expo-splash-screen": "~58.0.16",
     "expo-status-bar": "~58.0.6",
     "expo-system-ui": "~58.0.7",
     "expo-web-browser": "~58.1.0",
@@ -31150,9 +31140,9 @@ module.exports = {{#if (includes addons "varlock")}}withVarlockMetroConfig(uniwi
     "react-native-screens": "~4.31.0",
     "react-native-svg": "15.16.0",
     "react-native-web": "~0.21.4",
-    "react-native-worklets": "0.13.0",
+    "react-native-worklets": "0.13.3",
     "tailwind-merge": "^3.7.3",
-    "tailwind-variants": "^4.1.0",
+    "tailwind-variants": "^4.2.1",
     "tailwindcss": "^4.3.5",
     "uniwind": "^1.14.1"
   },
@@ -31580,15 +31570,15 @@ export default defineNuxtConfig({
     "postinstall": "nuxt prepare"
   },
   "dependencies": {
-    "@nuxt/ui": "^4.13.2",
+    "@nuxt/ui": "^4.13.3",
     "nuxt": "^4.7.1",
-    "vue": "^3.5.47",
-    "vue-router": "^5.7.1"
+    "vue": "^3.5.48",
+    "vue-router": "^5.7.7"
   },
   "devDependencies": {
     "tailwindcss": "^4.3.5",
-    "@iconify-json/lucide": "^1.2.166",
-    "vue-tsc": "^3.4.1"
+    "@iconify-json/lucide": "^1.2.169",
+    "vue-tsc": "^3.4.5"
   },
   "engines": {
     "node": "^22.22.3 || ^24.15.0 || >=26.0.0"
@@ -31683,8 +31673,8 @@ export default {{#if (and (includes addons "varlock") (ne webDeploy "cloudflare"
   "dependencies": {
     "@{{projectName}}/ui": "{{#if (eq packageManager "npm")}}*{{else}}workspace:*{{/if}}",
     "@swc/helpers": "^0.5.24",
-    "lucide-react": "^1.92.0",
-    "next": "^16.5.2",
+    "lucide-react": "^1.96.0",
+    "next": "^16.5.3",
     "next-themes": "^0.4.6",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
@@ -31942,9 +31932,6 @@ import { getQueryClient, makeTRPCClient, TRPCProvider } from "@/utils/trpc";
 {{/if}}
 import { ThemeProvider } from "./theme-provider";
 import { Toaster } from "@{{projectName}}/ui/components/sonner";
-{{#if (eq payments "autumn")}}
-import { AutumnProvider } from "autumn-js/react";
-{{/if}}
 
 {{#if (eq backend "convex")}}
 const convex = new ConvexReactClient(ENV.NEXT_PUBLIC_CONVEX_URL);
@@ -31985,9 +31972,6 @@ export default function Providers({
 
 {{/if}}
   return (
-{{#if (eq payments "autumn")}}
-    <AutumnProvider useBetterAuth={true}>
-{{/if}}
     <ThemeProvider
       attribute="class"
       defaultTheme="system"
@@ -32032,9 +32016,6 @@ export default function Providers({
       {{/if}}
       <Toaster richColors />
     </ThemeProvider>
-{{#if (eq payments "autumn")}}
-    </AutumnProvider>
-{{/if}}
   );
 }
 `],
@@ -32109,25 +32090,25 @@ export function ThemeProvider({
   },
   "dependencies": {
     "@{{projectName}}/ui": "{{#if (eq packageManager "npm")}}*{{else}}workspace:*{{/if}}",
-    "@react-router/fs-routes": "^8.5.4",
-    "@react-router/node": "^8.5.4",
-    "@react-router/serve": "^8.5.4",
-    "isbot": "^5.2.5",
-    "lucide-react": "^1.92.0",
+    "@react-router/fs-routes": "^8.5.5",
+    "@react-router/node": "^8.5.5",
+    "@react-router/serve": "^8.5.5",
+    "isbot": "^5.2.8",
+    "lucide-react": "^1.96.0",
     "next-themes": "^0.4.6",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "react-router": "^8.5.4",
+    "react-router": "^8.5.5",
     "sonner": "^2.0.8"
   },
   "devDependencies": {
-    "@react-router/dev": "^8.5.4",
+    "@react-router/dev": "^8.5.5",
     "@tailwindcss/vite": "^4.3.5",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "tailwindcss": "^4.3.5",
-    "vite": "^8.4.4"
+    "vite": "^8.4.6"
   }
 }
 `],
@@ -32200,9 +32181,6 @@ import "./index.css";
 import Header from "./components/header";
 import { ThemeProvider } from "./components/theme-provider";
 import { Toaster } from "@{{projectName}}/ui/components/sonner";
-{{#if (eq payments "autumn")}}
-import { AutumnProvider } from "autumn-js/react";
-{{/if}}
 {{#if (eq auth "clerk")}}
 import { ClerkProvider{{#if (or (eq backend "convex") (ne api "none"))}}, useAuth{{/if}} } from "@clerk/react-router";
 import { clerkMiddleware, rootAuthLoader } from "@clerk/react-router/server";
@@ -32279,15 +32257,9 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <Links />
       </head>
       <body>
-{{#if (eq payments "autumn")}}
-        <AutumnProvider useBetterAuth={true}>
-{{/if}}
         {children}
         <ScrollRestoration />
         <Scripts />
-{{#if (eq payments "autumn")}}
-        </AutumnProvider>
-{{/if}}
       </body>
     </html>
   );
@@ -32694,23 +32666,23 @@ export default defineConfig({{#if (and (eq webDeploy "vercel") (not (or (include
 	"dependencies": {
         "@{{projectName}}/ui": "{{#if (eq packageManager "npm")}}*{{else}}workspace:*{{/if}}",
 		"@tailwindcss/vite": "^4.3.5",
-		"@tanstack/react-router": "^1.171.0",
-		"lucide-react": "^1.92.0",
+		"@tanstack/react-router": "^1.172.1",
+		"lucide-react": "^1.96.0",
         "next-themes": "^0.4.6",
 		"react": "^19.3.1",
 		"react-dom": "^19.3.1",
         "sonner": "^2.0.8"
 	},
 	"devDependencies": {
-		"@tanstack/react-router-devtools": "^1.167.5",
-		"@tanstack/router-plugin": "^1.170.1",
+		"@tanstack/react-router-devtools": "^1.167.7",
+		"@tanstack/router-plugin": "^1.170.3",
 		"@types/node": "^26.6.12",
 		"@types/react": "^19.3.4",
 		"@types/react-dom": "^19.3.0",
-		"@vitejs/plugin-react": "^6.3.1",
+		"@vitejs/plugin-react": "^6.4.0",
 		"postcss": "^8.5.35",
 		"tailwindcss": "^4.3.5",
-		"vite": "^8.4.4"
+		"vite": "^8.4.6"
 	}
 }
 `],
@@ -32898,9 +32870,6 @@ if (!rootElement.innerHTML) {
   ["frontend/react/tanstack-router/src/routes/__root.tsx.hbs", `import Header from "@/components/header";
 import { ThemeProvider } from "@/components/theme-provider";
 import { Toaster } from "@{{projectName}}/ui/components/sonner";
-{{#if (eq payments "autumn")}}
-import { AutumnProvider } from "autumn-js/react";
-{{/if}}
 {{#if (eq api "orpc")}}
 import { link, orpc } from "@/utils/orpc";
 import type { QueryClient } from "@tanstack/react-query";
@@ -32967,9 +32936,6 @@ function RootComponent() {
   return (
     <>
       <HeadContent />
-{{#if (eq payments "autumn")}}
-      <AutumnProvider useBetterAuth={true}>
-{{/if}}
       {{#if (eq api "orpc")}}
         <ThemeProvider
           attribute="class"
@@ -32997,9 +32963,6 @@ function RootComponent() {
         <Toaster richColors />
       </ThemeProvider>
       {{/if}}
-{{#if (eq payments "autumn")}}
-      </AutumnProvider>
-{{/if}}
       <TanStackRouterDevtools position="bottom-left" />
       {{#if (or (eq api "orpc") (eq api "trpc"))}}
       <ReactQueryDevtools position="bottom" buttonPosition="bottom-right" />
@@ -33156,10 +33119,10 @@ export default defineConfig({
   "dependencies": {
     "@{{projectName}}/ui": "{{#if (eq packageManager "npm")}}*{{else}}workspace:*{{/if}}",
     "@tailwindcss/vite": "^4.3.5",
-    "@tanstack/react-query": "^5.108.7",
-    "@tanstack/react-router": "^1.171.0",
-    "@tanstack/react-start": "^1.170.1",
-    "lucide-react": "^1.92.0",
+    "@tanstack/react-query": "^5.108.10",
+    "@tanstack/react-router": "^1.172.1",
+    "@tanstack/react-start": "^1.170.3",
+    "lucide-react": "^1.96.0",
     "next-themes": "^0.4.6",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
@@ -33167,14 +33130,14 @@ export default defineConfig({
     "tailwindcss": "^4.3.5"
   },
   "devDependencies": {
-    "@tanstack/react-router-devtools": "^1.167.5",
+    "@tanstack/react-router-devtools": "^1.167.7",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/react": "^16.3.3",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
-    "@vitejs/plugin-react": "^6.3.1",
+    "@vitejs/plugin-react": "^6.4.0",
     "jsdom": "^31.3.0",
-    "vite": "^8.4.4",
+    "vite": "^8.4.6",
     "web-vitals": "^6.2.3"
   }
 }
@@ -33369,9 +33332,6 @@ import {
 import { TanStackRouterDevtools } from "@tanstack/react-router-devtools";
 import Header from "../components/header";
 import appCss from "../index.css?url";
-{{#if (eq payments "autumn")}}
-import { AutumnProvider } from "autumn-js/react";
-{{/if}}
 {{#if (eq backend "convex")}}
 import type { QueryClient } from "@tanstack/react-query";
 import type { ConvexQueryClient } from "@convex-dev/react-query";
@@ -33596,9 +33556,6 @@ function RootDocument() {
         <HeadContent />
       </head>
       <body>
-{{#if (eq payments "autumn")}}
-        <AutumnProvider useBetterAuth={true}>
-{{/if}}
         <div className="grid h-svh grid-rows-[auto_1fr]">
           <Header />
           <Outlet />
@@ -33609,9 +33566,6 @@ function RootDocument() {
         <ReactQueryDevtools position="bottom" buttonPosition="bottom-right" />
         {{/unless}}
         <Scripts />
-{{#if (eq payments "autumn")}}
-        </AutumnProvider>
-{{/if}}
       </body>
     </html>
   );
@@ -33740,7 +33694,7 @@ import { varlockVitePlugin } from "@varlock/vite-integration";
 {{/if}}
 import { defineConfig } from "{{#if (includes addons "vite-plus")}}vite-plus{{else}}vite{{/if}}";
 import { tanstackStart } from "@tanstack/react-start/plugin/vite";
-{{#if (or (eq webDeploy "docker") (eq webDeploy "vercel") (and (eq webDeploy "prisma") (not (usesPrismaWebsite this))) (and (ne webDeploy "cloudflare") (ne webDeploy "prisma") (includes addons "axiom")))}}
+{{#if (or (eq webDeploy "docker") (eq webDeploy "vercel") (and (eq webDeploy "prisma") (not (usesPrismaWebsite this))) (and (ne webDeploy "cloudflare") (ne webDeploy "prisma") (or (includes addons "axiom") (includes addons "evlog"))))}}
 import { nitro } from "nitro/vite";
 {{/if}}
 import tailwindcss from "@tailwindcss/vite";
@@ -33793,7 +33747,7 @@ export default defineConfig({
         },
       },
 {{/if}}),
-{{#if (or (eq webDeploy "docker") (eq webDeploy "vercel") (and (eq webDeploy "prisma") (not (usesPrismaWebsite this))) (and (ne webDeploy "cloudflare") (ne webDeploy "prisma") (includes addons "axiom")))}}
+{{#if (or (eq webDeploy "docker") (eq webDeploy "vercel") (and (eq webDeploy "prisma") (not (usesPrismaWebsite this))) (and (ne webDeploy "cloudflare") (ne webDeploy "prisma") (or (includes addons "axiom") (includes addons "evlog"))))}}
     nitro({{#if (eq webDeploy "docker")}}{ preset: "{{#if (eq runtime "bun")}}bun{{else}}node-server{{/if}}" }{{/if}}),
 {{/if}}
     viteReact(),
@@ -34018,16 +33972,16 @@ dist
   "dependencies": {
     "@solidjs/meta": "^2.0.0",
     "@solidjs/router": "^2.0.1",
-    "@solidjs/web": "^2.0.5",
-    "solid-js": "^2.0.5"
+    "@solidjs/web": "^2.0.6",
+    "solid-js": "^2.0.6"
   },
   "devDependencies": {
     "@solidjs/vite-plugin": "^3.0.1",
     "@tailwindcss/vite": "^4.3.5",
     "filesystem-routing": "0.5.0",
     "tailwindcss": "^4.3.5",
-    "vite": "^8.4.4"{{#unless (eq webDeploy "cloudflare")}},
-    "nitro": "3.0.261211-rc"{{/unless}}
+    "vite": "^8.4.6"{{#unless (eq webDeploy "cloudflare")}},
+    "nitro": "3.0.26122300"{{/unless}}
   },
   "engines": {
     "node": ">=24"
@@ -34407,17 +34361,17 @@ vite.config.ts.timestamp-*
 	},
 	"devDependencies": {
 		{{#if (or (includes addons "electrobun") (includes addons "tauri"))}}
-		"@sveltejs/adapter-static": "^4.0.1",
+		"@sveltejs/adapter-static": "^4.0.2",
 		{{else if (eq webDeploy "none")}}
 		"@sveltejs/adapter-auto": "^10.0.0",
 		{{/if}}
-		"@sveltejs/kit": "^3.5.3",
-		"@sveltejs/vite-plugin-svelte": "^7.3.3",
+		"@sveltejs/kit": "^3.7.0",
+		"@sveltejs/vite-plugin-svelte": "^7.4.0",
 		"@tailwindcss/vite": "^4.3.5",
-		"svelte": "^5.61.1",
-		"svelte-check": "^4.8.1",
+		"svelte": "^5.63.0",
+		"svelte-check": "^4.8.2",
 		"tailwindcss": "^4.3.5",
-		"vite": "^8.4.4"
+		"vite": "^8.4.6"
 	},
 	"dependencies": {}
 }
@@ -34820,12 +34774,12 @@ export default defineConfig({
     "./postcss.config": "./postcss.config.mjs"
   },
   "dependencies": {
-    "@base-ui/react": "^1.9.0",
+    "@base-ui/react": "^1.10.0",
     "@shadcn/react": "^0.3.1",
     "shadcn": "^4.24.1",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",
-    "lucide-react": "^1.92.0",
+    "lucide-react": "^1.96.0",
     "next-themes": "^0.4.6",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
@@ -36560,7 +36514,158 @@ export { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider }
   "exclude": ["node_modules"]
 }
 `],
-  ["payments/autumn/web/react/base/src/lib/payments.ts.hbs", `import { useCustomer } from "autumn-js/react";
+  ["payments/autumn/fullstack/next/src/app/api/payments/autumn/route.ts.hbs", `{{#if (or (eq runtime "workers") (eq serverDeploy "cloudflare") (and (eq backend "self") (eq webDeploy "cloudflare")))}}
+import { createAuth } from "@{{projectName}}/auth";
+{{else}}
+import { auth } from "@{{projectName}}/auth";
+{{/if}}
+import {
+	createAutumnCheckoutUrl,
+	createAutumnPortalUrl,
+	getAutumnPaymentState,
+} from "@{{projectName}}/auth/lib/payments";
+
+export async function POST(request: Request) {
+{{#if (or (eq runtime "workers") (eq serverDeploy "cloudflare") (and (eq backend "self") (eq webDeploy "cloudflare")))}}
+	const auth = await createAuth();
+{{/if}}
+	const session = await auth.api.getSession({ headers: request.headers });
+	if (!session?.user) {
+		return Response.json({ error: "Unauthorized" }, { status: 401 });
+	}
+
+	const body = (await request.json().catch(() => ({}))) as {
+		action?: "state" | "checkout" | "portal";
+		planId?: string;
+	};
+	if (body.action === "checkout") {
+		const url = await createAutumnCheckoutUrl({
+			userId: session.user.id,
+			planId: body.planId ?? "pro",
+			successUrl: new URL("/success", request.url).toString(),
+		});
+		return Response.json({ url });
+	}
+	if (body.action === "portal") {
+		const url = await createAutumnPortalUrl({
+			userId: session.user.id,
+			returnUrl: new URL("/dashboard", request.url).toString(),
+		});
+		return Response.json({ url });
+	}
+	return Response.json(await getAutumnPaymentState(session.user.id));
+}
+`],
+  ["payments/autumn/fullstack/tanstack-start/src/routes/api/payments/autumn.ts.hbs", `{{#if (eq backend "self")}}
+{{#if (or (eq runtime "workers") (eq serverDeploy "cloudflare") (and (eq backend "self") (eq webDeploy "cloudflare")))}}
+import { createAuth } from '@{{projectName}}/auth'
+{{else}}
+import { auth } from '@{{projectName}}/auth'
+{{/if}}
+{{else}}
+import { createAuth } from '@{{projectName}}/auth'
+{{/if}}
+import { createAutumnCheckoutUrl, createAutumnPortalUrl, getAutumnPaymentState } from '@{{projectName}}/auth/lib/payments'
+import { createFileRoute } from '@tanstack/react-router'
+
+export const Route = createFileRoute('/api/payments/autumn')({
+  server: {
+    handlers: {
+      POST: async ({ request }) => {
+        {{#if (or (eq runtime "workers") (eq serverDeploy "cloudflare") (and (eq backend "self") (eq webDeploy "cloudflare")))}}
+        const auth = await createAuth()
+        {{/if}}
+        const session = await auth.api.getSession({ headers: request.headers })
+        if (!session?.user) {
+          return Response.json({ error: 'Unauthorized' }, { status: 401 })
+        }
+
+        const body = (await request.json().catch(() => ({}))) as {
+          action?: 'state' | 'checkout' | 'portal'
+          planId?: string
+        }
+        if (body.action === 'checkout') {
+          const url = await createAutumnCheckoutUrl({
+            userId: session.user.id,
+            planId: body.planId ?? 'pro',
+            successUrl: new URL('/success', request.url).toString(),
+          })
+          return Response.json({ url })
+        }
+        if (body.action === 'portal') {
+          const url = await createAutumnPortalUrl({
+            userId: session.user.id,
+            returnUrl: new URL('/dashboard', request.url).toString(),
+          })
+          return Response.json({ url })
+        }
+        return Response.json(await getAutumnPaymentState(session.user.id))
+      },
+    },
+  },
+})
+`],
+  ["payments/autumn/server/base/src/lib/payments.ts.hbs", `import { Autumn } from "autumn-js";
+
+function getAutumnClient(): Autumn {
+  const secretKey = process.env.AUTUMN_SECRET_KEY;
+  if (!secretKey) {
+    throw new Error("AUTUMN_SECRET_KEY is not set");
+  }
+  return new Autumn({ secretKey });
+}
+
+export async function getAutumnPaymentState(userId: string): Promise<{
+  isActive: boolean;
+  planLabel: string;
+}> {
+  const customer = await getAutumnClient().customers.getOrCreate({ customerId: userId });
+  const isActive = customer.subscriptions.some((subscription) => subscription.status === "active");
+  return { isActive, planLabel: isActive ? "Pro" : "Free" };
+}
+
+export async function createAutumnCheckoutUrl(params: {
+  userId: string;
+  planId: string;
+  successUrl: string;
+}): Promise<string | null> {
+  const autumn = getAutumnClient();
+  await autumn.customers.getOrCreate({ customerId: params.userId });
+  const result = await autumn.billing.attach({
+    customerId: params.userId,
+    planId: params.planId,
+    successUrl: params.successUrl,
+  });
+  return result.paymentUrl ?? null;
+}
+
+export async function createAutumnPortalUrl(params: {
+  userId: string;
+  returnUrl: string;
+}): Promise<string> {
+  const result = await getAutumnClient().billing.openCustomerPortal({
+    customerId: params.userId,
+    returnUrl: params.returnUrl,
+  });
+  return result.url;
+}
+`],
+  ["payments/autumn/web/react/base/src/lib/payments.ts.hbs", `import { useEffect, useState } from "react";
+{{#if (ne backend "self")}}
+{{#unless (includes frontend "next")}}
+import { ENV } from "../env{{#if (eq webDeploy "cloudflare")}}.public{{/if}}";
+{{/unless}}
+{{/if}}
+
+const PRO_PLAN_ID = "pro";
+
+{{#if (eq backend "self")}}
+const AUTUMN_URL = "/api/payments/autumn";
+{{else if (includes frontend "next")}}
+const AUTUMN_URL = \`\${process.env.NEXT_PUBLIC_SERVER_URL!}/api/payments/autumn\`;
+{{else}}
+const AUTUMN_URL = \`\${ENV.VITE_SERVER_URL.replace(/\\/$/, "")}/api/payments/autumn\`;
+{{/if}}
 
 export interface PaymentState {
   isActive: boolean;
@@ -36573,17 +36678,54 @@ export function usePayment(): {
   checkout: () => Promise<void>;
   portal: () => Promise<void>;
 } {
-  const { data, isLoading, attach, openCustomerPortal } = useCustomer();
+  const [isActive, setIsActive] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
 
-  const isActive =
-    data?.subscriptions?.some((subscription) => subscription.status === "active") ?? false;
+  useEffect(() => {
+    let cancelled = false;
+
+    async function load() {
+      const response = await fetch(AUTUMN_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ action: "state" }),
+      });
+      if (cancelled) return;
+      if (response.ok) {
+        const data = (await response.json()) as { isActive?: boolean };
+        if (!cancelled) setIsActive(Boolean(data.isActive));
+      }
+      if (!cancelled) setIsLoading(false);
+    }
+
+    void load();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const runAction = async (action: "checkout" | "portal") => {
+    const response = await fetch(AUTUMN_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "include",
+      body: JSON.stringify(action === "checkout" ? { action, planId: PRO_PLAN_ID } : { action }),
+    });
+    if (!response.ok) return;
+    const data = (await response.json()) as { url?: string | null };
+    if (data.url) {
+      window.location.href = data.url;
+    }
+  };
 
   const checkout = async (): Promise<void> => {
-    await attach({ planId: "pro", successUrl: "/success" });
+    await runAction("checkout");
   };
 
   const portal = async (): Promise<void> => {
-    await openCustomerPortal({ returnUrl: "/dashboard" });
+    await runAction("portal");
   };
 
   return {
@@ -36616,7 +36758,7 @@ export interface PaymentState {
 export async function getPaymentState(): Promise<PaymentState> {
   const { data, error } = await authClient.subscription.list();
   const isActive =
-    !error && (data ?? []).some((subscription) => ACTIVE_STATUSES.includes(subscription.status));
+    !error && (data ?? []).some((subscription: { status: string }) => ACTIVE_STATUSES.includes(subscription.status));
   return { isActive, planLabel: isActive ? "Pro" : "Free" };
 }
 
@@ -36660,7 +36802,7 @@ export function usePayment(): {
     const { data, error } = await $authClient.subscription.list();
     isActive.value =
       !error &&
-      (data ?? []).some((subscription) => ACTIVE_STATUSES.includes(subscription.status));
+      (data ?? []).some((subscription: { status: string }) => ACTIVE_STATUSES.includes(subscription.status));
     isLoading.value = false;
   });
 
@@ -36716,7 +36858,7 @@ export function usePayment(): {
       if (cancelled) return;
       setIsActive(
         !error &&
-          (data ?? []).some((subscription) => ACTIVE_STATUSES.includes(subscription.status)),
+          (data ?? []).some((subscription: { status: string }) => ACTIVE_STATUSES.includes(subscription.status)),
       );
       setIsLoading(false);
     }
@@ -36776,7 +36918,7 @@ export function usePayment(): {
     const { data, error } = await authClient.subscription.list();
     setIsActive(
       !error &&
-        (data ?? []).some((subscription) => ACTIVE_STATUSES.includes(subscription.status)),
+        (data ?? []).some((subscription: { status: string }) => ACTIVE_STATUSES.includes(subscription.status)),
     );
     setIsLoading(false);
   });
@@ -36833,7 +36975,7 @@ function ensureLoaded(): void {
   void authClient.subscription.list().then(({ data, error }) => {
     isActive.set(
       !error &&
-        (data ?? []).some((subscription) => ACTIVE_STATUSES.includes(subscription.status)),
+        (data ?? []).some((subscription: { status: string }) => ACTIVE_STATUSES.includes(subscription.status)),
     );
     isLoading.set(false);
   });
@@ -37181,9 +37323,9 @@ export async function checkout(): Promise<void> {
 }
 
 export async function portal(): Promise<void> {
-  const { data, error } = await authClient.customer.portal();
-  if (error || !data?.url) return;
-  window.location.href = data.url;
+  const { url } = await authClient.customer.portal();
+  if (!url) return;
+  window.location.href = url;
 }
 `],
   ["payments/commet/web/nuxt/app/lib/payments.ts.hbs", `import type { ComputedRef, Ref } from "vue";
@@ -37306,9 +37448,9 @@ export function usePayment(): {
   };
 
   const portal = async () => {
-    const { data, error } = await authClient.customer.portal();
-    if (error || !data?.url) return;
-    window.location.href = data.url;
+    const { url } = await authClient.customer.portal();
+    if (!url) return;
+    window.location.href = url;
   };
 
   return {
@@ -37372,9 +37514,9 @@ export function usePayment(): {
   };
 
   const portal = async (): Promise<void> => {
-    const { data, error } = await authClient.customer.portal();
-    if (error || !data?.url) return;
-    window.location.href = data.url;
+    const { url } = await authClient.customer.portal();
+    if (!url) return;
+    window.location.href = url;
   };
 
   return { state, isLoading, checkout, portal };
@@ -37433,9 +37575,9 @@ async function checkout(): Promise<void> {
 }
 
 async function portal(): Promise<void> {
-  const { data, error } = await authClient.customer.portal();
-  if (error || !data?.url) return;
-  window.location.href = data.url;
+  const { url } = await authClient.customer.portal();
+  if (!url) return;
+  window.location.href = url;
 }
 
 export function usePayment(): {
@@ -38274,7 +38416,7 @@ export const getPayment = createServerFn({ method: "GET" })
 
 export function createStripeClient(config: { STRIPE_SECRET_KEY: string }) {
   return new Stripe(config.STRIPE_SECRET_KEY, {
-    apiVersion: "2026-08-26.dahlia",
+    apiVersion: "2026-12-16.endive",
   });
 }
 `],
@@ -38539,4 +38681,4 @@ export function usePayment(): {
 `]
 ]);
 
-export const TEMPLATE_COUNT = 585;
+export const TEMPLATE_COUNT = 588;

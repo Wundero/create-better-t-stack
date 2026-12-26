@@ -51,9 +51,9 @@ async function checkout(): Promise<void> {
 }
 
 async function portal(): Promise<void> {
-  const { data, error } = await authClient.customer.portal();
-  if (error || !data?.url) return;
-  window.location.href = data.url;
+  const { url } = await authClient.customer.portal();
+  if (!url) return;
+  window.location.href = url;
 }
 
 export function usePayment(): {
