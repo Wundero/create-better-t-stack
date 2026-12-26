@@ -45,7 +45,7 @@ function expectNoNextThemes(files: Map<string, string>) {
 // Generator dedupes shared deps into root workspaces.catalog ("catalog:" in leaf pkg).
 function expectThemeVersionPinned(files: Map<string, string>) {
   const pinned = [...files.values()].some((content) =>
-    content.includes('"@wrksz/themes": "^2.0.2"'),
+    content.includes('"@wrksz/themes": "^2.1.2"'),
   );
   expect(pinned).toBe(true);
 }
