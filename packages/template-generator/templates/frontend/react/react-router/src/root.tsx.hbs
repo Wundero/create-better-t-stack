@@ -12,6 +12,8 @@ import Header from "./components/header";
 import { ThemeProvider } from "./components/theme-provider";
 import { ThemeScript } from "@wrksz/themes/script";
 import { Toaster } from "@{{projectName}}/ui/components/sonner";
+{{#unless (eq shadcn.base "react-aria")}}import { TooltipProvider } from "@{{projectName}}/ui/components/tooltip";
+{{/unless}}
 {{#if (usesShadcnDirection shadcn i18n i18nOptions)}}import { LocaleDirectionProvider } from "./components/locale-direction-provider";
 {{else if shadcn.rtl}}import { DirectionProvider } from "@{{projectName}}/ui/components/direction";
 {{/if}}
@@ -98,7 +100,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
         {{#if (usesShadcnDirection shadcn i18n i18nOptions)}}<LocaleDirectionProvider>
         {{else if shadcn.rtl}}<DirectionProvider direction="rtl">
         {{/if}}{{#if (eq payments "autumn")}}<AutumnProvider useBetterAuth={true}>
-        {{/if}}{children}
+        {{/if}}{{#unless (eq shadcn.base "react-aria")}}<TooltipProvider>{children}</TooltipProvider>{{else}}{children}{{/unless}}
         <ScrollRestoration />
         <Scripts />{{#if (eq payments "autumn")}}
         </AutumnProvider>{{/if}}{{#if (usesShadcnDirection shadcn i18n i18nOptions)}}

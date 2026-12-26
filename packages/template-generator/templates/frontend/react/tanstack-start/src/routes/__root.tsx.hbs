@@ -1,4 +1,6 @@
 import { Toaster } from "@{{projectName}}/ui/components/sonner";
+{{#unless (eq shadcn.base "react-aria")}}import { TooltipProvider } from "@{{projectName}}/ui/components/tooltip";
+{{/unless}}
 {{#if (usesShadcnDirection shadcn i18n i18nOptions)}}import { LocaleDirectionProvider } from "@/components/locale-direction-provider";
 {{else if shadcn.rtl}}import { DirectionProvider } from "@{{projectName}}/ui/components/direction";
 {{/if}}{{#unless (eq backend "convex")}} {{#unless (eq api "none")}}
@@ -157,13 +159,15 @@ function RootDocument() {
           <body>
             {{#if (usesShadcnDirection shadcn i18n i18nOptions)}}<LocaleDirectionProvider>
             {{else if shadcn.rtl}}<DirectionProvider direction="rtl">
-            {{/if}}<div className="grid h-svh grid-rows-[auto_1fr]">
-              <Header />
-              <Outlet />
-            </div>
-            <Toaster richColors />
-            <TanStackRouterDevtools position="bottom-left" />
-            <Scripts />{{#if (usesShadcnDirection shadcn i18n i18nOptions)}}
+            {{/if}}{{#unless (eq shadcn.base "react-aria")}}<TooltipProvider>{{/unless}}
+              <div className="grid h-svh grid-rows-[auto_1fr]">
+                <Header />
+                <Outlet />
+              </div>
+              <Toaster richColors />
+              <TanStackRouterDevtools position="bottom-left" />
+              <Scripts />
+            {{#unless (eq shadcn.base "react-aria")}}</TooltipProvider>{{/unless}}{{#if (usesShadcnDirection shadcn i18n i18nOptions)}}
             </LocaleDirectionProvider>
             {{else if shadcn.rtl}}
             </DirectionProvider>{{/if}}
@@ -187,13 +191,15 @@ function RootDocument() {
         <body>
           {{#if (usesShadcnDirection shadcn i18n i18nOptions)}}<LocaleDirectionProvider>
           {{else if shadcn.rtl}}<DirectionProvider direction="rtl">
-          {{/if}}<div className="grid h-svh grid-rows-[auto_1fr]">
-            <Header />
-            <Outlet />
-          </div>
-          <Toaster richColors />
-          <TanStackRouterDevtools position="bottom-left" />
-          <Scripts />{{#if (usesShadcnDirection shadcn i18n i18nOptions)}}
+          {{/if}}{{#unless (eq shadcn.base "react-aria")}}<TooltipProvider>{{/unless}}
+            <div className="grid h-svh grid-rows-[auto_1fr]">
+              <Header />
+              <Outlet />
+            </div>
+            <Toaster richColors />
+            <TanStackRouterDevtools position="bottom-left" />
+            <Scripts />
+          {{#unless (eq shadcn.base "react-aria")}}</TooltipProvider>{{/unless}}{{#if (usesShadcnDirection shadcn i18n i18nOptions)}}
           </LocaleDirectionProvider>
           {{else if shadcn.rtl}}
           </DirectionProvider>{{/if}}
@@ -214,16 +220,18 @@ function RootDocument() {
         <body>
           {{#if (usesShadcnDirection shadcn i18n i18nOptions)}}<LocaleDirectionProvider>
           {{else if shadcn.rtl}}<DirectionProvider direction="rtl">
-          {{/if}}<div className="grid h-svh grid-rows-[auto_1fr]">
-            <Header />
-            <Outlet />
-          </div>
-          <Toaster richColors />
-          <TanStackRouterDevtools position="bottom-left" />
-          {{#unless (eq api "none")}}
-          <ReactQueryDevtools position="bottom" buttonPosition="bottom-right" />
-          {{/unless}}
-          <Scripts />{{#if (usesShadcnDirection shadcn i18n i18nOptions)}}
+          {{/if}}{{#unless (eq shadcn.base "react-aria")}}<TooltipProvider>{{/unless}}
+            <div className="grid h-svh grid-rows-[auto_1fr]">
+              <Header />
+              <Outlet />
+            </div>
+            <Toaster richColors />
+            <TanStackRouterDevtools position="bottom-left" />
+            {{#unless (eq api "none")}}
+            <ReactQueryDevtools position="bottom" buttonPosition="bottom-right" />
+            {{/unless}}
+            <Scripts />
+          {{#unless (eq shadcn.base "react-aria")}}</TooltipProvider>{{/unless}}{{#if (usesShadcnDirection shadcn i18n i18nOptions)}}
           </LocaleDirectionProvider>
           {{else if shadcn.rtl}}
           </DirectionProvider>{{/if}}
@@ -242,13 +250,15 @@ function RootDocument() {
         <body>
           {{#if (usesShadcnDirection shadcn i18n i18nOptions)}}<LocaleDirectionProvider>
           {{else if shadcn.rtl}}<DirectionProvider direction="rtl">
-          {{/if}}<div className="grid h-svh grid-rows-[auto_1fr]">
-            <Header />
-            <Outlet />
-          </div>
-          <Toaster richColors />
-          <TanStackRouterDevtools position="bottom-left" />
-          <Scripts />{{#if (usesShadcnDirection shadcn i18n i18nOptions)}}
+          {{/if}}{{#unless (eq shadcn.base "react-aria")}}<TooltipProvider>{{/unless}}
+            <div className="grid h-svh grid-rows-[auto_1fr]">
+              <Header />
+              <Outlet />
+            </div>
+            <Toaster richColors />
+            <TanStackRouterDevtools position="bottom-left" />
+            <Scripts />
+          {{#unless (eq shadcn.base "react-aria")}}</TooltipProvider>{{/unless}}{{#if (usesShadcnDirection shadcn i18n i18nOptions)}}
           </LocaleDirectionProvider>
           {{else if shadcn.rtl}}
           </DirectionProvider>{{/if}}
@@ -266,17 +276,18 @@ function RootDocument() {
         {{#if (usesShadcnDirection shadcn i18n i18nOptions)}}<LocaleDirectionProvider>
         {{else if shadcn.rtl}}<DirectionProvider direction="rtl">
         {{/if}}{{#if (eq payments "autumn")}}<AutumnProvider useBetterAuth={true}>
-{{/if}}
-        <div className="grid h-svh grid-rows-[auto_1fr]">
-          <Header />
-          <Outlet />
-        </div>
-        <Toaster richColors />
-        <TanStackRouterDevtools position="bottom-left" />
-        {{#unless (eq api "none")}}
-        <ReactQueryDevtools position="bottom" buttonPosition="bottom-right" />
-        {{/unless}}
-        <Scripts />{{#if (eq payments "autumn")}}
+{{/if}}{{#unless (eq shadcn.base "react-aria")}}<TooltipProvider>{{/unless}}
+          <div className="grid h-svh grid-rows-[auto_1fr]">
+            <Header />
+            <Outlet />
+          </div>
+          <Toaster richColors />
+          <TanStackRouterDevtools position="bottom-left" />
+          {{#unless (eq api "none")}}
+          <ReactQueryDevtools position="bottom" buttonPosition="bottom-right" />
+          {{/unless}}
+          <Scripts />
+        {{#unless (eq shadcn.base "react-aria")}}</TooltipProvider>{{/unless}}{{#if (eq payments "autumn")}}
         </AutumnProvider>{{/if}}{{#if (usesShadcnDirection shadcn i18n i18nOptions)}}
         </LocaleDirectionProvider>
         {{else if shadcn.rtl}}

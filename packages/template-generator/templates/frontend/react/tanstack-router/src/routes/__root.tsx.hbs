@@ -1,6 +1,8 @@
 import Header from "@/components/header";
 import { ThemeProvider } from "@/components/theme-provider";
 import { Toaster } from "@{{projectName}}/ui/components/sonner";
+{{#unless (eq shadcn.base "react-aria")}}import { TooltipProvider } from "@{{projectName}}/ui/components/tooltip";
+{{/unless}}
 {{#if (usesShadcnDirection shadcn i18n i18nOptions)}}import { LocaleDirectionProvider } from "@/components/locale-direction-provider";
 {{else if shadcn.rtl}}import { DirectionProvider } from "@{{projectName}}/ui/components/direction";
 {{/if}}
@@ -73,7 +75,7 @@ function RootComponent() {
   return (
     {{#if (usesShadcnDirection shadcn i18n i18nOptions)}}<LocaleDirectionProvider>
     {{else if shadcn.rtl}}<DirectionProvider direction="rtl">
-    {{/if}}<>
+    {{/if}}{{#unless (eq shadcn.base "react-aria")}}<TooltipProvider>{{else}}<>{{/unless}}
       <HeadContent />
 {{#if (eq payments "autumn")}}
       <AutumnProvider useBetterAuth={true}>
@@ -112,7 +114,7 @@ function RootComponent() {
       {{#if (or (eq api "orpc") (eq api "trpc"))}}
       <ReactQueryDevtools position="bottom" buttonPosition="bottom-right" />
       {{/if}}
-    </>{{#if (usesShadcnDirection shadcn i18n i18nOptions)}}
+    {{#unless (eq shadcn.base "react-aria")}}</TooltipProvider>{{else}}</>{{/unless}}{{#if (usesShadcnDirection shadcn i18n i18nOptions)}}
     </LocaleDirectionProvider>
     {{else if shadcn.rtl}}
     </DirectionProvider>{{/if}}
