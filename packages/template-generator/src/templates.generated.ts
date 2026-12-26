@@ -17698,7 +17698,7 @@ app.post("{{apiPrefix webDeploy serverDeploy}}/ai", async (c) => {
 app.get("/", (c) => c.text("OK"));
 
 {{#if (eq runtime "lambda")}}
-import { handle } from "hono/aws-lambda";
+import { handle } from "@hono/aws-lambda";
 
 export const handler = handle(app);
 {{else if (eq runtime "node")}}
@@ -19264,7 +19264,7 @@ export function createPrismaClient(env: DatabaseConfig) {
 
 export type Database = ReturnType<typeof createPrismaClient>;
 `],
-  ["deploy/aws/lambda/lambda.ts.hbs", `import { handle } from "hono/aws-lambda";
+  ["deploy/aws/lambda/lambda.ts.hbs", `import { handle } from "@hono/aws-lambda";
 
 import { app } from "./index";
 

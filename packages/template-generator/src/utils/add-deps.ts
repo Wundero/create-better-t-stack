@@ -85,7 +85,7 @@ export const dependencyVersionMap = {
   ws: "^8.23.4",
 
   mysql2: "^3.27.0",
-  "@aws-sdk/client-rds-data": "^3.1140.0",
+  "@aws-sdk/client-rds-data": "^3.1197.0",
   "@aws-sdk/client-s3": "^3.1143.0",
   "@aws-sdk/client-sqs": "^3.1143.0",
   "@aws-sdk/client-sns": "^3.1143.0",
@@ -147,6 +147,7 @@ export const dependencyVersionMap = {
   "@sinclair/typebox": "^0.34.52",
 
   "@hono/node-server": "^2.2.0",
+  "@hono/aws-lambda": "^1.0.4",
   "@hono/trpc-server": "^0.4.3",
   hono: "^5.0.6",
 
