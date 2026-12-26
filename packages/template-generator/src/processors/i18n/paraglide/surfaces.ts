@@ -188,7 +188,7 @@ export function wireServerRoutes(vfs: VirtualFileSystem, backend: ProjectConfig[
       wireServerEntry(
         vfs,
         'app.get("/i18n-demo", (c) => c.json(renderI18nDemo()));\n\n',
-        'app.get("/", (c) => {',
+        'app.get("/", (c) => c.text("OK"));',
       );
       return;
     case "express":
