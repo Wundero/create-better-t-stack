@@ -1,4 +1,4 @@
-import { betterAuth } from "better-auth";
+import { betterAuth{{#if (or (eq payments "creem") (eq payments "chargebee"))}}, type Auth{{/if}} } from "better-auth";
 {{#if (includes addons "turnstile")}}
 import { captcha } from "better-auth/plugins";
 {{/if}}

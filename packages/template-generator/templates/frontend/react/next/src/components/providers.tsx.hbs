@@ -38,9 +38,6 @@ import { getQueryClient, makeTRPCClient, TRPCProvider } from "@/utils/trpc";
 import { Toaster } from "@{{projectName}}/ui/components/sonner";
 {{#unless (eq shadcn.base "react-aria")}}import { TooltipProvider } from "@{{projectName}}/ui/components/tooltip";
 {{/unless}}
-{{#if (eq payments "autumn")}}
-import { AutumnProvider } from "autumn-js/react";
-{{/if}}
 
 {{#if (eq backend "convex")}}
 const convex = new ConvexReactClient(ENV.NEXT_PUBLIC_CONVEX_URL);
@@ -82,9 +79,6 @@ export default function Providers({
 {{/if}}
   return (
     <>
-{{#if (eq payments "autumn")}}
-      <AutumnProvider useBetterAuth={true}>
-{{/if}}
       {{#unless (eq shadcn.base "react-aria")}}<TooltipProvider>
       {{/unless}}{{#if (eq backend "convex")}}
         {{#if (eq auth "clerk")}}
@@ -125,9 +119,6 @@ export default function Providers({
       </TooltipProvider>
       {{/unless}}
       <Toaster richColors />
-{{#if (eq payments "autumn")}}
-      </AutumnProvider>
-{{/if}}
     </>
   );
 }

@@ -12,6 +12,35 @@ import { createContext } from "@{{projectName}}/api/context";
 import { appRouter } from "@{{projectName}}/api/routers/index";
 import { fetchRequestHandler } from "@trpc/server/adapters/fetch";
 {{/if}}
+{{#if (eq payments "autumn")}}
+	.post("/api/payments/autumn", async (context) => {
+		const session = await auth.api.getSession({ headers: context.request.headers });
+		if (!session?.user) {
+			return context.status(401, { error: "Unauthorized" });
+		}
+
+		const body = (await context.request.json().catch(() => ({}))) as {
+			action?: "state" | "checkout" | "portal";
+			planId?: string;
+		};
+		if (body.action === "checkout") {
+			const url = await createAutumnCheckoutUrl({
+				userId: session.user.id,
+				planId: body.planId ?? "pro",
+				successUrl: `${ENV.CORS_ORIGIN}/success`,
+			});
+			return { url };
+		}
+		if (body.action === "portal") {
+			const url = await createAutumnPortalUrl({
+				userId: session.user.id,
+				returnUrl: `${ENV.CORS_ORIGIN}/dashboard`,
+			});
+			return { url };
+		}
+		return getAutumnPaymentState(session.user.id);
+	})
+{{/if}}
 {{#if (eq api "orpc")}}
 import { OpenAPIHandler } from "@orpc/openapi/fetch";
 import { OpenAPIReferencePlugin } from "@orpc/openapi/plugins";
@@ -26,6 +55,9 @@ import { auth } from "@{{projectName}}/auth";
 {{/if}}
 {{#if (eq payments "commet")}}
 import { createCommetCheckoutUrl } from "@{{projectName}}/auth/lib/payments";
+{{/if}}
+{{#if (eq payments "autumn")}}
+import { createAutumnCheckoutUrl, createAutumnPortalUrl, getAutumnPaymentState } from "@{{projectName}}/auth/lib/payments";
 {{/if}}
 
 {{#if (eq api "orpc")}}

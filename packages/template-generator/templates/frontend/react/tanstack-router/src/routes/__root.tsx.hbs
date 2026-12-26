@@ -6,9 +6,6 @@ import { Toaster } from "@{{projectName}}/ui/components/sonner";
 {{#if (usesShadcnDirection shadcn i18n i18nOptions)}}import { LocaleDirectionProvider } from "@/components/locale-direction-provider";
 {{else if shadcn.rtl}}import { DirectionProvider } from "@{{projectName}}/ui/components/direction";
 {{/if}}
-{{#if (eq payments "autumn")}}
-import { AutumnProvider } from "autumn-js/react";
-{{/if}}
 {{#if (eq api "orpc")}}
 import { link, orpc } from "@/utils/orpc";
 import type { QueryClient } from "@tanstack/react-query";
@@ -77,9 +74,6 @@ function RootComponent() {
     {{else if shadcn.rtl}}<DirectionProvider direction="rtl">
     {{/if}}{{#unless (eq shadcn.base "react-aria")}}<TooltipProvider>{{else}}<>{{/unless}}
       <HeadContent />
-{{#if (eq payments "autumn")}}
-      <AutumnProvider useBetterAuth={true}>
-{{/if}}
       {{#if (eq api "orpc")}}
         <ThemeProvider
           attribute="class"
@@ -107,9 +101,6 @@ function RootComponent() {
         <Toaster richColors />
       </ThemeProvider>
       {{/if}}
-{{#if (eq payments "autumn")}}
-      </AutumnProvider>
-{{/if}}
       <TanStackRouterDevtools position="bottom-left" />
       {{#if (or (eq api "orpc") (eq api "trpc"))}}
       <ReactQueryDevtools position="bottom" buttonPosition="bottom-right" />

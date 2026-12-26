@@ -23,6 +23,9 @@ import { auth } from "@{{projectName}}/auth";
 {{#if (eq payments "commet")}}
 import { createCommetCheckoutUrl } from "@{{projectName}}/auth/lib/payments";
 {{/if}}
+{{#if (eq payments "autumn")}}
+import { createAutumnCheckoutUrl, createAutumnPortalUrl, getAutumnPaymentState } from "@{{projectName}}/auth/lib/payments";
+{{/if}}
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { logger } from "hono/logger";
@@ -90,6 +93,41 @@ app.post("/api/payments/commet/checkout", async (c) => {
 });
 {{/if}}
 
+
+{{#if (eq payments "autumn")}}
+app.post("/api/payments/autumn", async (c) => {
+{{#if (or (eq runtime "workers") (eq serverDeploy "cloudflare") (and (eq backend "self") (eq webDeploy "cloudflare")))}}
+	const authInstance = await createAuth();
+{{else}}
+	const authInstance = auth;
+{{/if}}
+	const session = await authInstance.api.getSession({ headers: c.req.raw.headers });
+	if (!session?.user) {
+		return c.json({ error: "Unauthorized" }, 401);
+	}
+
+	const body = (await c.req.json().catch(() => ({}))) as {
+		action?: "state" | "checkout" | "portal";
+		planId?: string;
+	};
+	if (body.action === "checkout") {
+		const url = await createAutumnCheckoutUrl({
+			userId: session.user.id,
+			planId: body.planId ?? "pro",
+			successUrl: `${ENV.CORS_ORIGIN}/success`,
+		});
+		return c.json({ url });
+	}
+	if (body.action === "portal") {
+		const url = await createAutumnPortalUrl({
+			userId: session.user.id,
+			returnUrl: `${ENV.CORS_ORIGIN}/dashboard`,
+		});
+		return c.json({ url });
+	}
+	return c.json(await getAutumnPaymentState(session.user.id));
+});
+{{/if}}
 {{#if (and (eq auth "better-auth") (eq payments "polar") (or (includes frontend "native-bare") (includes frontend "native-uniwind") (includes frontend "native-unistyles")))}}
 const nativeAppUrl = "{{projectName}}://";
 const allowedNativeProtocols = new Set(["exp:", new URL(nativeAppUrl).protocol]);

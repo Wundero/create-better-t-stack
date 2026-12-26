@@ -2,6 +2,40 @@
 import Fastify from "fastify";
 import fastifyCors from "@fastify/cors";
 
+{{#if (eq payments "autumn")}}
+fastify.post("/api/payments/autumn", async (request, reply) => {
+	const headers = new Headers();
+	Object.entries(request.headers).forEach(([key, value]) => {
+		if (value) headers.append(key, value.toString());
+	});
+	const session = await auth.api.getSession({ headers });
+	if (!session?.user) {
+		reply.status(401).send({ error: "Unauthorized" });
+		return;
+	}
+
+	const body = (request.body ?? {}) as { action?: "state" | "checkout" | "portal"; planId?: string };
+	if (body.action === "checkout") {
+		const url = await createAutumnCheckoutUrl({
+			userId: session.user.id,
+			planId: body.planId ?? "pro",
+			successUrl: `${ENV.CORS_ORIGIN}/success`,
+		});
+		reply.send({ url });
+		return;
+	}
+	if (body.action === "portal") {
+		const url = await createAutumnPortalUrl({
+			userId: session.user.id,
+			returnUrl: `${ENV.CORS_ORIGIN}/dashboard`,
+		});
+		reply.send({ url });
+		return;
+	}
+	reply.send(await getAutumnPaymentState(session.user.id));
+});
+{{/if}}
+
 {{#if (eq api "trpc")}}
 import { fastifyTRPCPlugin, type FastifyTRPCPluginOptions } from "@trpc/server/adapters/fastify";
 import { createContext } from "@{{projectName}}/api/context";
@@ -27,6 +61,9 @@ import { auth } from "@{{projectName}}/auth";
 {{/if}}
 {{#if (eq payments "commet")}}
 import { createCommetCheckoutUrl } from "@{{projectName}}/auth/lib/payments";
+{{/if}}
+{{#if (eq payments "autumn")}}
+import { createAutumnCheckoutUrl, createAutumnPortalUrl, getAutumnPaymentState } from "@{{projectName}}/auth/lib/payments";
 {{/if}}
 {{#if (eq auth "clerk")}}
 import { clerkPlugin } from "@clerk/fastify";

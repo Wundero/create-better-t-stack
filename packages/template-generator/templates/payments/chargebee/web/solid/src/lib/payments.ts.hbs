@@ -22,7 +22,7 @@ export function usePayment(): {
     const { data, error } = await authClient.subscription.list();
     setIsActive(
       !error &&
-        (data ?? []).some((subscription) => ACTIVE_STATUSES.includes(subscription.status)),
+        (data ?? []).some((subscription: { status: string }) => ACTIVE_STATUSES.includes(subscription.status)),
     );
     setIsLoading(false);
   });
