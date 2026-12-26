@@ -171,5 +171,6 @@ function getRuntimeDevDeps(runtime: ProjectConfig["runtime"]): AvailableDependen
   if (runtime === "none") return ["@types/node"];
   if (runtime === "node" || runtime === "workers") return ["@types/node"];
   if (runtime === "bun") return ["@types/bun"];
+  if (runtime === "lambda") return ["@types/node"];
   return [];
 }

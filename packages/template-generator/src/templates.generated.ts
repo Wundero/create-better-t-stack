@@ -145,7 +145,7 @@ export default {
   "type": "module",
   "scripts": {},
   "devDependencies": {
-    "@types/bun": "^1.4.5",
+    "@types/bun": "^1.5.0",
     "concurrently": "^10.1.0",
     "electrobun": "^2.0.8",
     "typescript": "^6.0.3"
@@ -14664,7 +14664,7 @@ export default defineConfig({
   plugins: [unwasm({ esmImport: true })],
   {{/if}}
   deps: {
-    alwaysBundle: [/@{{projectName}}\\/.*/],
+    alwaysBundle: (id) => id.startsWith("@{{projectName}}/"),
     {{#if (eq runtime "workers")}}
     neverBundle: ["cloudflare:workers"],
     {{/if}}
@@ -14678,9 +14678,7 @@ import { node } from "@elysiajs/node";
 import { Elysia } from "elysia";
 import { cors } from "@elysiajs/cors";
 {{#if (includes examples "ai")}}
-import { google } from "@ai-sdk/google";
-import { convertToModelMessages, createUIMessageStreamResponse, streamText, toUIMessageStream, type UIMessage, wrapLanguageModel } from "ai";
-import { devToolsMiddleware } from "@ai-sdk/devtools";
+{{> aiImports}}
 {{/if}}
 {{#if (eq api "trpc")}}
 import { createContext } from "@{{projectName}}/api/context";
@@ -14811,20 +14809,8 @@ const apiHandler = new OpenAPIHandler(appRouter, {
 {{/if}}
 {{#if (includes examples "ai")}}
 	.post("{{apiPrefix webDeploy serverDeploy}}/ai", async (context) => {
-		const body = (await context.request.json()) as { messages?: UIMessage[] };
-		const uiMessages = body.messages || [];
-		const model = wrapLanguageModel({
-			model: google("gemini-2.5-flash"),
-			middleware: devToolsMiddleware(),
-		});
-		const result = streamText({
-			model,
-			messages: await convertToModelMessages(uiMessages),
-		});
-
-		return createUIMessageStreamResponse({
-			stream: toUIMessageStream({ stream: result.stream }),
-		});
+		const { messages } = context.body as { messages: UIMessage[] };
+		{{> aiStream signal="context.request.signal"}}
 	})
 {{/if}}
 	.get("/", () => "OK")
@@ -14863,9 +14849,7 @@ import { createContext } from "@{{projectName}}/api/context";
 import cors from "cors";
 import express from "express";
 {{#if (includes examples "ai")}}
-import { pipeUIMessageStreamToResponse, streamText, toUIMessageStream, type UIMessage, convertToModelMessages, wrapLanguageModel } from "ai";
-import { google } from "@ai-sdk/google";
-import { devToolsMiddleware } from "@ai-sdk/devtools";
+{{> aiImports}}
 {{/if}}
 {{#if (eq auth "better-auth")}}
 import { auth } from "@{{projectName}}/auth";
@@ -14975,19 +14959,8 @@ app.use(express.json());
 
 {{#if (includes examples "ai")}}
 app.post("{{apiPrefix webDeploy serverDeploy}}/ai", async (req, res) => {
-	const { messages = [] } = (req.body || {}) as { messages: UIMessage[] };
-	const model = wrapLanguageModel({
-		model: google("gemini-2.5-flash"),
-		middleware: devToolsMiddleware(),
-	});
-	const result = streamText({
-		model,
-		messages: await convertToModelMessages(messages),
-	});
-	pipeUIMessageStreamToResponse({
-		response: res,
-		stream: toUIMessageStream({ stream: result.stream }),
-	});
+  const { messages }: { messages: UIMessage[] } = req.body;
+  {{> aiStream}}
 });
 {{/if}}
 
@@ -15020,9 +14993,7 @@ import { appRouter } from "@{{projectName}}/api/routers/index";
 {{/if}}
 
 {{#if (includes examples "ai")}}
-import { createUIMessageStreamResponse, streamText, toUIMessageStream, type UIMessage, convertToModelMessages, wrapLanguageModel } from "ai";
-import { google } from "@ai-sdk/google";
-import { devToolsMiddleware } from "@ai-sdk/devtools";
+{{> aiImports}}
 {{/if}}
 
 {{#if (eq auth "better-auth")}}
@@ -15184,25 +15155,14 @@ fastify.register(fastifyTRPCPlugin, {
 {{/if}}
 
 {{#if (includes examples "ai")}}
-interface AiRequestBody {
-	id?: string;
-	messages: UIMessage[];
-}
-
-fastify.post('{{apiPrefix webDeploy serverDeploy}}/ai', async function (request) {
-	const { messages } = request.body as AiRequestBody;
-	const model = wrapLanguageModel({
-		model: google('gemini-2.5-flash'),
-		middleware: devToolsMiddleware(),
-	});
-	const result = streamText({
-		model,
-		messages: await convertToModelMessages(messages),
-	});
-
-	return createUIMessageStreamResponse({
-		stream: toUIMessageStream({ stream: result.stream }),
-	});
+fastify.post<{ Body: { messages: UIMessage[] } }>("{{apiPrefix webDeploy serverDeploy}}/ai", async function (request, reply) {
+  const { messages } = request.body;
+  const controller = new AbortController();
+  // The request body can close while the response is still streaming.
+  reply.raw.once("close", () => {
+    if (!reply.raw.writableFinished) controller.abort();
+  });
+  {{> aiStream signal="controller.signal"}}
 });
 {{/if}}
 
@@ -15243,18 +15203,11 @@ import { auth } from "@{{projectName}}/auth";
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { logger } from "hono/logger";
-{{#if (and (includes examples "ai") (or (eq runtime "bun") (eq runtime "node")))}}
-import { createUIMessageStreamResponse, streamText, toUIMessageStream, type UIMessage, convertToModelMessages, wrapLanguageModel } from "ai";
-import { google } from "@ai-sdk/google";
-import { devToolsMiddleware } from "@ai-sdk/devtools";
-{{/if}}
-{{#if (and (includes examples "ai") (eq runtime "workers"))}}
-import { createUIMessageStreamResponse, streamText, toUIMessageStream, type UIMessage, convertToModelMessages, wrapLanguageModel } from "ai";
-import { createGoogleGenerativeAI } from "@ai-sdk/google";
-import { devToolsMiddleware } from "@ai-sdk/devtools";
+{{#if (includes examples "ai")}}
+{{> aiImports}}
 {{/if}}
 
-const app = new Hono();
+export const app = new Hono();
 
 app.use(logger());
 app.use(
@@ -15367,52 +15320,20 @@ app.use(
 );
 {{/if}}
 
-{{#if (and (includes examples "ai") (or (eq runtime "bun") (eq runtime "node")))}}
+{{#if (includes examples "ai")}}
 app.post("{{apiPrefix webDeploy serverDeploy}}/ai", async (c) => {
-	const body = await c.req.json<{ messages?: UIMessage[] }>();
-	const uiMessages = body.messages || [];
-	const model = wrapLanguageModel({
-		model: google("gemini-2.5-flash"),
-		middleware: devToolsMiddleware(),
-	});
-	const result = streamText({
-		model,
-		messages: await convertToModelMessages(uiMessages),
-	});
-
-	return createUIMessageStreamResponse({
-		stream: toUIMessageStream({ stream: result.stream }),
-	});
+  const { messages } = await c.req.json<{ messages: UIMessage[] }>();
+  {{> aiStream signal="c.req.raw.signal"}}
 });
 {{/if}}
 
-{{#if (and (includes examples "ai") (eq runtime "workers"))}}
-app.post("{{apiPrefix webDeploy serverDeploy}}/ai", async (c) => {
-	const body = await c.req.json<{ messages?: UIMessage[] }>();
-	const uiMessages = body.messages || [];
-	const google = createGoogleGenerativeAI({
-		apiKey: ENV.GOOGLE_GENERATIVE_AI_API_KEY,
-	});
-	const model = wrapLanguageModel({
-		model: google("gemini-2.5-flash"),
-		middleware: devToolsMiddleware(),
-	});
-	const result = streamText({
-		model,
-		messages: await convertToModelMessages(uiMessages),
-	});
+app.get("/", (c) => c.text("OK"));
 
-	return createUIMessageStreamResponse({
-		stream: toUIMessageStream({ stream: result.stream }),
-	});
-});
-{{/if}}
+{{#if (eq runtime "lambda")}}
+import { handle } from "@hono/aws-lambda";
 
-app.get("/", (c) => {
-	return c.text("OK");
-});
-
-{{#if (eq runtime "node")}}
+export const handler = handle(app);
+{{else if (eq runtime "node")}}
 import { serve } from "@hono/node-server";
 
 {{#if (eq serverDeploy "vercel")}}
@@ -15675,6 +15596,7 @@ local.db-*
 # Logs
 logs
 .evlog/
+.devtools/
 *.log
 npm-debug.log*
 yarn-debug.log*
@@ -15710,7 +15632,7 @@ temp
   ],
 {{#if (and (includes frontend "solid") (ne packageManager "pnpm"))}}
   "overrides": {
-    "solid-js": "^2.0.5"
+    "solid-js": "^2.0.6"
   },
 {{/if}}
   "scripts": {}
@@ -15719,6 +15641,299 @@ temp
   ["base/tsconfig.json.hbs", `{
   "extends": "@{{projectName}}/config/tsconfig.base.json",
 }
+`],
+  ["db-setup/aurora/drizzle/src/migrate-aurora.ts.hbs", `import { fileURLToPath } from "node:url";
+
+import { ExecuteStatementCommand, RDSDataClient, type SqlParameter } from "@aws-sdk/client-rds-data";
+import { readMigrationFiles } from "drizzle-orm/migrator";
+
+const resourceArn = process.env.DATABASE_CLUSTER_ARN;
+const secretArn = process.env.DATABASE_SECRET_ARN;
+const database = process.env.DATABASE_NAME ?? "app";
+const region = process.env.AWS_REGION ?? "us-east-1";
+
+if (!resourceArn || !secretArn) {
+	throw new Error(
+		"DATABASE_CLUSTER_ARN and DATABASE_SECRET_ARN are required to run Aurora migrations",
+	);
+}
+
+const client = new RDSDataClient({ region });
+
+function param(name: string, value: SqlParameter["value"]): SqlParameter {
+	return { name, value };
+}
+
+async function run(sql: string, parameters?: SqlParameter[]) {
+	await client.send(
+		new ExecuteStatementCommand({
+			resourceArn,
+			secretArn,
+			database,
+			sql,
+			parameters,
+			includeResultMetadata: false,
+		}),
+	);
+}
+
+async function select(sql: string): Promise<string[]> {
+	const response = await client.send(
+		new ExecuteStatementCommand({
+			resourceArn,
+			secretArn,
+			database,
+			sql,
+			includeResultMetadata: true,
+		}),
+	);
+	return (response.records ?? [])
+		.map((row) => row[0]?.stringValue)
+		.filter((value): value is string => typeof value === "string");
+}
+
+const migrationsFolder = fileURLToPath(new URL("./migrations", import.meta.url));
+const migrations = readMigrationFiles({ migrationsFolder });
+
+{{#if (eq database "mysql")}}
+const ledgerTable = "__drizzle_migrations";
+
+await run(
+	\`CREATE TABLE IF NOT EXISTS \${ledgerTable} (id SERIAL PRIMARY KEY, hash TEXT NOT NULL, created_at BIGINT, name TEXT, applied_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)\`,
+);
+
+const applied = new Set(await select(\`SELECT name FROM \${ledgerTable}\`));
+
+for (const migration of migrations) {
+	if (applied.has(migration.name)) continue;
+
+	for (const statement of migration.sql) {
+		await run(statement);
+	}
+
+	await run(\`insert into \${ledgerTable} (hash, created_at, name) values (:1, :2, :3)\`, [
+		param("1", { stringValue: migration.hash }),
+		param("2", { longValue: migration.folderMillis }),
+		param("3", { stringValue: migration.name }),
+	]);
+}
+{{else}}
+const ledgerSchema = "drizzle";
+const ledgerTable = "__drizzle_migrations";
+
+await run(\`CREATE SCHEMA IF NOT EXISTS "\${ledgerSchema}"\`);
+await run(
+	\`CREATE TABLE IF NOT EXISTS "\${ledgerSchema}"."\${ledgerTable}" (id SERIAL PRIMARY KEY, hash TEXT NOT NULL, created_at BIGINT, name TEXT, applied_at TIMESTAMP WITH TIME ZONE DEFAULT now())\`,
+);
+
+const applied = new Set(await select(\`SELECT name FROM "\${ledgerSchema}"."\${ledgerTable}"\`));
+
+for (const migration of migrations) {
+	if (applied.has(migration.name)) continue;
+
+	for (const statement of migration.sql) {
+		await run(statement);
+	}
+
+	await run(
+		\`insert into "\${ledgerSchema}"."\${ledgerTable}" (hash, created_at, name) values (:1, :2, :3)\`,
+		[
+			param("1", { stringValue: migration.hash }),
+			param("2", { longValue: migration.folderMillis }),
+			param("3", { stringValue: migration.name }),
+		],
+	);
+}
+{{/if}}
+
+client.destroy();
+`],
+  ["db-setup/aurora/prisma/src/migrate-aurora.ts.hbs", `import { createHash, randomUUID } from "node:crypto";
+import { existsSync } from "node:fs";
+import { readFile, readdir } from "node:fs/promises";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+import { ExecuteStatementCommand, RDSDataClient, type SqlParameter } from "@aws-sdk/client-rds-data";
+
+const resourceArn = process.env.DATABASE_CLUSTER_ARN;
+const secretArn = process.env.DATABASE_SECRET_ARN;
+const database = process.env.DATABASE_NAME ?? "app";
+const region = process.env.AWS_REGION ?? "us-east-1";
+
+if (!resourceArn || !secretArn) {
+	throw new Error(
+		"DATABASE_CLUSTER_ARN and DATABASE_SECRET_ARN are required to run Aurora migrations",
+	);
+}
+
+const client = new RDSDataClient({ region });
+
+function param(name: string, value: SqlParameter["value"]): SqlParameter {
+	return { name, value };
+}
+
+async function run(sql: string, parameters?: SqlParameter[]) {
+	await client.send(
+		new ExecuteStatementCommand({
+			resourceArn,
+			secretArn,
+			database,
+			sql,
+			parameters,
+			includeResultMetadata: false,
+		}),
+	);
+}
+
+async function select(sql: string): Promise<string[]> {
+	const response = await client.send(
+		new ExecuteStatementCommand({
+			resourceArn,
+			secretArn,
+			database,
+			sql,
+			includeResultMetadata: true,
+		}),
+	);
+	return (response.records ?? [])
+		.map((row) => row[0]?.stringValue)
+		.filter((value): value is string => typeof value === "string");
+}
+
+function splitStatements(script: string): string[] {
+	const statements: string[] = [];
+	let current = "";
+	let index = 0;
+
+	while (index < script.length) {
+		const char = script[index];
+
+		if (char === "-" && script[index + 1] === "-") {
+			const end = script.indexOf("\\n", index);
+			index = end === -1 ? script.length : end + 1;
+			current += "\\n";
+			continue;
+		}
+
+		if (char === "/" && script[index + 1] === "*") {
+			const end = script.indexOf("*/", index + 2);
+			index = end === -1 ? script.length : end + 2;
+			current += " ";
+			continue;
+		}
+
+		if (char === "'" || char === '"' || char === "\`") {
+			current += char;
+			index += 1;
+			while (index < script.length) {
+				if (script[index] === char) {
+					if (script[index + 1] === char) {
+						current += char + char;
+						index += 2;
+						continue;
+					}
+					current += char;
+					index += 1;
+					break;
+				}
+				if (script[index] === "\\\\" && char !== "\`") {
+					current += script.slice(index, index + 2);
+					index += 2;
+					continue;
+				}
+				current += script[index];
+				index += 1;
+			}
+			continue;
+		}
+
+		if (char === "$") {
+			const match = /^\\$[A-Za-z0-9_]*\\$/.exec(script.slice(index));
+			if (match) {
+				const tag = match[0];
+				const end = script.indexOf(tag, index + tag.length);
+				if (end !== -1) {
+					current += script.slice(index, end + tag.length);
+					index = end + tag.length;
+					continue;
+				}
+			}
+		}
+
+		if (char === ";") {
+			if (current.trim().length > 0) statements.push(current);
+			current = "";
+			index += 1;
+			continue;
+		}
+
+		current += char;
+		index += 1;
+	}
+
+	if (current.trim().length > 0) statements.push(current);
+	return statements;
+}
+
+const migrationsFolder = fileURLToPath(new URL("../prisma/migrations", import.meta.url));
+
+{{#if (eq database "mysql")}}
+await run(
+	\`CREATE TABLE IF NOT EXISTS _prisma_migrations (id VARCHAR(36) PRIMARY KEY NOT NULL, checksum VARCHAR(64) NOT NULL, finished_at DATETIME(3), migration_name VARCHAR(255) NOT NULL, logs TEXT, rolled_back_at DATETIME(3), started_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3), applied_steps_count INTEGER UNSIGNED NOT NULL DEFAULT 0) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci\`,
+);
+{{else}}
+await run(
+	\`CREATE TABLE IF NOT EXISTS _prisma_migrations (id VARCHAR(36) PRIMARY KEY NOT NULL, checksum VARCHAR(64) NOT NULL, finished_at TIMESTAMPTZ, migration_name VARCHAR(255) NOT NULL, logs TEXT, rolled_back_at TIMESTAMPTZ, started_at TIMESTAMPTZ NOT NULL DEFAULT now(), applied_steps_count INTEGER NOT NULL DEFAULT 0)\`,
+);
+{{/if}}
+
+const applied = new Set(
+	await select(
+		"SELECT migration_name FROM _prisma_migrations WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL",
+	),
+);
+
+const migrationNames = (await readdir(migrationsFolder, { withFileTypes: true }))
+	.filter((entry) => entry.isDirectory())
+	.map((entry) => entry.name)
+	.filter((name) => existsSync(join(migrationsFolder, name, "migration.sql")))
+	.sort();
+
+for (const name of migrationNames) {
+	if (applied.has(name)) continue;
+
+	const script = await readFile(join(migrationsFolder, name, "migration.sql"), "utf8");
+
+	for (const statement of splitStatements(script)) {
+		if (statement.trim().length === 0) continue;
+		await run(statement);
+	}
+
+	const checksum = createHash("sha256").update(script).digest("hex");
+
+{{#if (eq database "mysql")}}
+	await run(
+		"insert into _prisma_migrations (id, checksum, finished_at, migration_name, started_at, applied_steps_count) values (:1, :2, CURRENT_TIMESTAMP(3), :3, CURRENT_TIMESTAMP(3), 1)",
+		[
+			param("1", { stringValue: randomUUID() }),
+			param("2", { stringValue: checksum }),
+			param("3", { stringValue: name }),
+		],
+	);
+{{else}}
+	await run(
+		"insert into _prisma_migrations (id, checksum, finished_at, migration_name, started_at, applied_steps_count) values (:1, :2, now(), :3, now(), 1)",
+		[
+			param("1", { stringValue: randomUUID() }),
+			param("2", { stringValue: checksum }),
+			param("3", { stringValue: name }),
+		],
+	);
+{{/if}}
+}
+
+client.destroy();
 `],
   ["db-setup/docker-compose/mongodb/docker-compose.yml.hbs", `name: {{projectName}}
 
@@ -15771,7 +15986,7 @@ volumes:
 
 services:
   postgres:
-    image: postgres:18
+    image: postgres:19
     container_name: {{projectName}}-postgres
     environment:
       POSTGRES_DB: {{projectName}}
@@ -15836,9 +16051,12 @@ report.[0-9]_.[0-9]_.[0-9]_.[0-9]_.json
   "scripts": {
     {{#if (eq api "orpc")}}
     "build": "tsc -b",
-    "check-types": "tsc -b"
+    "check-types": "tsc -b"{{#if (and (eq dbSetup "aurora") (usesAlchemyDatabase backend dbSetup webDeploy serverDeploy dbSetupOptions))}},{{/if}}
     {{else}}
-    "check-types": "tsc --noEmit"
+    "check-types": "tsc --noEmit"{{#if (and (eq dbSetup "aurora") (usesAlchemyDatabase backend dbSetup webDeploy serverDeploy dbSetupOptions))}},{{/if}}
+    {{/if}}
+    {{#if (and (eq dbSetup "aurora") (usesAlchemyDatabase backend dbSetup webDeploy serverDeploy dbSetupOptions))}}
+    "db:migrate:aurora": "tsx src/migrate-aurora.ts"
     {{/if}}
   },
   "devDependencies": {}
@@ -15853,6 +16071,10 @@ export type DatabaseConfig = {
   DATABASE_HOST: string;
   DATABASE_USERNAME: string;
   DATABASE_PASSWORD: string;
+{{else if (and (eq dbSetup "aurora") (or (eq runtime "workers") (and (eq backend "self") (eq webDeploy "cloudflare"))))}}
+  DATABASE_CLUSTER_ARN: string;
+  DATABASE_SECRET_ARN: string;
+  DATABASE_NAME: string;
 {{else}}
   DATABASE_URL: string;
 {{#if (eq dbSetup "turso")}}
@@ -15911,7 +16133,7 @@ export default defineConfig({
 });
 `],
   ["db/drizzle/mysql/src/index.ts.hbs", `import type { DatabaseConfig } from "./config";
-{{#if (or (eq runtime "bun") (eq runtime "node") (eq runtime "none"))}}
+{{#if (or (eq runtime "bun") (eq runtime "node") (eq runtime "lambda") (eq runtime "none"))}}
 import { relations } from "./relations";
 
 {{#if (eq dbSetup "planetscale")}}
@@ -15991,7 +16213,7 @@ export default defineConfig({
 });
 `],
   ["db/drizzle/postgres/src/index.ts.hbs", `import type { DatabaseConfig } from "./config";
-{{#if (or (eq runtime "bun") (eq runtime "node") (eq runtime "none"))}}
+{{#if (or (eq runtime "bun") (eq runtime "node") (eq runtime "lambda") (eq runtime "none"))}}
 import { relations } from "./relations";
 
 {{#if (eq dbSetup "neon")}}
@@ -16001,6 +16223,21 @@ import { drizzle } from 'drizzle-orm/neon-http';
 export function createDb(env: DatabaseConfig) {
 	const sql = neon(env.DATABASE_URL);
 	return drizzle({ client: sql, relations });
+}
+{{else if (and (eq dbSetup "aurora") (eq backend "self") (eq webDeploy "cloudflare"))}}
+import { RDSDataClient } from "@aws-sdk/client-rds-data";
+import { drizzle } from "drizzle-orm/aws-data-api/pg";
+
+export function createDb(env: DatabaseConfig) {
+	const client = new RDSDataClient({ region: env.DATABASE_CLUSTER_ARN.split(":")[3] ?? "us-east-1" });
+
+	return drizzle({
+		client,
+		database: env.DATABASE_NAME,
+		resourceArn: env.DATABASE_CLUSTER_ARN,
+		secretArn: env.DATABASE_SECRET_ARN,
+		relations,
+	});
 }
 {{else}}
 {{#if (and (eq backend "self") (eq webDeploy "cloudflare"))}}
@@ -16033,6 +16270,21 @@ import { drizzle } from 'drizzle-orm/neon-http';
 export function createDb(env: DatabaseConfig) {
 	const sql = neon(env.DATABASE_URL || "");
 	return drizzle({ client: sql, relations });
+}
+{{else if (eq dbSetup "aurora")}}
+import { RDSDataClient } from "@aws-sdk/client-rds-data";
+import { drizzle } from "drizzle-orm/aws-data-api/pg";
+
+export function createDb(env: DatabaseConfig) {
+	const client = new RDSDataClient({ region: env.DATABASE_CLUSTER_ARN.split(":")[3] ?? "us-east-1" });
+
+	return drizzle({
+		client,
+		database: env.DATABASE_NAME,
+		resourceArn: env.DATABASE_CLUSTER_ARN,
+		secretArn: env.DATABASE_SECRET_ARN,
+		relations,
+	});
 }
 {{else}}
 import { drizzle } from "drizzle-orm/postgres-js";
@@ -16080,7 +16332,7 @@ import { drizzle } from "drizzle-orm/d1";
 export function createDb(env: DatabaseConfig) {
 	return drizzle(env.DB, { relations });
 }
-{{else if (or (eq runtime "bun") (eq runtime "node") (eq runtime "none"))}}
+{{else if (or (eq runtime "bun") (eq runtime "node") (eq runtime "lambda") (eq runtime "none"))}}
 import { relations } from "./relations";
 import { drizzle } from "drizzle-orm/libsql";
 import { createClient } from "@libsql/client";
@@ -16640,6 +16892,84 @@ export function createPrismaClient(env: DatabaseConfig) {
 
 export type Database = ReturnType<typeof createPrismaClient>;
 `],
+  ["deploy/aws/lambda/lambda.ts.hbs", `import { handle } from "@hono/aws-lambda";
+
+import { app } from "./index";
+
+export const handler = handle(app);
+`],
+  ["deploy/aws/root/_dockerignore", `**/node_modules
+.git
+
+**/dist
+**/build
+**/.next
+**/.nuxt
+**/.output
+**/.svelte-kit
+**/.astro
+**/.turbo
+.turbo
+
+**/.wrangler
+**/.alchemy
+**/.expo
+**/.vercel
+*.log
+
+Dockerfile
+**/Dockerfile
+
+# Env value files stay out of COPY layers; runtime env is injected by ECS
+**/.env
+**/.env.*
+!**/.env.example
+!**/.env.schema
+
+local.db
+local.db-*
+.data
+`],
+  ["deploy/aws/server/Dockerfile.hbs", `{{#if (eq packageManager "bun")}}
+FROM oven/bun:1 AS builder
+{{else}}
+FROM node:24-slim AS builder
+{{/if}}
+{{#if (eq packageManager "pnpm")}}
+RUN npm install -g pnpm@11
+{{/if}}
+WORKDIR /app
+
+COPY . .
+{{#if (eq packageManager "bun")}}
+RUN bun install
+{{else if (eq packageManager "pnpm")}}
+RUN pnpm install --store-dir /pnpm-store
+{{else}}
+RUN npm install
+{{/if}}
+
+ENV NODE_ENV=production
+RUN cd apps/server && {{packageManager}} run build
+
+{{#if (eq runtime "bun")}}
+FROM oven/bun:1 AS runner
+{{else}}
+FROM node:24-slim AS runner
+{{/if}}
+WORKDIR /app
+ENV NODE_ENV=production
+COPY --from=builder /app /app
+
+EXPOSE 3000
+
+WORKDIR /app/apps/server
+{{#if (eq runtime "bun")}}
+CMD ["bun", "dist/index.mjs"]
+{{else}}
+CMD ["node", "dist/index.mjs"]
+{{/if}}
+`],
   ["deploy/docker/compose/_dockerignore", `**/node_modules
 .git
 
@@ -16884,7 +17214,7 @@ services:
 {{#if (eq dbSetup "docker")}}
 {{#if (eq database "postgres")}}
   postgres:
-    image: postgres:18
+    image: postgres:19
     container_name: {{projectName}}-postgres
     environment:
       POSTGRES_DB: {{projectName}}
@@ -17760,6 +18090,7 @@ export const ENV = process.env as Readonly<EnvSchemaAsStrings>;
 {{else if (includes addons "varlock")}}
 {{#if (ne backend "self")}}
 import "varlock/auto-load";
+
 {{/if}}
 export { ENV } from "./env{{#if (and (eq backend "self") (includes frontend "svelte"))}}.generated{{/if}}";
 {{else}}
@@ -17818,7 +18149,7 @@ import { components } from "./_generated/api";
 
 export const chatAgent = new Agent(components.agent, {
   name: "Chat Agent",
-  languageModel: google("gemini-2.5-flash"),
+  languageModel: google("gemini-3.5-flash-lite"),
   instructions: "You are a helpful AI assistant. Be concise and friendly in your responses.",
 });
 `],
@@ -17890,108 +18221,39 @@ export const generateResponseAsync = internalAction({
   },
 });
 `],
-  ["examples/ai/fullstack/next/src/app/api/ai/route.ts.hbs", `import { google } from "@ai-sdk/google";
-import { createUIMessageStreamResponse, streamText, toUIMessageStream, type UIMessage, convertToModelMessages, wrapLanguageModel } from "ai";
-import { devToolsMiddleware } from "@ai-sdk/devtools";
+  ["examples/ai/fullstack/next/src/app/api/ai/route.ts.hbs", `{{> aiImports}}
 
 export const maxDuration = 30;
 
 export async function POST(req: Request) {
-	const { messages }: { messages: UIMessage[] } = await req.json();
-
-	const model = wrapLanguageModel({
-		model: google("gemini-2.5-flash"),
-		middleware: devToolsMiddleware(),
-	});
-	const result = streamText({
-		model,
-		messages: await convertToModelMessages(messages),
-	});
-
-	return createUIMessageStreamResponse({
-		stream: toUIMessageStream({ stream: result.stream }),
-	});
+  const { messages }: { messages: UIMessage[] } = await req.json();
+  {{> aiStream signal="req.signal"}}
 }
 `],
-  ["examples/ai/fullstack/nuxt/server/api/ai.post.ts.hbs", `import { devToolsMiddleware } from "@ai-sdk/devtools";
-import { google } from "@ai-sdk/google";
-import { createUIMessageStreamResponse, streamText, toUIMessageStream, convertToModelMessages, wrapLanguageModel } from "ai";
+  ["examples/ai/fullstack/nuxt/server/api/ai.post.ts.hbs", `{{> aiImports}}
 
 export default defineEventHandler(async (event) => {
-  const body = await readBody(event);
-  const uiMessages = body.messages || [];
-
-  const model = wrapLanguageModel({
-    model: google("gemini-2.5-flash"),
-    middleware: devToolsMiddleware(),
-  });
-
-  const result = streamText({
-    model,
-    messages: await convertToModelMessages(uiMessages),
-  });
-
-  return createUIMessageStreamResponse({
-    stream: toUIMessageStream({ stream: result.stream }),
-  });
+  const { messages } = await readBody<{ messages: UIMessage[] }>(event);
+  {{> aiStream}}
 });
 `],
-  ["examples/ai/fullstack/svelte/src/routes/api/ai/+server.ts.hbs", `import { devToolsMiddleware } from "@ai-sdk/devtools";
-import { google } from "@ai-sdk/google";
-import { convertToModelMessages, createUIMessageStreamResponse, streamText, toUIMessageStream, type UIMessage, wrapLanguageModel } from "ai";
-import type { RequestHandler } from "@sveltejs/kit";
+  ["examples/ai/fullstack/svelte/src/routes/api/ai/+server.ts.hbs", `import type { RequestHandler } from "@sveltejs/kit";
+{{> aiImports}}
 
 export const POST: RequestHandler = async ({ request }) => {
-	const { messages }: { messages: UIMessage[] } = await request.json();
-
-	const model = wrapLanguageModel({
-		model: google("gemini-2.5-flash"),
-		middleware: devToolsMiddleware(),
-	});
-	const result = streamText({
-		model,
-		messages: await convertToModelMessages(messages),
-	});
-
-	return createUIMessageStreamResponse({
-		stream: toUIMessageStream({ stream: result.stream }),
-	});
+  const { messages }: { messages: UIMessage[] } = await request.json();
+  {{> aiStream signal="request.signal"}}
 };
 `],
   ["examples/ai/fullstack/tanstack-start/src/routes/api/ai/$.ts.hbs", `import { createFileRoute } from "@tanstack/react-router";
-import { google } from "@ai-sdk/google";
-import { createUIMessageStreamResponse, streamText, toUIMessageStream, type UIMessage, convertToModelMessages, wrapLanguageModel } from "ai";
-import { devToolsMiddleware } from "@ai-sdk/devtools";
+{{> aiImports}}
 
 export const Route = createFileRoute("/api/ai/$")({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        try {
-          const { messages }: { messages: UIMessage[] } = await request.json();
-
-          const model = wrapLanguageModel({
-            model: google("gemini-2.5-flash"),
-            middleware: devToolsMiddleware(),
-          });
-          const result = streamText({
-            model,
-            messages: await convertToModelMessages(messages),
-          });
-
-          return createUIMessageStreamResponse({
-            stream: toUIMessageStream({ stream: result.stream }),
-          });
-        } catch (error) {
-          console.error("AI API error:", error);
-          return new Response(
-            JSON.stringify({ error: "Failed to process AI request" }),
-            {
-              status: 500,
-              headers: { "Content-Type": "application/json" },
-            },
-          );
-        }
+        const { messages }: { messages: UIMessage[] } = await request.json();
+        {{> aiStream signal="request.signal"}}
       },
     },
   },
@@ -22961,15 +23223,18 @@ function RouteComponent() {
 
 		{#each chat.messages as message (message.id)}
 			<div
-				class="p-3 rounded-lg w-fit max-w-[85%] text-sm md:text-base"
-				class:ml-auto={message.role === "user"}
-				class:bg-primary={message.role === "user"}
-				class:bg-secondary={message.role === "assistant"}
+				class={[
+					"p-3 rounded-lg w-fit max-w-[85%] text-sm md:text-base",
+					message.role === "user" && "ml-auto bg-primary",
+					message.role === "assistant" && "bg-secondary",
+				]}
 			>
 				<p
-					class="mb-1 text-sm font-semibold"
-					class:text-indigo-600={message.role === "user"}
-					class:text-neutral-400={message.role === "assistant"}
+					class={[
+						"mb-1 text-sm font-semibold",
+						message.role === "user" && "text-indigo-600",
+						message.role === "assistant" && "text-neutral-400",
+					]}
 				>
 					{message.role === "user" ? "You" : "AI Assistant"}
 				</p>
@@ -26561,7 +26826,7 @@ export default defineConfig({
     "astro": "astro"
   },
   "dependencies": {
-    "astro": "^7.5.2"
+    "astro": "^7.5.3"
   },
   "devDependencies": {
 		"@astrojs/check": "^0.9.12",
@@ -27935,6 +28200,7 @@ const { withVarlockMetroConfig } = require("@varlock/expo-integration/metro-conf
 const { getDefaultConfig } = require("expo/metro-config");
 
 const config = getDefaultConfig(__dirname);
+{{> convexAuthMetro}}
 {{#if (or (eq webDeploy "cloudflare") (eq serverDeploy "cloudflare"))}}
 // Alchemy writes runtime state here; block it to avoid Metro refresh loops.
 const blockList = config.resolver.blockList ?? [];
@@ -27961,23 +28227,23 @@ module.exports = {{#if (includes addons "varlock")}}withVarlockMetroConfig(confi
     "check-types": "{{#if (and (eq api "orpc") (ne backend "convex") (ne backend "none"))}}tsc -b ../../packages/api && {{/if}}tsc --noEmit"
   },
   "dependencies": {
-    "@expo/ui": "~58.1.2",
+    "@expo/ui": "~58.2.1",
     "@expo/vector-icons": "^15.1.1",
-    "@tanstack/react-query": "^5.108.7",
+    "@tanstack/react-query": "^5.108.10",
     {{#if (includes examples "ai")}}
     "@stardazed/streams-text-encoding": "^1.0.2",
-    "@ungap/structured-clone": "^1.4.0",
+    "@ungap/structured-clone": "^1.4.1",
     {{/if}}
-    "expo": "~58.1.3",
+    "expo": "~58.1.5",
     "expo-constants": "~58.0.16",
     "expo-dev-client": "~58.0.23",
     "expo-crypto": "~58.0.9",
     "expo-font": "~58.0.12",
-    "expo-linking": "~58.0.17",
+    "expo-linking": "~58.0.18",
     "expo-network": "~58.0.6",
-    "expo-router": "~58.1.0",
+    "expo-router": "~58.1.2",
     "expo-secure-store": "~58.0.4",
-    "expo-splash-screen": "~58.0.15",
+    "expo-splash-screen": "~58.0.16",
     "expo-status-bar": "~58.0.6",
     "expo-system-ui": "~58.0.7",
     "expo-web-browser": "~58.1.0",
@@ -27989,7 +28255,7 @@ module.exports = {{#if (includes addons "varlock")}}withVarlockMetroConfig(confi
     "react-native-safe-area-context": "~5.11.1",
     "react-native-screens": "~4.31.0",
     "react-native-web": "~0.21.4",
-    "react-native-worklets": "0.13.0"
+    "react-native-worklets": "0.13.3"
   },
   "devDependencies": {
     "@types/react": "~19.3.4",
@@ -29326,6 +29592,7 @@ const { withVarlockMetroConfig } = require("@varlock/expo-integration/metro-conf
 const { getDefaultConfig } = require("expo/metro-config");
 
 const config = getDefaultConfig(__dirname);
+{{> convexAuthMetro}}
 {{#if (or (eq webDeploy "cloudflare") (eq serverDeploy "cloudflare"))}}
 // Alchemy writes runtime state here; block it to avoid Metro refresh loops.
 const blockList = config.resolver.blockList ?? [];
@@ -29355,18 +29622,18 @@ module.exports = {{#if (includes addons "varlock")}}withVarlockMetroConfig(confi
     "@expo/vector-icons": "^15.1.1",
     {{#if (includes examples "ai")}}
     "@stardazed/streams-text-encoding": "^1.0.2",
-    "@ungap/structured-clone": "^1.4.0",
+    "@ungap/structured-clone": "^1.4.1",
     {{/if}}
-    "expo": "~58.1.3",
+    "expo": "~58.1.5",
     "expo-constants": "~58.0.16",
     "expo-crypto": "~58.0.9",
     "expo-dev-client": "~58.0.23",
     "expo-font": "~58.0.12",
-    "expo-linking": "~58.0.17",
+    "expo-linking": "~58.0.18",
     "expo-network": "~58.0.6",
-    "expo-router": "~58.1.0",
+    "expo-router": "~58.1.2",
     "expo-secure-store": "~58.0.4",
-    "expo-splash-screen": "~58.0.15",
+    "expo-splash-screen": "~58.0.16",
     "expo-status-bar": "~58.0.6",
     "expo-system-ui": "~58.0.7",
     "expo-web-browser": "~58.1.0",
@@ -29380,11 +29647,11 @@ module.exports = {{#if (includes addons "varlock")}}withVarlockMetroConfig(confi
     "react-native-screens": "~4.31.0",
     "react-native-unistyles": "^3.9.1",
     "react-native-web": "~0.21.4",
-    "react-native-worklets": "0.13.0"
+    "react-native-worklets": "0.13.3"
   },
   "devDependencies": {
-    "ajv": "^8.20.0",
-    "@babel/core": "^7.29.19",
+    "ajv": "^8.21.0",
+    "@babel/core": "^7.29.21",
     "@types/react": "~19.3.4",
     "typescript": "~6.0.3"
   }
@@ -30519,6 +30786,7 @@ const { wrapWithReanimatedMetroConfig } = require("react-native-reanimated/metro
 
 /** @type {import('expo/metro-config').MetroConfig} */
 const config = getDefaultConfig(__dirname);
+{{> convexAuthMetro}}
 {{#if (or (eq webDeploy "cloudflare") (eq serverDeploy "cloudflare"))}}
 // Alchemy writes runtime state here; block it to avoid Metro refresh loops.
 const blockList = config.resolver.blockList ?? [];
@@ -30556,18 +30824,18 @@ module.exports = {{#if (includes addons "varlock")}}withVarlockMetroConfig(uniwi
     "@expo/vector-icons": "^15.1.1",
     {{#if (includes examples "ai")}}
     "@stardazed/streams-text-encoding": "^1.0.2",
-    "@ungap/structured-clone": "^1.4.0",
+    "@ungap/structured-clone": "^1.4.1",
     {{/if}}
-    "expo": "~58.1.3",
+    "expo": "~58.1.5",
     "expo-constants": "~58.0.16",
     "expo-dev-client": "~58.0.23",
     "expo-font": "~58.0.12",
     "expo-haptics": "~58.0.8",
-    "expo-linking": "~58.0.17",
+    "expo-linking": "~58.0.18",
     "expo-network": "~58.0.6",
-    "expo-router": "~58.1.0",
+    "expo-router": "~58.1.2",
     "expo-secure-store": "~58.0.4",
-    "expo-splash-screen": "~58.0.15",
+    "expo-splash-screen": "~58.0.16",
     "expo-status-bar": "~58.0.6",
     "expo-system-ui": "~58.0.7",
     "expo-web-browser": "~58.1.0",
@@ -30582,9 +30850,9 @@ module.exports = {{#if (includes addons "varlock")}}withVarlockMetroConfig(uniwi
     "react-native-screens": "~4.31.0",
     "react-native-svg": "15.16.0",
     "react-native-web": "~0.21.4",
-    "react-native-worklets": "0.13.0",
+    "react-native-worklets": "0.13.3",
     "tailwind-merge": "^3.7.3",
-    "tailwind-variants": "^4.1.0",
+    "tailwind-variants": "^4.2.1",
     "tailwindcss": "^4.3.5",
     "uniwind": "^1.14.1"
   },
@@ -31012,15 +31280,15 @@ export default defineNuxtConfig({
     "postinstall": "nuxt prepare"
   },
   "dependencies": {
-    "@nuxt/ui": "^4.13.2",
+    "@nuxt/ui": "^4.13.3",
     "nuxt": "^4.7.1",
-    "vue": "^3.5.47",
-    "vue-router": "^5.7.1"
+    "vue": "^3.5.48",
+    "vue-router": "^5.7.7"
   },
   "devDependencies": {
     "tailwindcss": "^4.3.5",
-    "@iconify-json/lucide": "^1.2.166",
-    "vue-tsc": "^3.4.1"
+    "@iconify-json/lucide": "^1.2.169",
+    "vue-tsc": "^3.4.5"
   },
   "engines": {
     "node": "^22.22.3 || ^24.15.0 || >=26.0.0"
@@ -31115,8 +31383,8 @@ export default {{#if (and (includes addons "varlock") (ne webDeploy "cloudflare"
   "dependencies": {
     "@{{projectName}}/ui": "{{#if (eq packageManager "npm")}}*{{else}}workspace:*{{/if}}",
     "@swc/helpers": "^0.5.24",
-    "lucide-react": "^1.92.0",
-    "next": "^16.5.2",
+    "lucide-react": "^1.96.0",
+    "next": "^16.5.3",
     "next-themes": "^0.4.6",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
@@ -31532,25 +31800,25 @@ export function ThemeProvider({
   },
   "dependencies": {
     "@{{projectName}}/ui": "{{#if (eq packageManager "npm")}}*{{else}}workspace:*{{/if}}",
-    "@react-router/fs-routes": "^8.5.4",
-    "@react-router/node": "^8.5.4",
-    "@react-router/serve": "^8.5.4",
-    "isbot": "^5.2.5",
-    "lucide-react": "^1.92.0",
+    "@react-router/fs-routes": "^8.5.5",
+    "@react-router/node": "^8.5.5",
+    "@react-router/serve": "^8.5.5",
+    "isbot": "^5.2.8",
+    "lucide-react": "^1.96.0",
     "next-themes": "^0.4.6",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "react-router": "^8.5.4",
+    "react-router": "^8.5.5",
     "sonner": "^2.0.8"
   },
   "devDependencies": {
-    "@react-router/dev": "^8.5.4",
+    "@react-router/dev": "^8.5.5",
     "@tailwindcss/vite": "^4.3.5",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "tailwindcss": "^4.3.5",
-    "vite": "^8.4.4"
+    "vite": "^8.4.6"
   }
 }
 `],
@@ -32108,23 +32376,23 @@ export default defineConfig({{#if (and (eq webDeploy "vercel") (not (or (include
 	"dependencies": {
         "@{{projectName}}/ui": "{{#if (eq packageManager "npm")}}*{{else}}workspace:*{{/if}}",
 		"@tailwindcss/vite": "^4.3.5",
-		"@tanstack/react-router": "^1.171.0",
-		"lucide-react": "^1.92.0",
+		"@tanstack/react-router": "^1.172.1",
+		"lucide-react": "^1.96.0",
         "next-themes": "^0.4.6",
 		"react": "^19.3.1",
 		"react-dom": "^19.3.1",
         "sonner": "^2.0.8"
 	},
 	"devDependencies": {
-		"@tanstack/react-router-devtools": "^1.167.5",
-		"@tanstack/router-plugin": "^1.170.1",
+		"@tanstack/react-router-devtools": "^1.167.7",
+		"@tanstack/router-plugin": "^1.170.3",
 		"@types/node": "^26.6.12",
 		"@types/react": "^19.3.4",
 		"@types/react-dom": "^19.3.0",
-		"@vitejs/plugin-react": "^6.3.1",
+		"@vitejs/plugin-react": "^6.4.0",
 		"postcss": "^8.5.35",
 		"tailwindcss": "^4.3.5",
-		"vite": "^8.4.4"
+		"vite": "^8.4.6"
 	}
 }
 `],
@@ -32561,10 +32829,10 @@ export default defineConfig({
   "dependencies": {
     "@{{projectName}}/ui": "{{#if (eq packageManager "npm")}}*{{else}}workspace:*{{/if}}",
     "@tailwindcss/vite": "^4.3.5",
-    "@tanstack/react-query": "^5.108.7",
-    "@tanstack/react-router": "^1.171.0",
-    "@tanstack/react-start": "^1.170.1",
-    "lucide-react": "^1.92.0",
+    "@tanstack/react-query": "^5.108.10",
+    "@tanstack/react-router": "^1.172.1",
+    "@tanstack/react-start": "^1.170.3",
+    "lucide-react": "^1.96.0",
     "next-themes": "^0.4.6",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
@@ -32572,14 +32840,14 @@ export default defineConfig({
     "tailwindcss": "^4.3.5"
   },
   "devDependencies": {
-    "@tanstack/react-router-devtools": "^1.167.5",
+    "@tanstack/react-router-devtools": "^1.167.7",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/react": "^16.3.3",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
-    "@vitejs/plugin-react": "^6.3.1",
+    "@vitejs/plugin-react": "^6.4.0",
     "jsdom": "^31.3.0",
-    "vite": "^8.4.4",
+    "vite": "^8.4.6",
     "web-vitals": "^6.2.3"
   }
 }
@@ -33136,7 +33404,7 @@ import { varlockVitePlugin } from "@varlock/vite-integration";
 {{/if}}
 import { defineConfig } from "{{#if (includes addons "vite-plus")}}vite-plus{{else}}vite{{/if}}";
 import { tanstackStart } from "@tanstack/react-start/plugin/vite";
-{{#if (or (eq webDeploy "docker") (eq webDeploy "vercel") (and (eq webDeploy "prisma") (not (usesPrismaWebsite this))) (and (ne webDeploy "cloudflare") (ne webDeploy "prisma") (includes addons "axiom")))}}
+{{#if (or (eq webDeploy "docker") (eq webDeploy "vercel") (and (eq webDeploy "prisma") (not (usesPrismaWebsite this))) (and (ne webDeploy "cloudflare") (ne webDeploy "prisma") (or (includes addons "axiom") (includes addons "evlog"))))}}
 import { nitro } from "nitro/vite";
 {{/if}}
 import tailwindcss from "@tailwindcss/vite";
@@ -33189,7 +33457,7 @@ export default defineConfig({
         },
       },
 {{/if}}),
-{{#if (or (eq webDeploy "docker") (eq webDeploy "vercel") (and (eq webDeploy "prisma") (not (usesPrismaWebsite this))) (and (ne webDeploy "cloudflare") (ne webDeploy "prisma") (includes addons "axiom")))}}
+{{#if (or (eq webDeploy "docker") (eq webDeploy "vercel") (and (eq webDeploy "prisma") (not (usesPrismaWebsite this))) (and (ne webDeploy "cloudflare") (ne webDeploy "prisma") (or (includes addons "axiom") (includes addons "evlog"))))}}
     nitro({{#if (eq webDeploy "docker")}}{ preset: "{{#if (eq runtime "bun")}}bun{{else}}node-server{{/if}}" }{{/if}}),
 {{/if}}
     viteReact(),
@@ -33414,16 +33682,16 @@ dist
   "dependencies": {
     "@solidjs/meta": "^2.0.0",
     "@solidjs/router": "^2.0.1",
-    "@solidjs/web": "^2.0.5",
-    "solid-js": "^2.0.5"
+    "@solidjs/web": "^2.0.6",
+    "solid-js": "^2.0.6"
   },
   "devDependencies": {
     "@solidjs/vite-plugin": "^3.0.1",
     "@tailwindcss/vite": "^4.3.5",
     "filesystem-routing": "0.5.0",
     "tailwindcss": "^4.3.5",
-    "vite": "^8.4.4"{{#unless (eq webDeploy "cloudflare")}},
-    "nitro": "3.0.261211-rc"{{/unless}}
+    "vite": "^8.4.6"{{#unless (eq webDeploy "cloudflare")}},
+    "nitro": "3.0.26122300"{{/unless}}
   },
   "engines": {
     "node": ">=24"
@@ -33713,7 +33981,7 @@ export default defineConfig({
     // Rolldown's dynamic-entry chunking (Vite 8.2+/rolldown 1.2.x) duplicates the
     // server-functions namespace during Nitro's SSR re-bundle. Inline the SSR service
     // until the upstream chunking fix lands. https://github.com/rolldown/rolldown/issues/10734
-    nitro({ serverEntry: false, inlineDynamicImports: true }),
+    nitro({ serverEntry: false, inlineDynamicImports: true{{#if (eq webDeploy "aws")}}, preset: "aws-lambda", awsLambda: { streaming: true }{{/if}} }),
 {{/unless}}
     fileRoutes({ httpMethods: true }),
     tailwindcss(),
@@ -33803,17 +34071,17 @@ vite.config.ts.timestamp-*
 	},
 	"devDependencies": {
 		{{#if (or (includes addons "electrobun") (includes addons "tauri"))}}
-		"@sveltejs/adapter-static": "^4.0.1",
+		"@sveltejs/adapter-static": "^4.0.2",
 		{{else if (eq webDeploy "none")}}
 		"@sveltejs/adapter-auto": "^10.0.0",
 		{{/if}}
-		"@sveltejs/kit": "^3.5.3",
-		"@sveltejs/vite-plugin-svelte": "^7.3.3",
+		"@sveltejs/kit": "^3.7.0",
+		"@sveltejs/vite-plugin-svelte": "^7.4.0",
 		"@tailwindcss/vite": "^4.3.5",
-		"svelte": "^5.61.1",
-		"svelte-check": "^4.8.1",
+		"svelte": "^5.63.0",
+		"svelte-check": "^4.8.2",
 		"tailwindcss": "^4.3.5",
-		"vite": "^8.4.4"
+		"vite": "^8.4.6"
 	},
 	"dependencies": {}
 }
@@ -34216,12 +34484,12 @@ export default defineConfig({
     "./postcss.config": "./postcss.config.mjs"
   },
   "dependencies": {
-    "@base-ui/react": "^1.9.0",
+    "@base-ui/react": "^1.10.0",
     "@shadcn/react": "^0.3.1",
     "shadcn": "^4.24.1",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",
-    "lucide-react": "^1.92.0",
+    "lucide-react": "^1.96.0",
     "next-themes": "^0.4.6",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
@@ -36158,4 +36426,4 @@ export default function Success() {
 `]
 ]);
 
-export const TEMPLATE_COUNT = 543;
+export const TEMPLATE_COUNT = 548;
