@@ -17,6 +17,7 @@ type RequirementConfig = Pick<
   | "frontend"
   | "orm"
   | "packageManager"
+  | "payments"
   | "runtime"
   | "serverDeploy"
   | "webDeploy"
@@ -83,7 +84,7 @@ function getNodeToolingRequirements(config: RequirementConfig): VersionRequireme
   for (const frontend of config.frontend) {
     switch (frontend) {
       case "astro":
-        addNodeRequirement(requirements, ">=22.12.0", "Astro 7");
+        addNodeRequirement(requirements, ">=22.23.4", "Astro 7");
         break;
       case "nuxt":
         addNodeRequirement(requirements, "^22.22.3 || ^24.15.0 || >=26.0.0", "Nuxt 4.7");
@@ -124,7 +125,7 @@ function getNodeToolingRequirements(config: RequirementConfig): VersionRequireme
   } else if (!["none", "self", "convex"].includes(config.backend)) {
     addNodeRequirement(
       requirements,
-      "^22.18.0 || >=24.11.0",
+      "^22.18.0 || ^24.11.0 || >=26.0.0",
       "the generated server build (tsdown)",
     );
   }
@@ -141,10 +142,14 @@ function getNodeToolingRequirements(config: RequirementConfig): VersionRequireme
     addNodeRequirement(requirements, ">=22.0.0", "AI SDK 7");
   }
 
+  if (config.payments === "polar") {
+    addNodeRequirement(requirements, ">=24.0.0", "the Polar SDK");
+  }
+
   requirements.push(...getAddonNodeRequirements(config));
 
   if (config.webDeploy === "cloudflare" || config.serverDeploy === "cloudflare") {
-    addNodeRequirement(requirements, ">=22.0.0", "Wrangler 4");
+    addNodeRequirement(requirements, ">=22.19.0", "Wrangler 4");
   }
 
   if (
@@ -181,7 +186,15 @@ function getAddonNodeRequirements(config: RequirementConfig): VersionRequirement
   }
 
   if (config.addons.includes("starlight")) {
-    addNodeRequirement(requirements, ">=22.12.0", "Starlight's Astro toolchain");
+    addNodeRequirement(requirements, ">=22.23.4", "Starlight's Astro toolchain");
+  }
+
+  if (config.addons.includes("fumadocs")) {
+    addNodeRequirement(requirements, "^22.18.0 || >=24.11.0", "create-fumadocs-app");
+  }
+
+  if (config.addons.includes("opentui")) {
+    addNodeRequirement(requirements, ">=22.19.0", "create-tui");
   }
 
   if (config.addons.includes("wxt")) {
