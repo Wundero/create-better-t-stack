@@ -84,12 +84,9 @@ describe("portless option schemas", () => {
 });
 
 describe("supportsPortlessMode", () => {
-  it("allows a representative web stack", () => {
-    expect(supportsPortlessMode(ALLOWED_STACK)).toBe(true);
-  });
-
-  it("denies each incompatible selection", () => {
-    const deniedCases: { name: string; input: PortlessInput }[] = [
+  it("allows every supported selection", () => {
+    const allowedCases: { name: string; input: PortlessInput }[] = [
+      { name: "web stack", input: ALLOWED_STACK },
       { name: "native frontend", input: { ...ALLOWED_STACK, frontend: ["native-bare"] } },
       { name: "tauri addon", input: { ...ALLOWED_STACK, addons: ["tauri"] } },
       { name: "electrobun addon", input: { ...ALLOWED_STACK, addons: ["electrobun"] } },
@@ -99,8 +96,8 @@ describe("supportsPortlessMode", () => {
       { name: "docker serverDeploy", input: { ...ALLOWED_STACK, serverDeploy: "docker" } },
     ];
 
-    for (const { name, input } of deniedCases) {
-      expect(supportsPortlessMode(input), name).toBe(false);
+    for (const { name, input } of allowedCases) {
+      expect(supportsPortlessMode(input), name).toBe(true);
     }
   });
 });
@@ -129,115 +126,91 @@ const PORTLESS_FULL_CONFIG = {
   api: "trpc",
 } satisfies Partial<ProjectConfig>;
 
-const PORTLESS_DENIED_CASES: {
+const PORTLESS_ALLOWED_CASES: {
   name: string;
-  overrides: Partial<ProjectConfig>;
-  message: string;
+  rule: Partial<ProjectConfig>;
+  full: Partial<ProjectConfig>;
 }[] = [
   {
     name: "native frontend",
-    overrides: { frontend: ["native-bare"] },
-    message:
-      "Portless dev mode is not compatible with the native frontend 'native-bare'. Remove --portless or choose a different frontend.",
+    rule: { frontend: ["native-bare"] },
+    full: { frontend: ["native-bare"] },
   },
   {
     name: "tauri addon",
-    overrides: { addons: ["tauri"] },
-    message:
-      "Portless dev mode is not compatible with the 'tauri' addon. Remove --portless or choose a different addon.",
+    rule: { addons: ["tauri"] },
+    full: { addons: ["tauri"] },
   },
   {
     name: "electrobun addon",
-    overrides: { addons: ["electrobun"] },
-    message:
-      "Portless dev mode is not compatible with the 'electrobun' addon. Remove --portless or choose a different addon.",
+    rule: { addons: ["electrobun"] },
+    full: { addons: ["electrobun"] },
   },
   {
     name: "convex backend",
-    overrides: { backend: "convex" },
-    message:
-      "Portless dev mode is not compatible with the Convex backend. Remove --portless or choose a different backend.",
+    rule: { backend: "convex" },
+    full: {
+      backend: "convex",
+      runtime: "none",
+      database: "none",
+      orm: "none",
+      api: "none",
+      webDeploy: "none",
+      serverDeploy: "none",
+      dbSetup: "none",
+    },
   },
   {
     name: "workers runtime",
-    overrides: { runtime: "workers", serverDeploy: "cloudflare" },
-    message:
-      "Portless dev mode is not compatible with the Cloudflare Workers runtime. Remove --portless or choose a different runtime.",
+    rule: { runtime: "workers", serverDeploy: "cloudflare" },
+    full: { runtime: "workers", serverDeploy: "cloudflare" },
   },
   {
     name: "docker web deploy",
-    overrides: { webDeploy: "docker" },
-    message:
-      "Portless dev mode is not compatible with '--web-deploy docker'. Remove --portless or choose a different deployment.",
+    rule: { webDeploy: "docker" },
+    full: { webDeploy: "docker" },
   },
   {
     name: "docker server deploy",
-    overrides: { serverDeploy: "docker" },
-    message:
-      "Portless dev mode is not compatible with '--server-deploy docker'. Remove --portless or choose a different deployment.",
+    rule: { serverDeploy: "docker" },
+    full: { serverDeploy: "docker" },
   },
 ];
 
 describe("validatePortlessCompatibility", () => {
-  it("allows a representative portless stack", () => {
+  it("allows every supported configuration", () => {
     expect(validatePortlessCompatibility(PORTLESS_RULE_CONFIG).isOk()).toBe(true);
-  });
 
-  it("skips validation when portless is not enabled", () => {
-    const result = validatePortlessCompatibility({
-      ...PORTLESS_RULE_CONFIG,
-      portless: undefined,
-      frontend: ["native-bare"],
-      addons: ["tauri"],
-    });
-
-    expect(result.isOk()).toBe(true);
-  });
-
-  it("reports the exact reason for each denied selection", () => {
-    for (const { name, overrides, message } of PORTLESS_DENIED_CASES) {
-      const result = validatePortlessCompatibility({ ...PORTLESS_RULE_CONFIG, ...overrides });
-
-      expect(result.isErr(), name).toBe(true);
-      if (result.isErr()) {
-        expect(result.error.message, name).toBe(message);
-      }
+    for (const { name, rule } of PORTLESS_ALLOWED_CASES) {
+      expect(validatePortlessCompatibility({ ...PORTLESS_RULE_CONFIG, ...rule }).isOk(), name).toBe(
+        true,
+      );
     }
   });
 });
 
 describe("portless validation wiring", () => {
-  it("enforces portless compatibility in validateFullConfig", () => {
-    for (const { name, overrides, message } of PORTLESS_DENIED_CASES) {
+  it("accepts every portless configuration in validateFullConfig", () => {
+    expect(validateFullConfig(PORTLESS_FULL_CONFIG, new Set(["portless"]), {}).isOk()).toBe(true);
+
+    for (const { name, full } of PORTLESS_ALLOWED_CASES) {
       const result = validateFullConfig(
-        { ...PORTLESS_FULL_CONFIG, ...overrides },
+        { ...PORTLESS_FULL_CONFIG, ...full },
         new Set(["portless"]),
         {},
       );
 
-      expect(result.isErr(), name).toBe(true);
-      if (result.isErr()) {
-        expect(result.error.message, name).toBe(message);
-      }
+      expect(result.isOk(), name).toBe(true);
     }
   });
 
-  it("accepts the allowed stack through validateFullConfig", () => {
-    expect(validateFullConfig(PORTLESS_FULL_CONFIG, new Set(["portless"]), {}).isOk()).toBe(true);
-  });
-
-  it("enforces portless compatibility in validateConfigForProgrammaticUse", () => {
-    for (const { name, overrides, message } of PORTLESS_DENIED_CASES) {
-      const result = validateConfigForProgrammaticUse({ ...PORTLESS_FULL_CONFIG, ...overrides });
-
-      expect(result.isErr(), name).toBe(true);
-      if (result.isErr()) {
-        expect(result.error.message, name).toBe(message);
-      }
-    }
-  });
-
-  it("accepts the allowed stack through validateConfigForProgrammaticUse", () => {
+  it("accepts every portless configuration in validateConfigForProgrammaticUse", () => {
     expect(validateConfigForProgrammaticUse(PORTLESS_FULL_CONFIG).isOk()).toBe(true);
+
+    for (const { name, full } of PORTLESS_ALLOWED_CASES) {
+      const result = validateConfigForProgrammaticUse({ ...PORTLESS_FULL_CONFIG, ...full });
+
+      expect(result.isOk(), name).toBe(true);
+    }
   });
 });

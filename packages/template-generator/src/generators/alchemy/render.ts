@@ -94,9 +94,22 @@ function writeImports(writer: AlchemyWriter, plan: AlchemyDeploymentPlan): void 
   } else {
     writer.writeLine('import { config as loadEnv } from "dotenv";');
     writer.blankLine();
-    writer.writeLine(
-      'loadEnv({ path: [".env.local", ".env", "../../apps/server/.env.local", "../../apps/server/.env", "../../apps/web/.env.local", "../../apps/web/.env"], quiet: true });',
-    );
+    const pathEntries = [
+      '".env.local"',
+      '".env"',
+      '"../../apps/server/.env.local"',
+      '"../../apps/server/.env"',
+      '"../../apps/web/.env.local"',
+      '"../../apps/web/.env"',
+    ];
+    if (plan.config.portless) {
+      writer.writeLine(
+        'const envPaths = [...(process.env.PORT ? ["../../apps/server/.env.development", "../../apps/web/.env.development"] : []), ".env.local", ".env", "../../apps/server/.env.local", "../../apps/server/.env", "../../apps/web/.env.local", "../../apps/web/.env"];',
+      );
+      writer.writeLine("loadEnv({ path: envPaths, quiet: true });");
+    } else {
+      writer.writeLine(`loadEnv({ path: [${pathEntries.join(", ")}], quiet: true });`);
+    }
   }
 }
 

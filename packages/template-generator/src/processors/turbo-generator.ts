@@ -28,6 +28,7 @@ interface TurboTasks extends Record<string, TurboTask> {}
 interface TurboConfig {
   $schema: string;
   ui: string;
+  globalPassThroughEnv?: string[];
   tasks: TurboTasks;
 }
 
@@ -68,11 +69,15 @@ export function generateTurboConfig(config: ProjectConfig): TurboConfig {
     tasks.dev = { ...tasks.dev, passThroughEnv: ["ALCHEMY_STAGE"] };
   }
 
-  return {
+  const turboConfig: TurboConfig = {
     $schema: "https://turbo.build/schema.json",
     ui: "tui",
     tasks,
   };
+  if (config.portless) {
+    turboConfig.globalPassThroughEnv = ["PORTLESS", "PORTLESS_*"];
+  }
+  return turboConfig;
 }
 
 function getBaseTasks(

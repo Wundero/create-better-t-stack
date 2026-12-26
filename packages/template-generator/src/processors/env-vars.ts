@@ -2,6 +2,7 @@ import { getWebConvexUrlKey, type ProjectConfig } from "@better-t-stack/types";
 
 import type { VirtualFileSystem } from "../core/virtual-fs";
 import { isDatabaseConsumedByDocker } from "../utils/docker-database";
+import { getPortlessNames } from "../utils/portless";
 
 export interface EnvVariable {
   key: string;
@@ -244,11 +245,46 @@ function buildNativeVars(
   return vars;
 }
 
+function getConvexDefaultSiteUrl(
+  frontend: string[],
+  projectName: string,
+  portless: boolean,
+): string {
+  const hasNative =
+    frontend.includes("native-bare") ||
+    frontend.includes("native-uniwind") ||
+    frontend.includes("native-unistyles");
+  const hasWeb =
+    frontend.includes("react-router") ||
+    frontend.includes("tanstack-router") ||
+    frontend.includes("tanstack-start") ||
+    frontend.includes("next") ||
+    frontend.includes("nuxt") ||
+    frontend.includes("solid") ||
+    frontend.includes("svelte") ||
+    frontend.includes("astro");
+
+  if (portless) {
+    const { web, native } = getPortlessNames(projectName);
+    if (hasWeb) return `https://${web}.localhost`;
+    if (hasNative) return `https://${native}.localhost`;
+  }
+
+  if (hasNative && !hasWeb) return "http://localhost:8081";
+  if (frontend.includes("react-router") || frontend.includes("svelte")) {
+    return "http://localhost:5173";
+  }
+  if (frontend.includes("astro")) return "http://localhost:4321";
+  return "http://localhost:3001";
+}
+
 function buildConvexBackendVars(
   frontend: string[],
   auth: ProjectConfig["auth"],
   payments: ProjectConfig["payments"],
   examples: ProjectConfig["examples"],
+  projectName: string,
+  portless: boolean,
 ): EnvVariable[] {
   const hasReactRouter = frontend.includes("react-router");
   const hasTanStackRouter = frontend.includes("tanstack-router");
@@ -266,14 +302,7 @@ function buildConvexBackendVars(
     frontend.includes("solid") ||
     frontend.includes("svelte") ||
     frontend.includes("astro");
-  const defaultSiteUrl =
-    hasNative && !hasWeb
-      ? "http://localhost:8081"
-      : frontend.includes("react-router") || frontend.includes("svelte")
-        ? "http://localhost:5173"
-        : frontend.includes("astro")
-          ? "http://localhost:4321"
-          : "http://localhost:3001";
+  const defaultSiteUrl = getConvexDefaultSiteUrl(frontend, projectName, portless);
 
   const vars: EnvVariable[] = [];
 
@@ -361,6 +390,8 @@ function buildConvexCommentBlocks(
   auth: ProjectConfig["auth"],
   payments: ProjectConfig["payments"],
   examples: ProjectConfig["examples"],
+  projectName: string,
+  portless: boolean,
 ): string {
   const needsConvexSiteUrl =
     frontend.includes("react-router") || frontend.includes("tanstack-router");
@@ -377,14 +408,7 @@ function buildConvexCommentBlocks(
     frontend.includes("solid") ||
     frontend.includes("svelte") ||
     frontend.includes("astro");
-  const defaultSiteUrl =
-    hasNative && !hasWeb
-      ? "http://localhost:8081"
-      : frontend.includes("react-router") || frontend.includes("svelte")
-        ? "http://localhost:5173"
-        : frontend.includes("astro")
-          ? "http://localhost:4321"
-          : "http://localhost:3001";
+  const defaultSiteUrl = getConvexDefaultSiteUrl(frontend, projectName, portless);
 
   let commentBlocks = "";
 
@@ -650,7 +674,14 @@ export function processEnvVariables(vfs: VirtualFileSystem, config: ProjectConfi
       const envLocalPath = `${convexBackendDir}/.env.local`;
 
       // Write comment blocks first
-      const commentBlocks = buildConvexCommentBlocks(frontend, auth, payments, examples);
+      const commentBlocks = buildConvexCommentBlocks(
+        frontend,
+        auth,
+        payments,
+        examples,
+        projectName,
+        config.portless === true,
+      );
       if (commentBlocks) {
         let currentContent = "";
         if (vfs.exists(envLocalPath)) {
@@ -660,7 +691,14 @@ export function processEnvVariables(vfs: VirtualFileSystem, config: ProjectConfi
       }
 
       // Then add variables
-      const convexBackendVars = buildConvexBackendVars(frontend, auth, payments, examples);
+      const convexBackendVars = buildConvexBackendVars(
+        frontend,
+        auth,
+        payments,
+        examples,
+        projectName,
+        config.portless === true,
+      );
       if (convexBackendVars.length > 0) {
         let existingContent = "";
         if (vfs.exists(envLocalPath)) {

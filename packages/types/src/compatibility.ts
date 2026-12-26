@@ -55,7 +55,7 @@ export const NATIVE_FRONTENDS: readonly Frontend[] = [
   "native-unistyles",
 ];
 
-export const PORTLESS_BLOCKED_ADDONS: readonly Addons[] = ["tauri", "electrobun"];
+export const PORTLESS_BLOCKED_ADDONS: readonly Addons[] = [];
 
 export const SERVER_BACKENDS: readonly Backend[] = ["hono", "express", "fastify", "elysia"];
 const EVLOG_FULLSTACK_FRONTENDS: readonly Frontend[] = [
@@ -427,14 +427,10 @@ export function getDatabaseSetupDatabases(dbSetup: DatabaseSetup) {
 }
 
 /**
- * Portless dev mode relies on a local web dev server, so it is denied when:
- * - a native frontend is selected (native-bare, native-uniwind, native-unistyles)
- * - a desktop addon is selected (tauri, electrobun)
- * - backend is convex (runs its own dev server)
- * - runtime is workers (not a long-running local process)
- * - webDeploy or serverDeploy is docker (container-based, not local dev)
+ * Portless dev mode works with every supported stack configuration: web and
+ * native apps, desktop addons, Convex, Workers, and container deployments.
  */
-export function supportsPortlessMode(input: {
+export function supportsPortlessMode(_input: {
   frontend: readonly string[];
   addons: readonly string[];
   backend: string;
@@ -442,15 +438,5 @@ export function supportsPortlessMode(input: {
   webDeploy: string;
   serverDeploy: string;
 }): boolean {
-  if (input.frontend.some((value) => NATIVE_FRONTENDS.some((frontend) => frontend === value))) {
-    return false;
-  }
-  if (input.addons.some((value) => PORTLESS_BLOCKED_ADDONS.some((addon) => addon === value))) {
-    return false;
-  }
-  if (input.backend === "convex") return false;
-  if (input.runtime === "workers") return false;
-  if (input.webDeploy === "docker") return false;
-  if (input.serverDeploy === "docker") return false;
   return true;
 }

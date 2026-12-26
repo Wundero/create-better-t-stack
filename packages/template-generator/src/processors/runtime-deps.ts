@@ -23,7 +23,7 @@ export function processRuntimeDeps(vfs: VirtualFileSystem, config: ProjectConfig
   pkgJson.scripts = pkgJson.scripts || {};
 
   if (backend === "nitro") {
-    pkgJson.scripts.dev = "nitro dev --port 3000";
+    pkgJson.scripts.dev = portless === true ? "nitro dev" : "nitro dev --port 3000";
     pkgJson.scripts.start =
       runtime === "workers" ? "nitro preview" : `${runtime} .output/server/index.mjs`;
 

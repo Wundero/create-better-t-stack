@@ -89,6 +89,19 @@ describe("portless post-install onboarding", () => {
     expect(output).toContain("Node.js 24");
     expect(output).toContain("https://acme-app.localhost");
     expect(output).toContain("https://api.acme-app.localhost");
+    expect(output).not.toContain("(experimental)");
+  });
+
+  it("prints the native URL when a native frontend is selected", async () => {
+    const output = await capturePostInstall({
+      ...baseConfig,
+      frontend: ["next", "native-bare"],
+      portless: true,
+      depsInstalled: true,
+    });
+
+    expect(output).toContain("https://native.acme-app.localhost");
+    expect(output).not.toContain("(experimental)");
   });
 
   it("derives dev URLs from a sanitized project name", async () => {

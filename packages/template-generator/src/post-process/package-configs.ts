@@ -707,7 +707,7 @@ function updateConvexPackageJson(vfs: VirtualFileSystem, config: ProjectConfig):
 }
 
 export function finalizeAlchemyDevScripts(vfs: VirtualFileSystem, config: ProjectConfig): void {
-  const { serverDeploy, webDeploy, backend } = config;
+  const { serverDeploy, webDeploy, backend, projectName } = config;
   const hasAxiom = config.addons.includes("axiom");
   const hasAxiomServerRuntime =
     hasAxiom && ["hono", "express", "fastify", "elysia"].includes(backend);
@@ -731,6 +731,7 @@ export function finalizeAlchemyDevScripts(vfs: VirtualFileSystem, config: Projec
   ) {
     const serverPkgPath = "apps/server/package.json";
     const serverPkg = vfs.readJson<PackageJson>(serverPkgPath);
+    const hadServerDev = Boolean(serverPkg?.scripts?.dev);
     if (serverPkg?.scripts?.dev) {
       serverPkg.scripts["dev:bare"] = serverPkg.scripts.dev;
       delete serverPkg.scripts.dev;
@@ -739,8 +740,13 @@ export function finalizeAlchemyDevScripts(vfs: VirtualFileSystem, config: Projec
     if (rootPkg?.scripts?.["dev:server"]) {
       if (hasAxiomServerRuntime) {
         delete rootPkg.scripts["dev:server"];
-      } else {
+      } else if (hadServerDev) {
         rootPkg.scripts["dev:server"] = pmConfig.filter(backend, "dev:bare");
+      } else {
+        const infraDev = vfs.readJson<PackageJson>("packages/infra/package.json")?.scripts?.dev;
+        if (infraDev) {
+          rootPkg.scripts["dev:server"] = pmConfig.filter(`@${projectName}/infra`, "dev");
+        }
       }
     }
   }

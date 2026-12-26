@@ -380,7 +380,7 @@ function generateRunningInstructions(
 function generatePortlessSection(config: ProjectConfig): string {
   if (config.portless !== true) return "";
 
-  const { web, server } = getPortlessNames(config.projectName);
+  const { web, server, native } = getPortlessNames(config.projectName);
   const lines = [
     "## Portless Development",
     "",
@@ -398,7 +398,11 @@ function generatePortlessSection(config: ProjectConfig): string {
     lines.push(`- Web: https://${web}.localhost`);
   }
 
-  if (config.backend !== "self" && config.backend !== "none") {
+  if (hasNativeFrontend(config.frontend)) {
+    lines.push(`- Native: https://${native}.localhost`);
+  }
+
+  if (config.backend !== "self" && config.backend !== "none" && config.backend !== "convex") {
     lines.push(`- API: https://${server}.localhost`);
   }
 

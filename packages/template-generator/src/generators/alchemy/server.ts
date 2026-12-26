@@ -2,6 +2,10 @@ import { cloudflareServerEnvEntries, prismaServerEnvEntries } from "./env";
 import type { AlchemyDeploymentPlan } from "./plan";
 import { writeLines, writeObject, type AlchemyWriter } from "./writer";
 
+function serverDevPort(plan: AlchemyDeploymentPlan): string {
+  return plan.config.portless ? "Number(process.env.PORT) || 3000" : "3000";
+}
+
 function writeCloudflareServer(writer: AlchemyWriter, plan: AlchemyDeploymentPlan): void {
   if (plan.config.backend === "nitro") {
     writer.writeLine("export const server = Effect.gen(function* () {");
@@ -53,7 +57,7 @@ function writeCloudflareServer(writer: AlchemyWriter, plan: AlchemyDeploymentPla
             writer,
             "dev: {",
             () => {
-              writer.writeLine("port: 3000,");
+              writer.writeLine(`port: ${serverDevPort(plan)},`);
             },
             "},",
           );
@@ -92,7 +96,7 @@ function writeCloudflareServer(writer: AlchemyWriter, plan: AlchemyDeploymentPla
         writer,
         "dev: {",
         () => {
-          writer.writeLine("port: 3000,");
+          writer.writeLine(`port: ${serverDevPort(plan)},`);
         },
         "},",
       );
