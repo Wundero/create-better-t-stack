@@ -36,8 +36,8 @@ async function generate(overrides: Partial<CreateInput>): Promise<Files> {
 type ProviderCase = {
   id: Payments;
   serverPkg: string;
-  serverImport: string;
-  serverCall: string;
+  serverImport?: string;
+  serverCall?: string;
   clientPkg?: string;
   clientCall?: string;
   envKey: string;
@@ -65,8 +65,6 @@ const providerCases: ProviderCase[] = [
   {
     id: "autumn",
     serverPkg: "autumn-js",
-    serverImport: "autumn-js/better-auth",
-    serverCall: "autumn()",
     envKey: "AUTUMN_SECRET_KEY",
     adapter: reactAdapter,
     component: reactComponent,
@@ -127,9 +125,11 @@ describe("payment provider generation", () => {
     it(`scaffolds ${provider.id} server plugin, deps, env, and web adapter`, async () => {
       const files = await generate({ payments: provider.id });
 
-      const server = files.get("packages/auth/src/index.ts") ?? "";
-      expect(server).toContain(`"${provider.serverImport}"`);
-      expect(server).toContain(provider.serverCall);
+      if (provider.serverImport && provider.serverCall) {
+        const server = files.get("packages/auth/src/index.ts") ?? "";
+        expect(server).toContain(`"${provider.serverImport}"`);
+        expect(server).toContain(provider.serverCall);
+      }
 
       const authPkg = files.get("packages/auth/package.json") ?? "";
       expect(authPkg).toContain(provider.serverPkg);
@@ -152,11 +152,17 @@ describe("payment provider generation", () => {
     });
   }
 
-  it("wraps React apps in AutumnProvider for autumn", async () => {
+  it("uses the Autumn SDK on the server without removed framework plugins", async () => {
     const files = await generate({ payments: "autumn" });
     const providers = files.get("apps/web/src/components/providers.tsx") ?? "";
-    expect(providers).toContain("AutumnProvider");
-    expect(providers).toContain('from "autumn-js/react"');
+    const auth = files.get("packages/auth/src/index.ts") ?? "";
+    const payments = files.get("packages/auth/src/lib/payments.ts") ?? "";
+    const hook = files.get("apps/web/src/lib/payments.ts") ?? "";
+    expect(providers).not.toContain("AutumnProvider");
+    expect(auth).not.toContain("autumn-js/better-auth");
+    expect(payments).toContain('from "autumn-js"');
+    expect(payments).toContain("createAutumnCheckoutUrl");
+    expect(hook).toContain("/api/payments/autumn");
   });
 
   it("keeps Polar's Convex path free of web payment templates", async () => {

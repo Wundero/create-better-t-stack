@@ -11,7 +11,7 @@ export interface PaymentState {
 export async function getPaymentState(): Promise<PaymentState> {
   const { data, error } = await authClient.subscription.list();
   const isActive =
-    !error && (data ?? []).some((subscription) => ACTIVE_STATUSES.includes(subscription.status));
+    !error && (data ?? []).some((subscription: { status: string }) => ACTIVE_STATUSES.includes(subscription.status));
   return { isActive, planLabel: isActive ? "Pro" : "Free" };
 }
 

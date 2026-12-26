@@ -26,7 +26,7 @@ function ensureLoaded(): void {
   void authClient.subscription.list().then(({ data, error }) => {
     isActive.set(
       !error &&
-        (data ?? []).some((subscription) => ACTIVE_STATUSES.includes(subscription.status)),
+        (data ?? []).some((subscription: { status: string }) => ACTIVE_STATUSES.includes(subscription.status)),
     );
     isLoading.set(false);
   });
