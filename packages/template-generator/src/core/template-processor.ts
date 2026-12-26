@@ -3,10 +3,12 @@ import Handlebars from "handlebars";
 import isBinaryPath from "is-binary-path";
 
 import { getPrismaWebsiteFramework } from "../generators/alchemy/plan";
+import { usesAiDevTools } from "../processors/examples-deps";
 import { PRECOMPILED_TEMPLATES, PRECOMPILED_PARTIALS } from "../templates-precompiled.generated";
 import { getPortlessNames } from "../utils/portless";
 import { templatePartials } from "./template-partials";
 
+Handlebars.registerHelper("usesAiDevTools", usesAiDevTools);
 Handlebars.registerHelper("eq", (a, b) => a === b);
 Handlebars.registerHelper("ne", (a, b) => a !== b);
 Handlebars.registerHelper("and", (...args) => args.slice(0, -1).every(Boolean));
