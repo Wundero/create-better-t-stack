@@ -15,14 +15,48 @@ import { createContext } from "@{{projectName}}/api/context";
 {{/if}}
 import cors from "cors";
 import express from "express";
+{{#if (eq payments "autumn")}}
+app.post("/api/payments/autumn", async (req, res) => {
+	const session = await auth.api.getSession({ headers: fromNodeHeaders(req.headers) });
+	if (!session?.user) {
+		res.status(401).json({ error: "Unauthorized" });
+		return;
+	}
+
+	const body = (req.body ?? {}) as { action?: "state" | "checkout" | "portal"; planId?: string };
+	if (body.action === "checkout") {
+		const url = await createAutumnCheckoutUrl({
+			userId: session.user.id,
+			planId: body.planId ?? "pro",
+			successUrl: `${ENV.CORS_ORIGIN}/success`,
+		});
+		res.json({ url });
+		return;
+	}
+	if (body.action === "portal") {
+		const url = await createAutumnPortalUrl({
+			userId: session.user.id,
+			returnUrl: `${ENV.CORS_ORIGIN}/dashboard`,
+		});
+		res.json({ url });
+		return;
+	}
+	res.json(await getAutumnPaymentState(session.user.id));
+});
+{{/if}}
+
 {{#if (includes examples "ai")}}
-import { pipeUIMessageStreamToResponse, streamText, toUIMessageStream, type UIMessage, convertToModelMessages, wrapLanguageModel } from "ai";
-import { google } from "@ai-sdk/google";
-import { devToolsMiddleware } from "@ai-sdk/devtools";
+{{> aiImports}}
 {{/if}}
 {{#if (eq auth "better-auth")}}
 import { auth } from "@{{projectName}}/auth";
-import { toNodeHandler } from "better-auth/node";
+import { toNodeHandler{{#if (or (eq payments "commet") (eq payments "autumn"))}}, fromNodeHeaders{{/if}} } from "better-auth/node";
+{{/if}}
+{{#if (eq payments "commet")}}
+import { createCommetCheckoutUrl } from "@{{projectName}}/auth/lib/payments";
+{{/if}}
+{{#if (eq payments "autumn")}}
+import { createAutumnCheckoutUrl, createAutumnPortalUrl, getAutumnPaymentState } from "@{{projectName}}/auth/lib/payments";
 {{/if}}
 {{#if (eq auth "clerk")}}
 import { clerkMiddleware } from "@clerk/express";
@@ -126,21 +160,34 @@ app.use(async (req, res, next) => {
 
 app.use(express.json());
 
+{{#if (eq payments "commet")}}
+app.post("/api/payments/commet/checkout", async (req, res) => {
+	const session = await auth.api.getSession({ headers: fromNodeHeaders(req.headers) });
+	if (!session?.user) {
+		res.status(401).json({ error: "Unauthorized" });
+		return;
+	}
+
+	const body = (req.body ?? {}) as { planCode?: string };
+	const planCode = body.planCode ?? "pro";
+	const successUrl = `${ENV.CORS_ORIGIN}/success`;
+	const url = await createCommetCheckoutUrl({
+		userId: session.user.id,
+		planCode,
+		successUrl,
+	});
+	if (!url) {
+		res.status(204).send();
+		return;
+	}
+	res.json({ url });
+});
+{{/if}}
+
 {{#if (includes examples "ai")}}
 app.post("{{apiPrefix webDeploy serverDeploy}}/ai", async (req, res) => {
-	const { messages = [] } = (req.body || {}) as { messages: UIMessage[] };
-	const model = wrapLanguageModel({
-		model: google("gemini-2.5-flash"),
-		middleware: devToolsMiddleware(),
-	});
-	const result = streamText({
-		model,
-		messages: await convertToModelMessages(messages),
-	});
-	pipeUIMessageStreamToResponse({
-		response: res,
-		stream: toUIMessageStream({ stream: result.stream }),
-	});
+  const { messages }: { messages: UIMessage[] } = req.body;
+  {{> aiStream}}
 });
 {{/if}}
 

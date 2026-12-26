@@ -1,0 +1,85 @@
+import { useEffect, useState } from "react";
+{{#if (ne backend "self")}}
+{{#unless (includes frontend "next")}}
+import { ENV } from "../env{{#if (eq webDeploy "cloudflare")}}.public{{/if}}";
+{{/unless}}
+{{/if}}
+
+const PRO_PLAN_ID = "pro";
+
+{{#if (eq backend "self")}}
+const AUTUMN_URL = "/api/payments/autumn";
+{{else if (includes frontend "next")}}
+const AUTUMN_URL = `${process.env.NEXT_PUBLIC_SERVER_URL!}/api/payments/autumn`;
+{{else}}
+const AUTUMN_URL = `${ENV.VITE_SERVER_URL.replace(/\/$/, "")}/api/payments/autumn`;
+{{/if}}
+
+export interface PaymentState {
+  isActive: boolean;
+  planLabel: string;
+}
+
+export function usePayment(): {
+  state: PaymentState;
+  isLoading: boolean;
+  checkout: () => Promise<void>;
+  portal: () => Promise<void>;
+} {
+  const [isActive, setIsActive] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function load() {
+      const response = await fetch(AUTUMN_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ action: "state" }),
+      });
+      if (cancelled) return;
+      if (response.ok) {
+        const data = (await response.json()) as { isActive?: boolean };
+        if (!cancelled) setIsActive(Boolean(data.isActive));
+      }
+      if (!cancelled) setIsLoading(false);
+    }
+
+    void load();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const runAction = async (action: "checkout" | "portal") => {
+    const response = await fetch(AUTUMN_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "include",
+      body: JSON.stringify(action === "checkout" ? { action, planId: PRO_PLAN_ID } : { action }),
+    });
+    if (!response.ok) return;
+    const data = (await response.json()) as { url?: string | null };
+    if (data.url) {
+      window.location.href = data.url;
+    }
+  };
+
+  const checkout = async (): Promise<void> => {
+    await runAction("checkout");
+  };
+
+  const portal = async (): Promise<void> => {
+    await runAction("portal");
+  };
+
+  return {
+    state: { isActive, planLabel: isActive ? "Pro" : "Free" },
+    isLoading,
+    checkout,
+    portal,
+  };
+}

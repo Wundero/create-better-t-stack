@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { TASK_RUNNER_ADDONS, OBSERVABILITY_ADDONS } from "./compatibility";
+import { ALL_PAYMENT_IDS } from "./payment-providers";
 import { starters } from "./starters";
 
 export const DatabaseSchema = z
@@ -104,7 +105,42 @@ export const AuthSchema = z
   .enum(["better-auth", "clerk", "none"])
   .describe("Authentication provider");
 
-export const PaymentsSchema = z.enum(["polar", "none"]).describe("Payments provider");
+export const PaymentsSchema = z.enum(ALL_PAYMENT_IDS).describe("Payments provider");
+
+export const I18N_LIBRARY_VALUES = ["lingui", "paraglide", "i18next", "wuchale"] as const;
+
+export const I18N_VALUES = [...I18N_LIBRARY_VALUES, "none"] as const;
+
+export const I18nSchema = z.enum(I18N_VALUES).describe("Internationalization library");
+
+export const I18nRoutingStrategySchema = z
+  .enum(["cookie", "prefix", "domain"])
+  .describe("Locale routing strategy");
+
+export const I18nOptionsSchema = z
+  .strictObject({
+    sourceLocale: z
+      .string()
+      .default("en")
+      .describe("Canonical BCP-47 source locale; must be included in locales"),
+    locales: z
+      .array(z.string())
+      .default(["en", "es", "fr"])
+      .describe("Configured locales; must include the source locale"),
+    routing: z
+      .strictObject({
+        strategy: I18nRoutingStrategySchema.default("cookie"),
+        prefixDefaultLocale: z.boolean().default(false).describe("Prefix the source locale too"),
+        domains: z
+          .record(z.string(), z.string())
+          .optional()
+          .describe("Locale to host mapping; only for the domain strategy"),
+      })
+      .optional()
+      .describe("Locale routing configuration"),
+    translateSkill: z.boolean().default(true).describe("Generate the i18n-translate agent skill"),
+  })
+  .describe("Internationalization options");
 
 export const WebDeploySchema = z
   .enum(["cloudflare", "prisma", "docker", "vercel", "none"])
@@ -530,6 +566,8 @@ export const CreateInputSchema = z
     orm: ORMSchema.optional(),
     auth: AuthSchema.optional(),
     payments: PaymentsSchema.optional(),
+    i18n: I18nSchema.optional(),
+    i18nOptions: I18nOptionsSchema.optional(),
     frontend: z.array(FrontendSchema).optional(),
     addons: AddonsListSchema.optional(),
     examples: z.array(ExamplesSchema).optional(),
@@ -569,6 +607,8 @@ export const AddInputSchema = z
     addons: AddonsListSchema.optional(),
     package: WorkspacePackageNameSchema.optional(),
     addonOptions: AddonOptionsSchema.optional(),
+    i18n: I18nSchema.optional(),
+    i18nOptions: I18nOptionsSchema.optional(),
     webDeploy: WebDeploySchema.optional(),
     serverDeploy: ServerDeploySchema.optional(),
     projectDir: z.string().optional(),
@@ -598,6 +638,8 @@ export const ProjectConfigSchema = z.object({
   examples: z.array(ExamplesSchema),
   auth: AuthSchema,
   payments: PaymentsSchema,
+  i18n: I18nSchema.default("none"),
+  i18nOptions: I18nOptionsSchema.optional(),
   git: z.boolean(),
   packageManager: PackageManagerSchema,
   install: z.boolean(),
@@ -622,6 +664,8 @@ export const BetterTStackConfigSchema = z.object({
   examples: z.array(ExamplesSchema),
   auth: AuthSchema,
   payments: PaymentsSchema,
+  i18n: I18nSchema.default("none"),
+  i18nOptions: I18nOptionsSchema.optional(),
   packageManager: PackageManagerSchema,
   dbSetup: DatabaseSetupSchema,
   api: APISchema,
@@ -663,6 +707,7 @@ export const DATABASE_SETUP_VALUES = DatabaseSetupSchema.options;
 export const API_VALUES = APISchema.options;
 export const AUTH_VALUES = AuthSchema.options;
 export const PAYMENTS_VALUES = PaymentsSchema.options;
+export const I18N_ROUTING_STRATEGY_VALUES = I18nRoutingStrategySchema.options;
 export const WEB_DEPLOY_VALUES = WebDeploySchema.options;
 export const SERVER_DEPLOY_VALUES = ServerDeploySchema.options;
 export const DIRECTORY_CONFLICT_VALUES = DirectoryConflictSchema.options;
