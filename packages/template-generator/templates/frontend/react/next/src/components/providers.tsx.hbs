@@ -37,6 +37,8 @@ import { getQueryClient, makeTRPCClient, TRPCProvider } from "@/utils/trpc";
 {{/if}}
 import { ThemeProvider } from "./theme-provider";
 import { Toaster } from "@{{projectName}}/ui/components/sonner";
+{{#unless (eq shadcn.base "react-aria")}}import { TooltipProvider } from "@{{projectName}}/ui/components/tooltip";
+{{/unless}}
 
 {{#if (eq backend "convex")}}
 const convex = new ConvexReactClient(ENV.NEXT_PUBLIC_CONVEX_URL);
@@ -83,43 +85,45 @@ export default function Providers({
       enableSystem
       disableTransitionOnChange
     >
-      {{#if (eq backend "convex")}}
-      {{#if (eq auth "clerk")}}
-      <ConvexProviderWithClerk client={convex} useAuth={useAuth}>
-        {children}
-      </ConvexProviderWithClerk>
-      {{else if (eq auth "better-auth")}}
-      <ConvexBetterAuthProvider
-        client={convex}
-        authClient={authClient}
-        initialToken={initialToken}
-      >
-        {children}
-      </ConvexBetterAuthProvider>
-      {{else}}
-      <ConvexProvider client={convex}>{children}</ConvexProvider>
-      {{/if}}
-      {{else}}
-      {{#unless (eq api "none")}}
-      <QueryClientProvider client={queryClient}>
+      {{#unless (eq shadcn.base "react-aria")}}<TooltipProvider>
+      {{/unless}}{{#if (eq backend "convex")}}
         {{#if (eq auth "clerk")}}
-        <ClerkApiAuthBridge />
-        {{/if}}
-        {{#if (eq api "orpc")}}
-        {children}
-        {{/if}}
-        {{#if (eq api "trpc")}}
-        <TRPCProvider trpcClient={trpcClient} queryClient={queryClient}>
+        <ConvexProviderWithClerk client={convex} useAuth={useAuth}>
           {children}
-        </TRPCProvider>
+        </ConvexProviderWithClerk>
+        {{else if (eq auth "better-auth")}}
+        <ConvexBetterAuthProvider
+          client={convex}
+          authClient={authClient}
+          initialToken={initialToken}
+        >
+          {children}
+        </ConvexBetterAuthProvider>
+        {{else}}
+        <ConvexProvider client={convex}>{children}</ConvexProvider>
         {{/if}}
-        <ReactQueryDevtools />
-      </QueryClientProvider>
-      {{else}}
-      {children}
-      {{/unless}}
-      {{/if}}
-      <Toaster richColors />
+        {{else}}
+        {{#unless (eq api "none")}}
+        <QueryClientProvider client={queryClient}>
+          {{#if (eq auth "clerk")}}
+          <ClerkApiAuthBridge />
+          {{/if}}
+          {{#if (eq api "orpc")}}
+          {children}
+          {{/if}}
+          {{#if (eq api "trpc")}}
+          <TRPCProvider trpcClient={trpcClient} queryClient={queryClient}>
+            {children}
+          </TRPCProvider>
+          {{/if}}
+          <ReactQueryDevtools />
+        </QueryClientProvider>
+        {{else}}
+        {children}
+        {{/unless}}
+        {{/if}}
+      {{#unless (eq shadcn.base "react-aria")}}</TooltipProvider>
+      {{/unless}}<Toaster richColors />
     </ThemeProvider>
   );
 }
