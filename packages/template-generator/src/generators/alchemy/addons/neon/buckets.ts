@@ -3,7 +3,7 @@ import type { AddonRenderer } from "../types";
 
 export const neonBucketsRenderer: AddonRenderer = {
   imports() {
-    return ['import * as Neon from "alchemy/Neon";'];
+    return ['import * as Neon from "@alchemy.run/neon";'];
   },
   resources(writer) {
     writer.writeLine("export const neonBuckets = Effect.flatMap(neonBranch, (neonBranch) =>");

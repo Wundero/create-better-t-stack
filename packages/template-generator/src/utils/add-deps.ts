@@ -174,7 +174,7 @@ export const dependencyVersionMap = {
   "@ai-sdk/devtools": "^1.0.114",
   streamdown: "^2.8.4",
   shiki: "^4.8.2",
-  "@neon/ai-sdk-provider": "^0.10.0",
+  "@neon/ai-sdk-provider": "^1.10.0",
   "@ai-sdk/amazon-bedrock": "^5.0.172",
 
   "@orpc/server": "^1.17.4",
