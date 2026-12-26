@@ -1,6 +1,12 @@
 import { createSerializer, parseAsStringEnum, parseAsArrayOf, parseAsString } from "nuqs/server";
 
-import { DEFAULT_STACK, type StackState, getStackOptionIds } from "./constant";
+import {
+  DEFAULT_I18N_OPTIONS,
+  DEFAULT_STACK,
+  type StackState,
+  getStackOptionIds,
+} from "./constant";
+import { I18N_ROUTING_STRATEGIES } from "./stack-i18n";
 import { stackUrlKeys } from "./stack-url-keys";
 
 export const stackParsers = {
@@ -47,6 +53,16 @@ export const stackParsers = {
     getStackOptionIds("serverDeploy"),
   ).withDefault(DEFAULT_STACK.serverDeploy),
   yolo: parseAsStringEnum<StackState["yolo"]>(["true", "false"]).withDefault(DEFAULT_STACK.yolo),
+
+  i18n: parseAsStringEnum<StackState["i18n"]>(getStackOptionIds("i18n")).withDefault(
+    DEFAULT_STACK.i18n,
+  ),
+  locales: parseAsArrayOf(parseAsString).withDefault(DEFAULT_I18N_OPTIONS.locales),
+  sourceLocale: parseAsString.withDefault(DEFAULT_I18N_OPTIONS.sourceLocale),
+  routing: parseAsStringEnum([...I18N_ROUTING_STRATEGIES]).withDefault(
+    DEFAULT_I18N_OPTIONS.routing.strategy,
+  ),
+  domains: parseAsString.withDefault(""),
 };
 
 export const serializeStackParams = createSerializer(stackParsers, {
