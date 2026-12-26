@@ -345,8 +345,8 @@ export function putAsset(key: string, value: string) {
 
 export const realtimeKitAppId = ENV.REALTIME_KIT_APP_ID;
 `],
-  ["addons/cloudflare-sandboxes/apps/server/src/cloudflare/sandbox.ts", `import { DurableObject } from "cloudflare:workers";
-import { Files } from "@cloudflare/sandbox";
+  ["addons/cloudflare-sandboxes/apps/server/src/cloudflare/sandbox.ts", `import { Files } from "@cloudflare/sandbox";
+import { DurableObject } from "cloudflare:workers";
 
 import { ENV } from "../env.server";
 
