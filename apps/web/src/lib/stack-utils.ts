@@ -1,5 +1,6 @@
 import { DEFAULT_STACK, isStackDefault, type StackState, TECH_OPTIONS } from "@/lib/constant";
 import { SITE_URL } from "@/lib/site";
+import { flattenI18nOptions } from "@/lib/stack-i18n";
 
 import { getStackBackend, getStackFrontends, isSelfHostedFullstackBackend } from "./stack-model";
 import { serializeStackParams } from "./stack-parsers";
@@ -17,8 +18,11 @@ const CATEGORY_ORDER: Array<keyof typeof TECH_OPTIONS> = [
   "serverDeploy",
   "auth",
   "payments",
+  "emailRenderer",
+  "emailDeploy",
   "packageManager",
   "addons",
+  "i18n",
   "examples",
   "git",
   "install",
@@ -76,13 +80,16 @@ export const stackCategoryLabels = {
   serverDeploy: "Server deployment",
   webDeploy: "Web deployment",
   webFrontend: "Web frontend",
+  emailDeploy: "Email deploy",
+  emailRenderer: "Email renderer",
+  i18n: "Internationalization",
 } satisfies Record<SelectedTech["category"], string>;
 
 export function getSelectedTechs(stack: StackState): SelectedTech[] {
   const selected: SelectedTech[] = [];
   for (const category of CATEGORY_ORDER) {
     const options = TECH_OPTIONS[category];
-    const value = stack[category as keyof StackState];
+    const value = stack[category];
     if (!options || value === undefined) continue;
 
     const ids = Array.isArray(value) ? value : [value];
@@ -174,6 +181,8 @@ export function generateStackCommand(stack: StackState) {
     `--api ${stack.api}`,
     `--auth ${stack.auth}`,
     `--payments ${stack.payments}`,
+    `--email-renderer ${stack.emailRenderer}`,
+    `--email-deploy ${stack.emailDeploy}`,
     `--database ${stack.database}`,
     `--orm ${stack.orm}`,
     `--db-setup ${stack.dbSetup}`,
@@ -195,6 +204,27 @@ export function generateStackCommand(stack: StackState) {
     `--examples ${stack.examples.join(" ") || "none"}`,
   ];
 
+  if (stack.i18n !== "none") {
+    flags.push(`--i18n ${stack.i18n}`);
+    const options = stack.i18nOptions;
+    if (options) {
+      flags.push(`--i18n-locales ${options.locales.join(",")}`);
+      if (options.sourceLocale !== options.locales[0]) {
+        flags.push(`--i18n-source-locale ${options.sourceLocale}`);
+      }
+      const strategy = options.routing?.strategy ?? "cookie";
+      flags.push(`--i18n-routing ${strategy}`);
+      if (strategy === "domain" && options.routing?.domains) {
+        for (const [locale, host] of Object.entries(options.routing.domains)) {
+          flags.push(`--i18n-domain ${locale}=${host}`);
+        }
+      }
+      if (options.translateSkill === false) {
+        flags.push("--no-i18n-skill");
+      }
+    }
+  }
+
   if (stack.yolo === "true") {
     flags.push("--yolo");
   }
@@ -206,16 +236,28 @@ export function formatStackCommandForDisplay(command: string) {
   return command.replaceAll(" --", ` ${"\\"}\n  --`);
 }
 
+function stackToUrlState(stack: StackState) {
+  const { i18nOptions, ...stem } = stack;
+  return stack.i18n === "none" ? stem : { ...stem, ...flattenI18nOptions(i18nOptions) };
+}
+
+function serializeStackUrl(origin: string, stack: StackState) {
+  return serializeStackParams(
+    origin,
+    stackToUrlState(stack) as Parameters<typeof serializeStackParams>[1],
+  );
+}
+
 export function generateStackUrlFromState(stack: StackState, baseUrl = SITE_URL) {
-  return serializeStackParams(baseUrl + "/new", stack);
+  return serializeStackUrl(baseUrl + "/new", stack);
 }
 
 export function generateStackSharingUrl(stack: StackState, baseUrl = SITE_URL) {
-  return serializeStackParams(baseUrl + "/stack", stack);
+  return serializeStackUrl(baseUrl + "/stack", stack);
 }
 
 export function generateStackOgImageUrl(stack: StackState, baseUrl = "") {
-  return serializeStackParams(baseUrl + "/og/stack", stack);
+  return serializeStackUrl(baseUrl + "/og/stack", stack);
 }
 
 export { CATEGORY_ORDER };
