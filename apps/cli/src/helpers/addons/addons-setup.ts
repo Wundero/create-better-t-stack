@@ -8,7 +8,7 @@ import { addPackageDependency } from "../../utils/add-package-deps";
 import { AddonSetupError, UserCancelledError } from "../../utils/errors";
 import { runOptionalStep } from "../../utils/optional-step";
 import { setupEslint } from "./eslint-setup";
-import { setupEvlog } from "./evlog-setup";
+import { setupEvlog, usesEvlogWorker } from "./evlog-setup";
 import { setupFumadocs } from "./fumadocs-setup";
 import { setupMcp } from "./mcp-setup";
 import { setupOxlint } from "./oxlint-setup";
@@ -119,7 +119,11 @@ export async function setupAddons(config: ProjectConfig): Promise<void> {
     await runSetup(() => setupMcp(config));
   }
 
-  if (addons.includes("evlog") || addons.includes("axiom")) {
+  if (usesEvlogWorker(config)) {
+    // Stop before project-wide formatting can rewrite a conflicting Worker.
+    const result = await setupEvlog(config);
+    if (result.isErr()) throw result.error;
+  } else if (addons.includes("evlog") || addons.includes("axiom")) {
     await runSetup(() => setupEvlog(config));
   }
 }
