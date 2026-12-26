@@ -120,7 +120,7 @@ create-better-t-stack --no-render-title
 
 How to handle existing, non-empty target directories:
 
-- `merge`: Keep unrelated files and replace conflicting generated files
+- `merge`: Keep unrelated files and replace conflicting generated files, including [Docker Compose files](/docs/guides/docker#upgrading-an-existing-postgresql-volume)
 - `overwrite`: Permanently clear the directory before scaffolding
 - `increment`: Create a suffixed directory (e.g., `my-app-1`)
 - `error`: Fail instead of prompting
@@ -355,10 +355,17 @@ Additional features to include:
 - `evlog`: Structured request logging for Hono, Express, Fastify, Elysia, or fullstack web backends
 - `varlock`: Environment schemas, validation, and typed accessors (select during project creation)
 - `axiom`: Managed Axiom observability through Evlog and Alchemy (select during project creation)
+- `turnstile`: Cloudflare Turnstile CAPTCHA on Better Auth sign-in/sign-up (select during project creation)
 
 ```bash
 create-better-t-stack --addons pwa biome husky
 ```
+
+### Cloudflare Turnstile
+
+The `turnstile` addon enables Cloudflare Turnstile CAPTCHA on Better Auth sign-in and sign-up. The widget is provisioned with Alchemy and requires `--auth better-auth`, `--web-deploy cloudflare`, and either `--backend self` or `--server-deploy cloudflare`. It supports web frontends only and is creation-only: it cannot be added to an existing project with the `add` command. Before deploying, set `TURNSTILE_DOMAINS` in `.env` to a comma-separated list of the production hostname(s); it defaults to `localhost,127.0.0.1` and local development uses Cloudflare's always-pass test keys automatically.
+
+For TanStack Start on Cloudflare, keep a copy of any existing `apps/web/src/server.ts` before merging. If the CLI reports a conflict, move the file aside, retry the merge, then bring your custom logic into the generated Worker. This also applies to older Axiom Workers that lack the AI request logger. Keep Axiom selected during creation. For an interrupted Evlog setup, run `create-better-t-stack add --addons evlog` after resolving any conflicting files.
 
 ## Examples
 
