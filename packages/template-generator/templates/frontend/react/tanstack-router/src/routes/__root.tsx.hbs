@@ -1,6 +1,8 @@
 import Header from "@/components/header";
 import { ThemeProvider } from "@/components/theme-provider";
 import { Toaster } from "@{{projectName}}/ui/components/sonner";
+{{#unless (eq shadcn.base "react-aria")}}import { TooltipProvider } from "@{{projectName}}/ui/components/tooltip";
+{{/unless}}
 {{#if shadcn.rtl}}import { DirectionProvider } from "@{{projectName}}/ui/components/direction";
 {{/if}}{{#if (eq api "orpc")}}
 import { link, orpc } from "@/utils/orpc";
@@ -67,7 +69,7 @@ function RootComponent() {
 
   return (
     {{#if shadcn.rtl}}<DirectionProvider direction="rtl">
-    {{/if}}<>
+    {{/if}}{{#unless (eq shadcn.base "react-aria")}}<TooltipProvider>{{else}}<>{{/unless}}
       <HeadContent />
       {{#if (eq api "orpc")}}
         <ThemeProvider
@@ -100,7 +102,7 @@ function RootComponent() {
       {{#if (or (eq api "orpc") (eq api "trpc"))}}
       <ReactQueryDevtools position="bottom" buttonPosition="bottom-right" />
       {{/if}}
-    </>{{#if shadcn.rtl}}
+    {{#unless (eq shadcn.base "react-aria")}}</TooltipProvider>{{else}}</>{{/unless}}{{#if shadcn.rtl}}
     </DirectionProvider>{{/if}}
   );
 }

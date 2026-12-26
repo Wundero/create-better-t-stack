@@ -11,6 +11,8 @@ import "./index.css";
 import Header from "./components/header";
 import { ThemeProvider } from "./components/theme-provider";
 import { Toaster } from "@{{projectName}}/ui/components/sonner";
+{{#unless (eq shadcn.base "react-aria")}}import { TooltipProvider } from "@{{projectName}}/ui/components/tooltip";
+{{/unless}}
 {{#if shadcn.rtl}}import { DirectionProvider } from "@{{projectName}}/ui/components/direction";
 {{/if}}{{#if (eq auth "clerk")}}
 import { ClerkProvider{{#if (or (eq backend "convex") (ne api "none"))}}, useAuth{{/if}} } from "@clerk/react-router";
@@ -89,7 +91,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
       </head>
       <body>
         {{#if shadcn.rtl}}<DirectionProvider direction="rtl">
-        {{/if}}{children}
+        {{/if}}{{#unless (eq shadcn.base "react-aria")}}<TooltipProvider>{children}</TooltipProvider>{{else}}{children}{{/unless}}
         <ScrollRestoration />
         <Scripts />{{#if shadcn.rtl}}
         </DirectionProvider>{{/if}}

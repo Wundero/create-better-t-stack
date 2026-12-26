@@ -31379,6 +31379,8 @@ import { getQueryClient, makeTRPCClient, TRPCProvider } from "@/utils/trpc";
 {{/if}}
 import { ThemeProvider } from "./theme-provider";
 import { Toaster } from "@{{projectName}}/ui/components/sonner";
+{{#unless (eq shadcn.base "react-aria")}}import { TooltipProvider } from "@{{projectName}}/ui/components/tooltip";
+{{/unless}}
 
 {{#if (eq backend "convex")}}
 const convex = new ConvexReactClient(ENV.NEXT_PUBLIC_CONVEX_URL);
@@ -31425,43 +31427,45 @@ export default function Providers({
       enableSystem
       disableTransitionOnChange
     >
-      {{#if (eq backend "convex")}}
-      {{#if (eq auth "clerk")}}
-      <ConvexProviderWithClerk client={convex} useAuth={useAuth}>
-        {children}
-      </ConvexProviderWithClerk>
-      {{else if (eq auth "better-auth")}}
-      <ConvexBetterAuthProvider
-        client={convex}
-        authClient={authClient}
-        initialToken={initialToken}
-      >
-        {children}
-      </ConvexBetterAuthProvider>
-      {{else}}
-      <ConvexProvider client={convex}>{children}</ConvexProvider>
-      {{/if}}
-      {{else}}
-      {{#unless (eq api "none")}}
-      <QueryClientProvider client={queryClient}>
+      {{#unless (eq shadcn.base "react-aria")}}<TooltipProvider>
+      {{/unless}}{{#if (eq backend "convex")}}
         {{#if (eq auth "clerk")}}
-        <ClerkApiAuthBridge />
-        {{/if}}
-        {{#if (eq api "orpc")}}
-        {children}
-        {{/if}}
-        {{#if (eq api "trpc")}}
-        <TRPCProvider trpcClient={trpcClient} queryClient={queryClient}>
+        <ConvexProviderWithClerk client={convex} useAuth={useAuth}>
           {children}
-        </TRPCProvider>
+        </ConvexProviderWithClerk>
+        {{else if (eq auth "better-auth")}}
+        <ConvexBetterAuthProvider
+          client={convex}
+          authClient={authClient}
+          initialToken={initialToken}
+        >
+          {children}
+        </ConvexBetterAuthProvider>
+        {{else}}
+        <ConvexProvider client={convex}>{children}</ConvexProvider>
         {{/if}}
-        <ReactQueryDevtools />
-      </QueryClientProvider>
-      {{else}}
-      {children}
-      {{/unless}}
-      {{/if}}
-      <Toaster richColors />
+        {{else}}
+        {{#unless (eq api "none")}}
+        <QueryClientProvider client={queryClient}>
+          {{#if (eq auth "clerk")}}
+          <ClerkApiAuthBridge />
+          {{/if}}
+          {{#if (eq api "orpc")}}
+          {children}
+          {{/if}}
+          {{#if (eq api "trpc")}}
+          <TRPCProvider trpcClient={trpcClient} queryClient={queryClient}>
+            {children}
+          </TRPCProvider>
+          {{/if}}
+          <ReactQueryDevtools />
+        </QueryClientProvider>
+        {{else}}
+        {children}
+        {{/unless}}
+        {{/if}}
+      {{#unless (eq shadcn.base "react-aria")}}</TooltipProvider>
+      {{/unless}}<Toaster richColors />
     </ThemeProvider>
   );
 }
@@ -31628,6 +31632,8 @@ import "./index.css";
 import Header from "./components/header";
 import { ThemeProvider } from "./components/theme-provider";
 import { Toaster } from "@{{projectName}}/ui/components/sonner";
+{{#unless (eq shadcn.base "react-aria")}}import { TooltipProvider } from "@{{projectName}}/ui/components/tooltip";
+{{/unless}}
 {{#if shadcn.rtl}}import { DirectionProvider } from "@{{projectName}}/ui/components/direction";
 {{/if}}{{#if (eq auth "clerk")}}
 import { ClerkProvider{{#if (or (eq backend "convex") (ne api "none"))}}, useAuth{{/if}} } from "@clerk/react-router";
@@ -31706,7 +31712,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
       </head>
       <body>
         {{#if shadcn.rtl}}<DirectionProvider direction="rtl">
-        {{/if}}{children}
+        {{/if}}{{#unless (eq shadcn.base "react-aria")}}<TooltipProvider>{children}</TooltipProvider>{{else}}{children}{{/unless}}
         <ScrollRestoration />
         <Scripts />{{#if shadcn.rtl}}
         </DirectionProvider>{{/if}}
@@ -32320,6 +32326,8 @@ if (!rootElement.innerHTML) {
   ["frontend/react/tanstack-router/src/routes/__root.tsx.hbs", `import Header from "@/components/header";
 import { ThemeProvider } from "@/components/theme-provider";
 import { Toaster } from "@{{projectName}}/ui/components/sonner";
+{{#unless (eq shadcn.base "react-aria")}}import { TooltipProvider } from "@{{projectName}}/ui/components/tooltip";
+{{/unless}}
 {{#if shadcn.rtl}}import { DirectionProvider } from "@{{projectName}}/ui/components/direction";
 {{/if}}{{#if (eq api "orpc")}}
 import { link, orpc } from "@/utils/orpc";
@@ -32386,7 +32394,7 @@ function RootComponent() {
 
   return (
     {{#if shadcn.rtl}}<DirectionProvider direction="rtl">
-    {{/if}}<>
+    {{/if}}{{#unless (eq shadcn.base "react-aria")}}<TooltipProvider>{{else}}<>{{/unless}}
       <HeadContent />
       {{#if (eq api "orpc")}}
         <ThemeProvider
@@ -32419,7 +32427,7 @@ function RootComponent() {
       {{#if (or (eq api "orpc") (eq api "trpc"))}}
       <ReactQueryDevtools position="bottom" buttonPosition="bottom-right" />
       {{/if}}
-    </>{{#if shadcn.rtl}}
+    {{#unless (eq shadcn.base "react-aria")}}</TooltipProvider>{{else}}</>{{/unless}}{{#if shadcn.rtl}}
     </DirectionProvider>{{/if}}
   );
 }
@@ -32770,6 +32778,8 @@ declare module "@tanstack/react-router" {
 }
 `],
   ["frontend/react/tanstack-start/src/routes/__root.tsx.hbs", `import { Toaster } from "@{{projectName}}/ui/components/sonner";
+{{#unless (eq shadcn.base "react-aria")}}import { TooltipProvider } from "@{{projectName}}/ui/components/tooltip";
+{{/unless}}
 {{#if shadcn.rtl}}import { DirectionProvider } from "@{{projectName}}/ui/components/direction";
 {{/if}}{{#unless (eq backend "convex")}} {{#unless (eq api "none")}}
 import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
@@ -32923,13 +32933,15 @@ function RootDocument() {
           </head>
           <body>
             {{#if shadcn.rtl}}<DirectionProvider direction="rtl">
-            {{/if}}<div className="grid h-svh grid-rows-[auto_1fr]">
-              <Header />
-              <Outlet />
-            </div>
-            <Toaster richColors />
-            <TanStackRouterDevtools position="bottom-left" />
-            <Scripts />{{#if shadcn.rtl}}
+            {{/if}}{{#unless (eq shadcn.base "react-aria")}}<TooltipProvider>{{/unless}}
+              <div className="grid h-svh grid-rows-[auto_1fr]">
+                <Header />
+                <Outlet />
+              </div>
+              <Toaster richColors />
+              <TanStackRouterDevtools position="bottom-left" />
+              <Scripts />
+            {{#unless (eq shadcn.base "react-aria")}}</TooltipProvider>{{/unless}}{{#if shadcn.rtl}}
             </DirectionProvider>{{/if}}
           </body>
         </html>
@@ -32950,13 +32962,15 @@ function RootDocument() {
         </head>
         <body>
           {{#if shadcn.rtl}}<DirectionProvider direction="rtl">
-          {{/if}}<div className="grid h-svh grid-rows-[auto_1fr]">
-            <Header />
-            <Outlet />
-          </div>
-          <Toaster richColors />
-          <TanStackRouterDevtools position="bottom-left" />
-          <Scripts />{{#if shadcn.rtl}}
+          {{/if}}{{#unless (eq shadcn.base "react-aria")}}<TooltipProvider>{{/unless}}
+            <div className="grid h-svh grid-rows-[auto_1fr]">
+              <Header />
+              <Outlet />
+            </div>
+            <Toaster richColors />
+            <TanStackRouterDevtools position="bottom-left" />
+            <Scripts />
+          {{#unless (eq shadcn.base "react-aria")}}</TooltipProvider>{{/unless}}{{#if shadcn.rtl}}
           </DirectionProvider>{{/if}}
         </body>
       </html>
@@ -32974,16 +32988,18 @@ function RootDocument() {
         </head>
         <body>
           {{#if shadcn.rtl}}<DirectionProvider direction="rtl">
-          {{/if}}<div className="grid h-svh grid-rows-[auto_1fr]">
-            <Header />
-            <Outlet />
-          </div>
-          <Toaster richColors />
-          <TanStackRouterDevtools position="bottom-left" />
-          {{#unless (eq api "none")}}
-          <ReactQueryDevtools position="bottom" buttonPosition="bottom-right" />
-          {{/unless}}
-          <Scripts />{{#if shadcn.rtl}}
+          {{/if}}{{#unless (eq shadcn.base "react-aria")}}<TooltipProvider>{{/unless}}
+            <div className="grid h-svh grid-rows-[auto_1fr]">
+              <Header />
+              <Outlet />
+            </div>
+            <Toaster richColors />
+            <TanStackRouterDevtools position="bottom-left" />
+            {{#unless (eq api "none")}}
+            <ReactQueryDevtools position="bottom" buttonPosition="bottom-right" />
+            {{/unless}}
+            <Scripts />
+          {{#unless (eq shadcn.base "react-aria")}}</TooltipProvider>{{/unless}}{{#if shadcn.rtl}}
           </DirectionProvider>{{/if}}
         </body>
       </html>
@@ -32999,13 +33015,15 @@ function RootDocument() {
         </head>
         <body>
           {{#if shadcn.rtl}}<DirectionProvider direction="rtl">
-          {{/if}}<div className="grid h-svh grid-rows-[auto_1fr]">
-            <Header />
-            <Outlet />
-          </div>
-          <Toaster richColors />
-          <TanStackRouterDevtools position="bottom-left" />
-          <Scripts />{{#if shadcn.rtl}}
+          {{/if}}{{#unless (eq shadcn.base "react-aria")}}<TooltipProvider>{{/unless}}
+            <div className="grid h-svh grid-rows-[auto_1fr]">
+              <Header />
+              <Outlet />
+            </div>
+            <Toaster richColors />
+            <TanStackRouterDevtools position="bottom-left" />
+            <Scripts />
+          {{#unless (eq shadcn.base "react-aria")}}</TooltipProvider>{{/unless}}{{#if shadcn.rtl}}
           </DirectionProvider>{{/if}}
         </body>
       </html>
@@ -33019,16 +33037,18 @@ function RootDocument() {
       </head>
       <body>
         {{#if shadcn.rtl}}<DirectionProvider direction="rtl">
-        {{/if}}<div className="grid h-svh grid-rows-[auto_1fr]">
-          <Header />
-          <Outlet />
-        </div>
-        <Toaster richColors />
-        <TanStackRouterDevtools position="bottom-left" />
-        {{#unless (eq api "none")}}
-        <ReactQueryDevtools position="bottom" buttonPosition="bottom-right" />
-        {{/unless}}
-        <Scripts />{{#if shadcn.rtl}}
+        {{/if}}{{#unless (eq shadcn.base "react-aria")}}<TooltipProvider>{{/unless}}
+          <div className="grid h-svh grid-rows-[auto_1fr]">
+            <Header />
+            <Outlet />
+          </div>
+          <Toaster richColors />
+          <TanStackRouterDevtools position="bottom-left" />
+          {{#unless (eq api "none")}}
+          <ReactQueryDevtools position="bottom" buttonPosition="bottom-right" />
+          {{/unless}}
+          <Scripts />
+        {{#unless (eq shadcn.base "react-aria")}}</TooltipProvider>{{/unless}}{{#if shadcn.rtl}}
         </DirectionProvider>{{/if}}
       </body>
     </html>
