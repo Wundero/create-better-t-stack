@@ -86,14 +86,14 @@ export const dependencyVersionMap = {
 
   mysql2: "^3.27.0",
   "@aws-sdk/client-rds-data": "^3.1197.0",
-  "@aws-sdk/client-s3": "^3.1143.0",
-  "@aws-sdk/client-sqs": "^3.1143.0",
-  "@aws-sdk/client-sns": "^3.1143.0",
-  "@aws-sdk/client-kinesis": "^3.1143.0",
-  "@aws-sdk/client-eventbridge": "^3.1143.0",
-  "@aws-sdk/client-scheduler": "^3.1143.0",
-  "@aws-sdk/client-lambda-microvms": "^3.1143.0",
-  ioredis: "^6.0.0",
+  "@aws-sdk/client-s3": "^3.1197.0",
+  "@aws-sdk/client-sqs": "^3.1197.0",
+  "@aws-sdk/client-sns": "^3.1197.0",
+  "@aws-sdk/client-kinesis": "^3.1197.0",
+  "@aws-sdk/client-eventbridge": "^3.1197.0",
+  "@aws-sdk/client-scheduler": "^3.1197.0",
+  "@aws-sdk/client-lambda-microvms": "^3.1197.0",
+  ioredis: "^6.2.0",
 
   // Prisma 8 uses a different schema and CLI. These templates rely on generate, db push and migrate dev.
   "@prisma/client": "^7.10.1",
@@ -175,7 +175,7 @@ export const dependencyVersionMap = {
   streamdown: "^2.8.4",
   shiki: "^4.8.2",
   "@neon/ai-sdk-provider": "^0.10.0",
-  "@ai-sdk/amazon-bedrock": "^5.0.102",
+  "@ai-sdk/amazon-bedrock": "^5.0.172",
 
   "@orpc/server": "^1.17.4",
   "@orpc/client": "^1.17.4",
