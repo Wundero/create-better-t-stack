@@ -1,5 +1,5 @@
 const getServerUrlSource = `{{#if (and (eq webDeploy serverDeploy) (or (eq webDeploy "vercel") (eq webDeploy "docker")))}}
-function getServerUrl(url: string) {
+function getServerUrl(url: string | undefined) {
 	const processEnv = typeof process === "undefined" ? undefined : process.env;
 	if (typeof window === "undefined" && processEnv?.SERVER_URL) {
 {{#if (eq webDeploy "vercel")}}
@@ -9,6 +9,21 @@ function getServerUrl(url: string) {
 			? processEnv.SERVER_URL.slice(0, -1)
 			: processEnv.SERVER_URL;
 {{/if}}
+	}
+
+{{#if (eq webDeploy "vercel")}}
+	// Combined Vercel deploys serve the server under the web app's own /api path,
+	// so a missing public server URL resolves to that same-origin prefix instead
+	// of failing. Docker deploys still require an explicit URL (guarded below).
+	if (!url) {
+		url = "/api";
+	}
+{{/if}}
+
+	if (url === undefined) {
+		throw new Error(
+			"getServerUrl: server URL is not set. Set NEXT_PUBLIC_SERVER_URL (or the frontend-specific public server URL variable) for web deployments, or SERVER_URL on the server.",
+		);
 	}
 
 {{#if (eq webDeploy "vercel")}}
@@ -52,8 +67,71 @@ config({
 });
 {{/if}}`;
 
+const aiImports = `import { createGoogleGenerativeAI } from "@ai-sdk/google";
+import { convertToModelMessages, {{#if (eq backend "express")}}pipeUIMessageStreamToResponse{{else}}createUIMessageStreamResponse{{/if}}, streamText, toUIMessageStream, type UIMessage } from "ai";
+{{#if (usesAiDevTools this)}}
+import { DevToolsTelemetry } from "@ai-sdk/devtools";
+{{/if}}
+{{#if (eq backend "self")}}
+{{#if (and (includes frontend "nuxt") (eq webDeploy "cloudflare"))}}
+import type { CloudflareEnv } from "../../src/env.server";
+{{else if (includes frontend "nuxt")}}
+import { ENV } from "../../src/env.server";
+{{else}}
+import { ENV } from "../../../env.server";
+{{/if}}
+{{/if}}
+`;
+
+const aiStream = `{{#if (and (eq backend "self") (includes frontend "nuxt") (eq webDeploy "cloudflare"))}}
+const ENV = (event.context.cloudflare as { env: CloudflareEnv }).env;
+{{/if}}
+const google = createGoogleGenerativeAI({ apiKey: ENV.GOOGLE_GENERATIVE_AI_API_KEY });
+const model = google("gemini-3.5-flash-lite");
+{{#if (usesAiDevTools this)}}
+const integrations = process.env.NODE_ENV === "development" ? [DevToolsTelemetry()] : [];
+{{/if}}
+const result = streamText({
+  model,
+  messages: await convertToModelMessages(messages),
+{{#if signal}}
+  abortSignal: {{{signal}}},
+{{/if}}
+{{#if (usesAiDevTools this)}}
+  telemetry: { integrations },
+{{/if}}
+});
+
+{{#if (eq backend "express")}}
+pipeUIMessageStreamToResponse({
+  response: res,
+{{else}}
+return createUIMessageStreamResponse({
+{{/if}}
+  stream: toUIMessageStream({ stream: result.stream }),
+});
+`;
+
+const convexAuthMetro = `{{#if (and (eq backend "convex") (eq auth "better-auth"))}}
+// Convex's auth client imports Better Auth cookies. Hermes needs the browser
+// implementation of async_hooks because the default entry imports node:async_hooks.
+config.resolver.resolveRequest = (context, moduleName, platform) => {
+  if (moduleName === "@better-auth/core/async_hooks" && (platform === "ios" || platform === "android")) {
+    return context.resolveRequest(
+      { ...context, unstable_conditionNames: ["browser"] },
+      moduleName,
+      platform,
+    );
+  }
+  return context.resolveRequest(context, moduleName, platform);
+};
+{{/if}}`;
+
 export const templatePartials = {
   databaseEnvLoader,
+  convexAuthMetro,
+  aiImports,
+  aiStream,
   getServerUrl: getServerUrlSource,
   getServerUrlSpaces: getServerUrlSource.replaceAll("\t", "  "),
 };
