@@ -80,7 +80,7 @@ describe("AWS Alchemy deployment", () => {
     expect(infra).toContain("AWS.Lambda.Function");
     expect(infra).toContain("functionUrl: true");
     expect(infra).toContain('handler: "handler"');
-    expect(handler).toContain("hono/aws-lambda");
+    expect(handler).toContain("@hono/aws-lambda");
     expect(handler).toContain("handle(app)");
   });
 
