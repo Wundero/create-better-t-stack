@@ -5,12 +5,15 @@ export const cloudflareStreamRenderer: AddonRenderer = {
     writer.writeLine(
       'export const streamLiveInput = Cloudflare.Stream.LiveInput("stream-live-input");',
     );
+    writer.writeLine(
+      "export const streamLiveInputId = streamLiveInput.pipe(Effect.map((input) => input.liveInputId));",
+    );
   },
   bindings() {
     return ["STREAM: Cloudflare.Stream.Stream(),"];
   },
   env() {
-    return ["STREAM_LIVE_INPUT_ID: streamLiveInput.liveInputId,"];
+    return ["STREAM_LIVE_INPUT_ID: streamLiveInputId,"];
   },
   exampleTemplatePrefix: "addons/cloudflare-stream",
 };
