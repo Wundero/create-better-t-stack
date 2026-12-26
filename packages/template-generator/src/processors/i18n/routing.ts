@@ -361,8 +361,13 @@ function wireHeaderLinks(vfs: VirtualFileSystem, config: ProjectConfig): void {
     editGeneratedFile(
       vfs,
       reactHeader,
-      [['import Link from "next/link";', '\nimport { localeHref } from "../i18n-link";']],
-      [["href={to}", "href={localeHref(to)}"]],
+      [
+        [
+          'import Link from "next/link";',
+          '\nimport type { Route } from "next";\nimport { localeHref } from "../i18n-link";',
+        ],
+      ],
+      [["href={to}", "href={localeHref(to) as Route}"]],
     );
   } else if (frontends.includes("react-router")) {
     editGeneratedFile(
