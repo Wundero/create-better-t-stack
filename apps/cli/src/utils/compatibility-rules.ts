@@ -22,9 +22,6 @@ import {
   TRPC_INCOMPATIBLE_FRONTENDS,
   isExampleAIAllowed,
   isExampleTodoAllowed,
-  NATIVE_FRONTENDS,
-  PORTLESS_BLOCKED_ADDONS,
-  supportsPortlessMode,
   validateTurnstileCompatibility,
 } from "@better-t-stack/types";
 export {
@@ -466,65 +463,8 @@ export function validatePrismaWebDeployDesktopAddons(
   );
 }
 
-export function validatePortlessCompatibility(config: Partial<ProjectConfig>): ValidationResult {
-  if (!config.portless) return Result.ok(undefined);
-
-  const frontend = config.frontend ?? [];
-  const addons = config.addons ?? [];
-  const backend = config.backend ?? "none";
-  const runtime = config.runtime ?? "none";
-  const webDeploy = config.webDeploy ?? "none";
-  const serverDeploy = config.serverDeploy ?? "none";
-
-  if (supportsPortlessMode({ frontend, addons, backend, runtime, webDeploy, serverDeploy })) {
-    return Result.ok(undefined);
-  }
-
-  const nativeFrontend = frontend.find((value) =>
-    NATIVE_FRONTENDS.some((native) => native === value),
-  );
-  if (nativeFrontend) {
-    return validationErr(
-      `Portless dev mode is not compatible with the native frontend '${nativeFrontend}'. Remove --portless or choose a different frontend.`,
-    );
-  }
-
-  const blockedAddon = addons.find((value) =>
-    PORTLESS_BLOCKED_ADDONS.some((blocked) => blocked === value),
-  );
-  if (blockedAddon) {
-    return validationErr(
-      `Portless dev mode is not compatible with the '${blockedAddon}' addon. Remove --portless or choose a different addon.`,
-    );
-  }
-
-  if (backend === "convex") {
-    return validationErr(
-      "Portless dev mode is not compatible with the Convex backend. Remove --portless or choose a different backend.",
-    );
-  }
-
-  if (runtime === "workers") {
-    return validationErr(
-      "Portless dev mode is not compatible with the Cloudflare Workers runtime. Remove --portless or choose a different runtime.",
-    );
-  }
-
-  if (webDeploy === "docker") {
-    return validationErr(
-      "Portless dev mode is not compatible with '--web-deploy docker'. Remove --portless or choose a different deployment.",
-    );
-  }
-
-  if (serverDeploy === "docker") {
-    return validationErr(
-      "Portless dev mode is not compatible with '--server-deploy docker'. Remove --portless or choose a different deployment.",
-    );
-  }
-
-  return validationErr(
-    "Portless dev mode is not compatible with the selected configuration. Remove --portless or choose a different configuration.",
-  );
+export function validatePortlessCompatibility(_config: Partial<ProjectConfig>): ValidationResult {
+  return Result.ok(undefined);
 }
 
 export function getCompatibleAddons(

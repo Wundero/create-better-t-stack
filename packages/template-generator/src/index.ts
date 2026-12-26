@@ -35,5 +35,6 @@ export { writeBtsConfigToVfs } from "./bts-config";
 export { EMBEDDED_TEMPLATES, TEMPLATE_COUNT } from "./templates.generated";
 export { dependencyVersionMap, type AvailableDependencies } from "./utils/add-deps";
 export { generateReproducibleCommand } from "./utils/reproducible-command";
+export { getPortlessNames, sanitizePortlessName } from "./utils/portless";
 
 export { processNpmScriptApprovals } from "./post-process/package-configs";

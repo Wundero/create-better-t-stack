@@ -14,8 +14,26 @@ function getWebFrontend(frontend: Pick<ProjectConfig, "frontend">["frontend"]) {
   return frontend.find((value) => (desktopWebFrontends as readonly string[]).includes(value));
 }
 
-function getTauriDevUrl(frontend: Pick<ProjectConfig, "frontend">["frontend"]) {
-  const webFrontend = getWebFrontend(frontend);
+function sanitizePortlessName(projectName: string): string {
+  const sanitized = projectName
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+  return sanitized.length > 0 ? sanitized : "app";
+}
+
+type TauriInitConfig = Pick<ProjectConfig, "packageManager" | "frontend" | "projectDir"> &
+  Partial<Pick<ProjectConfig, "projectName" | "portless">>;
+
+function getTauriDevUrl(
+  config: Pick<ProjectConfig, "frontend"> &
+    Partial<Pick<ProjectConfig, "projectName" | "portless">>,
+) {
+  if (config.portless && config.projectName) {
+    return `https://${sanitizePortlessName(config.projectName)}.localhost`;
+  }
+
+  const webFrontend = getWebFrontend(config.frontend);
 
   switch (webFrontend) {
     case "react-router":
@@ -56,9 +74,7 @@ function getTauriBeforeBuildCommand(
     : `${packageManager} run build`;
 }
 
-export function buildTauriInitArgs(
-  config: Pick<ProjectConfig, "packageManager" | "frontend" | "projectDir">,
-) {
+export function buildTauriInitArgs(config: TauriInitConfig) {
   const { packageManager, frontend, projectDir } = config;
 
   return [
@@ -73,7 +89,7 @@ export function buildTauriInitArgs(
     "--frontend-dist",
     getTauriFrontendDist(frontend),
     "--dev-url",
-    getTauriDevUrl(frontend),
+    getTauriDevUrl(config),
     "--before-dev-command",
     `${packageManager} run dev`,
     "--before-build-command",
@@ -86,7 +102,7 @@ export async function setupTauri(config: ProjectConfig): Promise<Result<void, Ad
     return Result.ok(undefined);
   }
 
-  const { packageManager, frontend, projectDir } = config;
+  const { packageManager, frontend, projectDir, projectName, portless } = config;
   const s = createSpinner();
   const clientPackageDir = path.join(projectDir, "apps/web");
 
@@ -96,7 +112,13 @@ export async function setupTauri(config: ProjectConfig): Promise<Result<void, Ad
 
   s.start("Setting up Tauri desktop app support...");
 
-  const [command, ...args] = buildTauriInitArgs({ packageManager, frontend, projectDir });
+  const [command, ...args] = buildTauriInitArgs({
+    packageManager,
+    frontend,
+    projectDir,
+    projectName,
+    portless,
+  });
 
   const result = await Result.tryPromise({
     try: async () => {

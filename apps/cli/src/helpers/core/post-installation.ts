@@ -163,9 +163,17 @@ export async function displayPostInstallInstructions(
   // TanStack Router/Start, Next, Nuxt and Solid all dev on 3001; only React Router and SvelteKit use Vite's default 5173.
   const webPort = hasReactRouter || hasSvelte ? "5173" : hasAstro ? "4321" : "3001";
 
+  const portlessSlug = sanitizePortlessName(config.projectName);
+  const convexSiteUrl = portless
+    ? hasWeb
+      ? `https://${portlessSlug}.localhost`
+      : hasNative
+        ? `https://native.${portlessSlug}.localhost`
+        : `http://localhost:${webPort}`
+    : `http://localhost:${webPort}`;
   const betterAuthConvexInstructions =
     isConvex && config.auth === "better-auth"
-      ? getBetterAuthConvexInstructions(hasWeb ?? false, webPort, packageManager, runCmd)
+      ? getBetterAuthConvexInstructions(hasWeb ?? false, convexSiteUrl, packageManager, runCmd)
       : "";
   const paymentsInstructions =
     config.auth === "better-auth" && isPaymentProvider(config.payments)
@@ -292,6 +300,7 @@ export async function displayPostInstallInstructions(
       ? getPortlessInstructions(
           config.projectName,
           hasWeb === true,
+          hasNative === true,
           hasStandaloneBackend && !isConvex && !isBackendSelf,
         )
       : "";
@@ -590,7 +599,12 @@ function sanitizePortlessName(projectName: string): string {
   return sanitized.length > 0 ? sanitized : "app";
 }
 
-function getPortlessInstructions(projectName: string, hasWeb: boolean, hasServer: boolean) {
+function getPortlessInstructions(
+  projectName: string,
+  hasWeb: boolean,
+  hasNative: boolean,
+  hasServer: boolean,
+) {
   const slug = sanitizePortlessName(projectName);
   const urls: Array<{ label: string; url: string }> = [];
 
@@ -598,12 +612,16 @@ function getPortlessInstructions(projectName: string, hasWeb: boolean, hasServer
     urls.push({ label: "Web", url: `https://${slug}.localhost` });
   }
 
+  if (hasNative) {
+    urls.push({ label: "Native", url: `https://native.${slug}.localhost` });
+  }
+
   if (hasServer) {
     urls.push({ label: "API", url: `https://api.${slug}.localhost` });
   }
 
   const lines = [
-    pc.bold("Portless dev mode (experimental):"),
+    pc.bold("Portless dev mode:"),
     `${pc.cyan("•")} Requires Node.js 24 or newer`,
     `${pc.cyan("•")} Install the CLI: ${pc.white("npm i -g portless")} ${pc.dim(
       "(or use the project devDependency)",
@@ -768,7 +786,7 @@ function getClerkInstructions(frontend: Frontend[], backend: Backend, api: Proje
 
 function getBetterAuthConvexInstructions(
   hasWeb: boolean,
-  webPort: string,
+  siteUrl: string,
   packageManager: string,
   runCmd: string,
 ) {
@@ -780,7 +798,7 @@ function getBetterAuthConvexInstructions(
     `${pc.cyan("•")} Set environment variables from ${pc.white("packages/backend")}:\n` +
     `${pc.white("   cd packages/backend")}\n` +
     `${pc.white(`   ${cmd} convex env set BETTER_AUTH_SECRET=$(openssl rand -base64 32)`)}\n` +
-    (hasWeb ? `${pc.white(`   ${cmd} convex env set SITE_URL http://localhost:${webPort}`)}\n` : "")
+    (hasWeb ? `${pc.white(`   ${cmd} convex env set SITE_URL ${siteUrl}`)}\n` : "")
   );
 }
 

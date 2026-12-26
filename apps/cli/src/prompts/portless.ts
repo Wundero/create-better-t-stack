@@ -6,7 +6,7 @@ export async function getPortlessChoice(portless?: boolean, previousValue?: bool
   if (portless !== undefined) return portless;
 
   const response = await navigableConfirm({
-    message: "Enable portless dev mode? (experimental)",
+    message: "Enable portless dev mode?",
     initialValue: previousValue ?? DEFAULT_CONFIG.portless,
   });
 

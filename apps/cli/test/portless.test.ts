@@ -225,3 +225,192 @@ describe("portless edge cases", () => {
     expect(files.get(".gitignore") ?? "").not.toContain(".env.development");
   });
 });
+
+describe("portless with every supported setup", () => {
+  it("wraps native app dev scripts and points them at the API", async () => {
+    const nativeFiles = await generateFiles({
+      ...createConfig(true),
+      frontend: ["next", "native-bare"],
+    });
+    const portlessConfig = readJson<{ apps: Record<string, { name: string }> }>(
+      nativeFiles,
+      "portless.json",
+    );
+    const nativePkg = readJson<{ scripts?: Record<string, string> }>(
+      nativeFiles,
+      "apps/native/package.json",
+    );
+
+    expect(portlessConfig.apps).toEqual({
+      "apps/web": { name: "portless-app" },
+      "apps/server": { name: "api.portless-app" },
+      "apps/native": { name: "native.portless-app" },
+    });
+    expect(nativePkg.scripts?.dev).toBe("portless native.portless-app expo start --clear");
+    expect(nativeFiles.get("apps/native/.env.development")).toBe(
+      "EXPO_PUBLIC_SERVER_URL=https://api.portless-app.localhost\n",
+    );
+  });
+
+  it("wraps a native-only app without requiring a web app", async () => {
+    const files = await generateFiles({
+      ...createConfig(true),
+      frontend: ["native-bare"],
+      backend: "none",
+      runtime: "none",
+      api: "none",
+    });
+    const portlessConfig = readJson<{ apps: Record<string, { name: string }> }>(
+      files,
+      "portless.json",
+    );
+    const nativePkg = readJson<{ scripts?: Record<string, string> }>(
+      files,
+      "apps/native/package.json",
+    );
+
+    expect(portlessConfig.apps).toEqual({ "apps/native": { name: "native.portless-app" } });
+    expect(nativePkg.scripts?.dev).toBe("portless native.portless-app expo start --clear");
+  });
+
+  it("points a native-only app's API server at the native origin", async () => {
+    const files = await generateFiles({
+      ...createConfig(true),
+      frontend: ["native-bare"],
+    });
+
+    expect(files.get("apps/server/.env.development")).toBe(
+      "CORS_ORIGIN=https://native.portless-app.localhost\n",
+    );
+    expect(files.get("apps/native/.env.development")).toBe(
+      "EXPO_PUBLIC_SERVER_URL=https://api.portless-app.localhost\n",
+    );
+  });
+
+  it("wraps Convex web apps without inventing a server URL", async () => {
+    const files = await generateFiles({
+      ...createConfig(true),
+      backend: "convex",
+      runtime: "none",
+      database: "none",
+      orm: "none",
+      api: "none",
+    });
+    const webPkg = readJson<{ scripts?: Record<string, string> }>(files, "apps/web/package.json");
+    const portlessConfig = readJson<{ apps: Record<string, { name: string }> }>(
+      files,
+      "portless.json",
+    );
+
+    expect(portlessConfig.apps).toEqual({ "apps/web": { name: "portless-app" } });
+    expect(webPkg.scripts?.dev).toBe("portless portless-app next dev");
+    expect(files.has("apps/web/.env.development")).toBe(false);
+    expect(files.has("apps/server/.env.development")).toBe(false);
+  });
+
+  it("uses the portless web origin for Convex Better Auth SITE_URL", async () => {
+    const files = await generateFiles({
+      ...createConfig(true),
+      backend: "convex",
+      runtime: "none",
+      database: "none",
+      orm: "none",
+      api: "none",
+      auth: "better-auth",
+    });
+    const envLocal = files.get("packages/backend/.env.local") ?? "";
+
+    expect(envLocal).toContain("SITE_URL=https://portless-app.localhost");
+  });
+
+  it("points Electrobun HMR at the portless web URL", async () => {
+    const files = await generateFiles({
+      ...createConfig(true),
+      addons: ["electrobun"],
+    });
+    const desktopEntry = files.get("apps/desktop/src/bun/index.ts") ?? "";
+    const webPkg = readJson<{ scripts?: Record<string, string> }>(files, "apps/web/package.json");
+
+    expect(desktopEntry).toContain('const DEV_SERVER_URL = "https://portless-app.localhost";');
+    expect(webPkg.scripts?.dev).toBe("portless portless-app next dev");
+  });
+
+  it("wraps the worker server's Alchemy dev script", async () => {
+    const files = await generateFiles({
+      ...createConfig(true),
+      runtime: "workers",
+      serverDeploy: "cloudflare",
+    });
+    const portlessConfig = readJson<{ apps: Record<string, { name: string }> }>(
+      files,
+      "portless.json",
+    );
+    const infraPkg = readJson<{ scripts?: Record<string, string> }>(
+      files,
+      "packages/infra/package.json",
+    );
+    const alchemyRun = files.get("packages/infra/alchemy.run.ts") ?? "";
+
+    expect(portlessConfig.apps).toEqual({
+      "apps/web": { name: "portless-app" },
+      "packages/infra": { name: "api.portless-app" },
+    });
+    expect(infraPkg.scripts?.dev).toBe("portless api.portless-app alchemy dev");
+    expect(alchemyRun).toContain(".env.development");
+    expect(alchemyRun).toContain("port: Number(process.env.PORT) || 3000");
+  });
+
+  it("keeps portless working with Docker deploy targets", async () => {
+    const files = await generateFiles({
+      ...createConfig(true),
+      webDeploy: "docker",
+      serverDeploy: "docker",
+    });
+    const webPkg = readJson<{ scripts?: Record<string, string> }>(files, "apps/web/package.json");
+    const serverPkg = readJson<{ scripts?: Record<string, string> }>(
+      files,
+      "apps/server/package.json",
+    );
+
+    expect(webPkg.scripts?.dev).toBe("portless portless-app next dev");
+    expect(serverPkg.scripts?.dev).toBe("portless api.portless-app bun run --hot src/index.ts");
+  });
+
+  it("drops the hardcoded Nitro dev port under portless", async () => {
+    const files = await generateFiles({
+      ...createConfig(true),
+      backend: "nitro",
+      runtime: "bun",
+    });
+    const serverPkg = readJson<{ scripts?: Record<string, string> }>(
+      files,
+      "apps/server/package.json",
+    );
+
+    expect(serverPkg.scripts?.dev).toBe("portless api.portless-app nitro dev");
+  });
+
+  it("passes PORTLESS variables through Turbo strict env mode", async () => {
+    const files = await generateFiles({
+      ...createConfig(true),
+      addons: ["turborepo"],
+    });
+    const turbo = readJson<{ globalPassThroughEnv?: string[] }>(files, "turbo.json");
+
+    expect(turbo.globalPassThroughEnv).toEqual(["PORTLESS", "PORTLESS_*"]);
+  });
+
+  it("configures Tauri to wait on the portless web URL", async () => {
+    const { buildTauriInitArgs } = await import("../src/helpers/addons/tauri-setup");
+    const args = buildTauriInitArgs({
+      packageManager: "bun",
+      frontend: ["next"],
+      projectDir: "/tmp/portless-app",
+      projectName: "portless-app",
+      portless: true,
+    });
+    const devUrlIndex = args.indexOf("--dev-url");
+
+    expect(args[devUrlIndex + 1]).toBe("https://portless-app.localhost");
+  });
+});

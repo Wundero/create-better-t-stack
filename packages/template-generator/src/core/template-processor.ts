@@ -8,6 +8,7 @@ import isBinaryPath from "is-binary-path";
 
 import { getPrismaWebsiteFramework } from "../generators/alchemy/plan";
 import { PRECOMPILED_TEMPLATES, PRECOMPILED_PARTIALS } from "../templates-precompiled.generated";
+import { getPortlessNames } from "../utils/portless";
 import { templatePartials } from "./template-partials";
 
 Handlebars.registerHelper("eq", (a, b) => a === b);
@@ -96,6 +97,11 @@ function sanitizeIosBundleIdentifier(value: string) {
 
 Handlebars.registerHelper("usesPrismaWebsite", (config: ProjectConfig) =>
   Boolean(getPrismaWebsiteFramework(config)),
+);
+Handlebars.registerHelper(
+  "portlessName",
+  (projectName: string, app: "web" | "server" | "native" = "web") =>
+    getPortlessNames(projectName)[app],
 );
 Handlebars.registerHelper("appId", (projectName: string, platform: "ios" | "android") => {
   const id = `com.anonymous.${projectName}`;

@@ -427,8 +427,12 @@ export default {
 `],
   ["addons/electrobun/apps/desktop/src/bun/index.ts.hbs", `import { BrowserWindow, Updater } from "electrobun/main";
 
+{{#if portless}}
+const DEV_SERVER_URL = "https://{{portlessName projectName "web"}}.localhost";
+{{else}}
 const DEV_SERVER_PORT = {{#if (or (includes frontend "react-router") (includes frontend "svelte"))}}5173{{else if (includes frontend "astro")}}4321{{else}}3001{{/if}};
 const DEV_SERVER_URL = \`http://localhost:\${DEV_SERVER_PORT}\`;
+{{/if}}
 
 async function getMainViewUrl(): Promise<string> {
   const channel = await Updater.localInfo.channel();

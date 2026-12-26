@@ -29,6 +29,7 @@ interface TurboTasks extends Record<string, TurboTask> {}
 interface TurboConfig {
   $schema: string;
   ui: string;
+  globalPassThroughEnv?: string[];
   tasks: TurboTasks;
 }
 
@@ -70,11 +71,15 @@ export function generateTurboConfig(config: ProjectConfig): TurboConfig {
   }
   if (hasI18n(config)) Object.assign(tasks, getI18nTasks());
 
-  return {
+  const turboConfig: TurboConfig = {
     $schema: "https://turbo.build/schema.json",
     ui: "tui",
     tasks,
   };
+  if (config.portless) {
+    turboConfig.globalPassThroughEnv = ["PORTLESS", "PORTLESS_*"];
+  }
+  return turboConfig;
 }
 
 function getBaseTasks(

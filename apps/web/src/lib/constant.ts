@@ -1035,7 +1035,6 @@ export const TECH_OPTIONS: TechOptions = {
       description: "Run dev servers on stable .localhost hostnames instead of ports",
       icon: `${ICON_BASE_URL}/vercel.svg`,
       color: "from-sky-400 to-sky-600",
-      experimental: true,
     },
   ],
 };
