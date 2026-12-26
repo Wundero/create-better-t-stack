@@ -43866,7 +43866,7 @@ Source locale: {{#if i18nOptions.sourceLocale}}\`{{i18nOptions.sourceLocale}}\`{
     "i18n:export": "bun run scripts/export.ts"
   },
   "devDependencies": {
-    "@types/node": "^26.4.1"
+    "@types/node": "^26.6.12"
   }
 }
 `],
@@ -47905,7 +47905,8 @@ export function useFormat(): Formatters {
   return createFormatters(getLocale());
 }
 `],
-  ["i18n/surface/paraglide/server/src/utils/i18n-demo.ts.hbs", `import { createFormatters, getRequestLocale } from "@{{projectName}}/i18n";
+  ["i18n/surface/paraglide/server/src/utils/i18n-demo.ts.hbs", `import { createFormatters } from "@{{projectName}}/i18n";
+import { getRequestLocale } from "@{{projectName}}/i18n/server";
 import { m } from "@{{projectName}}/i18n/runtime";
 import type { Locale } from "@{{projectName}}/i18n/runtime";
 
