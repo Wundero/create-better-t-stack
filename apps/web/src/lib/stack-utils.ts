@@ -76,6 +76,7 @@ export const stackCategoryLabels = {
   serverDeploy: "Server deployment",
   webDeploy: "Web deployment",
   webFrontend: "Web frontend",
+  serverCompute: "Server compute",
 } satisfies Record<SelectedTech["category"], string>;
 
 export function getSelectedTechs(stack: StackState): SelectedTech[] {
