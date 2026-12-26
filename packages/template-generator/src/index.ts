@@ -4,9 +4,29 @@ export * from "./core/template-processor";
 export * from "./generator";
 export { processPnpmWorkspaceConfig } from "./template-handlers/extras";
 export { processAddonTemplates } from "./template-handlers/addons";
+export { processI18nTemplates } from "./template-handlers/i18n";
+export {
+  ALL_WORKSPACE_PACKAGE_JSON_PATHS,
+  CATALOG_PACKAGE_PATHS,
+  WORKSPACE_APP_DIRS,
+  WORKSPACE_PACKAGE_DIRS,
+} from "./generators/workspace-paths";
+export { planWorkspacePackage } from "./generators/workspace-package";
+export type {
+  PlanWorkspacePackageInput,
+  PlanWorkspacePackageResult,
+} from "./generators/workspace-package";
+export { planWorkspaceApp } from "./generators/workspace-app";
+export type {
+  PlanWorkspaceAppInput,
+  PlanWorkspaceAppResult,
+  WorkspaceAppKind,
+} from "./generators/workspace-app";
 export { processAddonsDeps } from "./processors/addons-deps";
+export { processI18nDeps } from "./processors/i18n-deps";
 export { processPwaPlugins } from "./processors/pwa-plugins";
 export { processNxConfig } from "./processors/nx-generator";
+export { processOxlintConfig } from "./processors/oxlint-generator";
 export { processTurboConfig } from "./processors/turbo-generator";
 export { processVitePlusConfig } from "./processors/vite-plus-generator";
 export { processPackageConfigs, processVercelConfig } from "./post-process";
@@ -15,5 +35,6 @@ export { writeBtsConfigToVfs } from "./bts-config";
 export { EMBEDDED_TEMPLATES, TEMPLATE_COUNT } from "./templates.generated";
 export { dependencyVersionMap, type AvailableDependencies } from "./utils/add-deps";
 export { generateReproducibleCommand } from "./utils/reproducible-command";
+export { getPortlessNames, sanitizePortlessName } from "./utils/portless";
 
 export { processNpmScriptApprovals } from "./post-process/package-configs";

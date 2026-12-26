@@ -12,6 +12,7 @@ import {
 
 import type { VirtualFileSystem } from "../core/virtual-fs";
 import { getDbScriptSupport, type DbScriptSupport } from "../utils/db-scripts";
+import { hasI18n, I18N_SCRIPT_NAMES } from "../utils/i18n";
 
 interface TurboTask {
   dependsOn?: string[];
@@ -28,6 +29,7 @@ interface TurboTasks extends Record<string, TurboTask> {}
 interface TurboConfig {
   $schema: string;
   ui: string;
+  globalPassThroughEnv?: string[];
   tasks: TurboTasks;
 }
 
@@ -67,12 +69,17 @@ export function generateTurboConfig(config: ProjectConfig): TurboConfig {
     Object.assign(tasks, getDeployTasks());
     tasks.dev = { ...tasks.dev, passThroughEnv: ["ALCHEMY_STAGE"] };
   }
+  if (hasI18n(config)) Object.assign(tasks, getI18nTasks());
 
-  return {
+  const turboConfig: TurboConfig = {
     $schema: "https://turbo.build/schema.json",
     ui: "tui",
     tasks,
   };
+  if (config.portless) {
+    turboConfig.globalPassThroughEnv = ["PORTLESS", "PORTLESS_*"];
+  }
+  return turboConfig;
 }
 
 function getBaseTasks(
@@ -240,4 +247,13 @@ function getDeployTasks(): TurboTasks {
       interactive: true,
     },
   };
+}
+
+function getI18nTasks(): TurboTasks {
+  const tasks: TurboTasks = {};
+  for (const script of I18N_SCRIPT_NAMES) {
+    // No declared inputs/outputs across libraries; caching would go stale.
+    tasks[script] = { cache: false };
+  }
+  return tasks;
 }

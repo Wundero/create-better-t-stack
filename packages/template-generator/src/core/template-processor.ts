@@ -1,17 +1,27 @@
-import { type ProjectConfig, usesAlchemyManagedDatabase } from "@better-t-stack/types";
+import {
+  type ProjectConfig,
+  usesAlchemyManagedDatabase,
+  usesShadcnLocaleDirection,
+} from "@better-t-stack/types";
 import Handlebars from "handlebars";
 import isBinaryPath from "is-binary-path";
 
 import { getPrismaWebsiteFramework } from "../generators/alchemy/plan";
+import { usesAiDevTools } from "../processors/examples-deps";
 import { PRECOMPILED_TEMPLATES, PRECOMPILED_PARTIALS } from "../templates-precompiled.generated";
+import { getPortlessNames } from "../utils/portless";
 import { templatePartials } from "./template-partials";
 
+Handlebars.registerHelper("usesAiDevTools", usesAiDevTools);
 Handlebars.registerHelper("eq", (a, b) => a === b);
 Handlebars.registerHelper("ne", (a, b) => a !== b);
 Handlebars.registerHelper("and", (...args) => args.slice(0, -1).every(Boolean));
 Handlebars.registerHelper("or", (...args) => args.slice(0, -1).some(Boolean));
 Handlebars.registerHelper("not", (a) => !a);
 Handlebars.registerHelper("includes", (arr, val) => Array.isArray(arr) && arr.includes(val));
+Handlebars.registerHelper("usesShadcnDirection", (shadcn, i18n, i18nOptions) =>
+  usesShadcnLocaleDirection({ shadcn, i18n, i18nOptions }),
+);
 // Mirrors the sanitizers expo prebuild applies when it suggests identifiers.
 const reservedAndroidSegments = new Set([
   "abstract",
@@ -89,6 +99,11 @@ function sanitizeIosBundleIdentifier(value: string) {
 
 Handlebars.registerHelper("usesPrismaWebsite", (config: ProjectConfig) =>
   Boolean(getPrismaWebsiteFramework(config)),
+);
+Handlebars.registerHelper(
+  "portlessName",
+  (projectName: string, app: "web" | "server" | "native" = "web") =>
+    getPortlessNames(projectName)[app],
 );
 Handlebars.registerHelper("appId", (projectName: string, platform: "ios" | "android") => {
   const id = `com.anonymous.${projectName}`;

@@ -1,7 +1,13 @@
-import { getWebConvexUrlKey, type ProjectConfig } from "@better-t-stack/types";
+import {
+  getPaymentProvider,
+  getWebConvexUrlKey,
+  isPaymentProvider,
+  type ProjectConfig,
+} from "@better-t-stack/types";
 
 import type { VirtualFileSystem } from "../core/virtual-fs";
 import { isDatabaseConsumedByDocker } from "../utils/docker-database";
+import { getPortlessNames } from "../utils/portless";
 
 export interface EnvVariable {
   key: string;
@@ -125,6 +131,7 @@ function buildClientVars(
   auth: ProjectConfig["auth"],
   webDeploy: ProjectConfig["webDeploy"],
   serverDeploy: ProjectConfig["serverDeploy"],
+  addons: ProjectConfig["addons"],
 ): EnvVariable[] {
   const hasNextJs = frontend.includes("next");
   const hasReactRouter = frontend.includes("react-router");
@@ -189,6 +196,21 @@ function buildClientVars(
     }
   }
 
+  if (addons.includes("turnstile")) {
+    const sitekeyPrefix = hasNextJs
+      ? "NEXT_PUBLIC_"
+      : frontend.includes("nuxt")
+        ? "NUXT_PUBLIC_"
+        : frontend.includes("svelte") || frontend.includes("astro")
+          ? "PUBLIC_"
+          : "VITE_";
+    vars.push({
+      key: `${sitekeyPrefix}TURNSTILE_SITE_KEY`,
+      value: "1x00000000000000000000AA",
+      condition: true,
+    });
+  }
+
   return vars;
 }
 
@@ -244,11 +266,46 @@ function buildNativeVars(
   return vars;
 }
 
+function getConvexDefaultSiteUrl(
+  frontend: string[],
+  projectName: string,
+  portless: boolean,
+): string {
+  const hasNative =
+    frontend.includes("native-bare") ||
+    frontend.includes("native-uniwind") ||
+    frontend.includes("native-unistyles");
+  const hasWeb =
+    frontend.includes("react-router") ||
+    frontend.includes("tanstack-router") ||
+    frontend.includes("tanstack-start") ||
+    frontend.includes("next") ||
+    frontend.includes("nuxt") ||
+    frontend.includes("solid") ||
+    frontend.includes("svelte") ||
+    frontend.includes("astro");
+
+  if (portless) {
+    const { web, native } = getPortlessNames(projectName);
+    if (hasWeb) return `https://${web}.localhost`;
+    if (hasNative) return `https://${native}.localhost`;
+  }
+
+  if (hasNative && !hasWeb) return "http://localhost:8081";
+  if (frontend.includes("react-router") || frontend.includes("svelte")) {
+    return "http://localhost:5173";
+  }
+  if (frontend.includes("astro")) return "http://localhost:4321";
+  return "http://localhost:3001";
+}
+
 function buildConvexBackendVars(
   frontend: string[],
   auth: ProjectConfig["auth"],
   payments: ProjectConfig["payments"],
   examples: ProjectConfig["examples"],
+  projectName: string,
+  portless: boolean,
 ): EnvVariable[] {
   const hasReactRouter = frontend.includes("react-router");
   const hasTanStackRouter = frontend.includes("tanstack-router");
@@ -266,14 +323,7 @@ function buildConvexBackendVars(
     frontend.includes("solid") ||
     frontend.includes("svelte") ||
     frontend.includes("astro");
-  const defaultSiteUrl =
-    hasNative && !hasWeb
-      ? "http://localhost:8081"
-      : frontend.includes("react-router") || frontend.includes("svelte")
-        ? "http://localhost:5173"
-        : frontend.includes("astro")
-          ? "http://localhost:4321"
-          : "http://localhost:3001";
+  const defaultSiteUrl = getConvexDefaultSiteUrl(frontend, projectName, portless);
 
   const vars: EnvVariable[] = [];
 
@@ -361,6 +411,8 @@ function buildConvexCommentBlocks(
   auth: ProjectConfig["auth"],
   payments: ProjectConfig["payments"],
   examples: ProjectConfig["examples"],
+  projectName: string,
+  portless: boolean,
 ): string {
   const needsConvexSiteUrl =
     frontend.includes("react-router") || frontend.includes("tanstack-router");
@@ -377,14 +429,7 @@ function buildConvexCommentBlocks(
     frontend.includes("solid") ||
     frontend.includes("svelte") ||
     frontend.includes("astro");
-  const defaultSiteUrl =
-    hasNative && !hasWeb
-      ? "http://localhost:8081"
-      : frontend.includes("react-router") || frontend.includes("svelte")
-        ? "http://localhost:5173"
-        : frontend.includes("astro")
-          ? "http://localhost:4321"
-          : "http://localhost:3001";
+  const defaultSiteUrl = getConvexDefaultSiteUrl(frontend, projectName, portless);
 
   let commentBlocks = "";
 
@@ -428,6 +473,8 @@ function buildServerVars(
   serverDeploy: ProjectConfig["serverDeploy"],
   payments: ProjectConfig["payments"],
   examples: ProjectConfig["examples"],
+  emailDeploy: ProjectConfig["emailDeploy"],
+  addons: ProjectConfig["addons"],
 ): EnvVariable[] {
   const hasReactRouter = frontend.includes("react-router");
   const hasSvelte = frontend.includes("svelte");
@@ -534,6 +581,33 @@ function buildServerVars(
       value: polarSuccessUrl,
       condition: payments === "polar",
     },
+    ...(isPaymentProvider(payments) && payments !== "polar"
+      ? getPaymentProvider(payments).env.map((entry) => ({
+          key: entry.key,
+          value: entry.value,
+          condition: true,
+        }))
+      : []),
+    {
+      key: "EMAIL_FROM",
+      value: "",
+      condition: emailDeploy !== "none",
+    },
+    {
+      key: "AWS_REGION",
+      value: "",
+      condition: emailDeploy === "ses",
+    },
+    {
+      key: "AWS_ACCESS_KEY_ID",
+      value: "",
+      condition: emailDeploy === "ses",
+    },
+    {
+      key: "AWS_SECRET_ACCESS_KEY",
+      value: "",
+      condition: emailDeploy === "ses",
+    },
     {
       key: "CORS_ORIGIN",
       value: corsOrigin,
@@ -548,6 +622,16 @@ function buildServerVars(
       key: "DATABASE_URL",
       value: databaseUrl,
       condition: database !== "none" && dbSetup === "none",
+    },
+    {
+      key: "TURNSTILE_DOMAINS",
+      value: "localhost,127.0.0.1",
+      condition: addons.includes("turnstile"),
+    },
+    {
+      key: "TURNSTILE_SECRET_KEY",
+      value: "1x0000000000000000000000000000000AA",
+      condition: addons.includes("turnstile"),
     },
   ];
 }
@@ -566,6 +650,7 @@ export function processEnvVariables(vfs: VirtualFileSystem, config: ProjectConfi
     serverDeploy,
     runtime,
     payments,
+    addons,
   } = config;
 
   const hasReactRouter = frontend.includes("react-router");
@@ -591,7 +676,7 @@ export function processEnvVariables(vfs: VirtualFileSystem, config: ProjectConfi
     const clientDir = "apps/web";
     if (vfs.directoryExists(clientDir)) {
       const envPath = `${clientDir}/.env`;
-      const clientVars = buildClientVars(frontend, backend, auth, webDeploy, serverDeploy);
+      const clientVars = buildClientVars(frontend, backend, auth, webDeploy, serverDeploy, addons);
       writeEnvFile(vfs, envPath, clientVars);
     }
   }
@@ -650,7 +735,14 @@ export function processEnvVariables(vfs: VirtualFileSystem, config: ProjectConfi
       const envLocalPath = `${convexBackendDir}/.env.local`;
 
       // Write comment blocks first
-      const commentBlocks = buildConvexCommentBlocks(frontend, auth, payments, examples);
+      const commentBlocks = buildConvexCommentBlocks(
+        frontend,
+        auth,
+        payments,
+        examples,
+        projectName,
+        config.portless === true,
+      );
       if (commentBlocks) {
         let currentContent = "";
         if (vfs.exists(envLocalPath)) {
@@ -660,7 +752,14 @@ export function processEnvVariables(vfs: VirtualFileSystem, config: ProjectConfi
       }
 
       // Then add variables
-      const convexBackendVars = buildConvexBackendVars(frontend, auth, payments, examples);
+      const convexBackendVars = buildConvexBackendVars(
+        frontend,
+        auth,
+        payments,
+        examples,
+        projectName,
+        config.portless === true,
+      );
       if (convexBackendVars.length > 0) {
         let existingContent = "";
         if (vfs.exists(envLocalPath)) {
@@ -689,6 +788,8 @@ export function processEnvVariables(vfs: VirtualFileSystem, config: ProjectConfi
     serverDeploy,
     payments,
     examples,
+    config.emailDeploy,
+    addons,
   );
 
   if (backend === "self") {

@@ -1,12 +1,16 @@
 import { Globe, Star } from "lucide-react";
+import Image from "next/image";
 import { FaGithub } from "react-icons/fa6";
 
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/hover-card";
 import { trackAttrs } from "@/lib/analytics";
 import { getSponsorUrl, getSponsorUrlLabel, shouldShowLifetimeTotal } from "@/lib/sponsor-utils";
-import type { Sponsor } from "@/lib/types";
+import { fetchSponsors } from "@/lib/sponsors";
 
-export function SpecialSponsorBanner({ specialSponsors }: { specialSponsors: Sponsor[] }) {
+export async function SpecialSponsorBanner() {
+  const data = await fetchSponsors();
+  const specialSponsors = data.specialSponsors;
+
   if (!specialSponsors.length) {
     return null;
   }
@@ -35,12 +39,13 @@ export function SpecialSponsorBanner({ specialSponsors }: { specialSponsors: Spo
                   />
                 }
               >
-                <img
+                <Image
                   src={entry.avatarUrl}
                   alt={entry.name}
                   width={66}
                   height={66}
                   className="size-12 rounded border border-border"
+                  unoptimized
                 />
               </HoverCardTrigger>
               <HoverCardContent align="start" sideOffset={8} className="bg-fd-background">
@@ -54,12 +59,13 @@ export function SpecialSponsorBanner({ specialSponsors }: { specialSponsors: Spo
                     </div>
                   </div>
                   <div className="flex gap-3">
-                    <img
+                    <Image
                       src={entry.avatarUrl}
                       alt={entry.name}
                       width={80}
                       height={80}
                       className="rounded border border-border"
+                      unoptimized
                     />
                     <div className="grid grid-cols-1 grid-rows-[1fr_auto]">
                       <div>

@@ -1,6 +1,8 @@
-import type { Metadata } from "@/lib/metadata";
+import type { Metadata } from "next";
+import { Suspense } from "react";
+
 import { SITE_URL } from "@/lib/site";
-import { type LoadedStackState } from "@/lib/stack-url-state";
+import { loadStackParams, serializeStackParams } from "@/lib/stack-url-state";
 import {
   generateStackOgImageUrl,
   generateStackSharingUrl,
@@ -9,7 +11,12 @@ import {
 
 import { StackDisplay } from "./_components/stack-display";
 
-export function stackMetadata(params: LoadedStackState): Metadata {
+interface StackPageProps {
+  searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
+}
+
+export async function generateMetadata({ searchParams }: StackPageProps): Promise<Metadata> {
+  const params = await loadStackParams(searchParams);
   const projectName = params.projectName || "my-better-t-app";
   const title = `${projectName} – Better-T-Stack`;
   const description = generateStackSummary(params);
@@ -18,7 +25,7 @@ export function stackMetadata(params: LoadedStackState): Metadata {
     title,
     description,
     alternates: {
-      canonical: generateStackSharingUrl(params),
+      canonical: serializeStackParams("/stack", params),
     },
     openGraph: {
       title,
@@ -42,6 +49,12 @@ export function stackMetadata(params: LoadedStackState): Metadata {
   };
 }
 
-export default function StackPage({ stackState }: { stackState: LoadedStackState }) {
-  return <StackDisplay stackState={stackState} />;
+export default async function StackPage({ searchParams }: StackPageProps) {
+  const stackState = await loadStackParams(searchParams);
+
+  return (
+    <Suspense>
+      <StackDisplay stackState={stackState} />
+    </Suspense>
+  );
 }
