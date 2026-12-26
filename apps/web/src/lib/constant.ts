@@ -13,6 +13,7 @@ const providerAddonOptions = PROVIDER_ADDONS.map((id) => {
     description: hint,
     icon: `/icon/${iconSlug}.svg`,
     color,
+    className: "invert-0 dark:invert",
     default: false,
   };
 });
