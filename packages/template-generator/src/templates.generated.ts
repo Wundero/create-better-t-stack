@@ -145,7 +145,7 @@ export default {
   "type": "module",
   "scripts": {},
   "devDependencies": {
-    "@types/bun": "^1.4.5",
+    "@types/bun": "^1.5.0",
     "concurrently": "^10.1.0",
     "electrobun": "^2.0.8",
     "typescript": "^6.0.3"
@@ -2823,11 +2823,41 @@ export const trpc = createTRPCOptionsProxy<AppRouter>({
 {{#if (eq payments "polar")}}
 import { polarClient } from "@polar-sh/better-auth/client";
 {{/if}}
+{{#if (eq payments "stripe")}}
+import { stripeClient } from "@better-auth/stripe/client";
+{{/if}}
+{{#if (eq payments "dodo")}}
+import { dodopaymentsClient } from "@dodopayments/better-auth/client";
+{{/if}}
+{{#if (eq payments "creem")}}
+import { creemClient } from "@creem_io/better-auth/client";
+{{/if}}
+{{#if (eq payments "chargebee")}}
+import { chargebeeClient } from "@chargebee/better-auth/client";
+{{/if}}
+{{#if (eq payments "commet")}}
+import { commetClient } from "@commet/better-auth/client";
+{{/if}}
 
 type ClientOptions = {
   baseURL?: string;
 {{#if (eq payments "polar")}}
   plugins: ReturnType<typeof polarClient>[];
+{{/if}}
+{{#if (eq payments "stripe")}}
+  plugins: ReturnType<typeof stripeClient>[];
+{{/if}}
+{{#if (eq payments "dodo")}}
+  plugins: ReturnType<typeof dodopaymentsClient>[];
+{{/if}}
+{{#if (eq payments "creem")}}
+  plugins: ReturnType<typeof creemClient>[];
+{{/if}}
+{{#if (eq payments "chargebee")}}
+  plugins: ReturnType<typeof chargebeeClient>[];
+{{/if}}
+{{#if (eq payments "commet")}}
+  plugins: ReturnType<typeof commetClient>[];
 {{/if}}
 };
 
@@ -2836,6 +2866,21 @@ export function createClient(baseURL?: string): ReturnType<typeof createAuthClie
     baseURL,
 {{#if (eq payments "polar")}}
     plugins: [polarClient()],
+{{/if}}
+{{#if (eq payments "stripe")}}
+    plugins: [stripeClient({ subscription: true })],
+{{/if}}
+{{#if (eq payments "dodo")}}
+    plugins: [dodopaymentsClient()],
+{{/if}}
+{{#if (eq payments "creem")}}
+    plugins: [creemClient()],
+{{/if}}
+{{#if (eq payments "chargebee")}}
+    plugins: [chargebeeClient({ subscription: true })],
+{{/if}}
+{{#if (eq payments "commet")}}
+    plugins: [commetClient()],
 {{/if}}
   });
 }
@@ -8433,7 +8478,7 @@ report.[0-9]_.[0-9]_.[0-9]_.[0-9]_.json
   },
   "devDependencies": {}
 }`],
-  ["auth/better-auth/server/base/src/index.ts.hbs", `import { betterAuth } from "better-auth";
+  ["auth/better-auth/server/base/src/index.ts.hbs", `import { betterAuth{{#if (or (eq payments "creem") (eq payments "chargebee"))}}, type Auth{{/if}} } from "better-auth";
 {{#if (eq orm "prisma")}}
 import { prismaAdapter } from "better-auth/adapters/prisma";
 {{else if (eq orm "drizzle")}}
@@ -8449,6 +8494,25 @@ import type { Database } from "@{{projectName}}/db";
 import { polar, checkout, portal } from "@polar-sh/better-auth";
 import { createPolarClient } from "./lib/payments";
 {{/if}}
+{{#if (eq payments "stripe")}}
+import { stripe } from "@better-auth/stripe";
+import Stripe from "stripe";
+{{/if}}
+{{#if (eq payments "dodo")}}
+import { dodopayments, checkout, portal, webhooks } from "@dodopayments/better-auth";
+import DodoPayments from "dodopayments";
+{{/if}}
+{{#if (eq payments "creem")}}
+import { creem } from "@creem_io/better-auth";
+{{/if}}
+{{#if (eq payments "chargebee")}}
+import { chargebee } from "@chargebee/better-auth";
+import Chargebee from "chargebee";
+{{/if}}
+{{#if (eq payments "commet")}}
+import { commet, portal, subscriptions, features, usage, seats } from "@commet/better-auth";
+import { Commet } from "@commet/node";
+{{/if}}
 
 export type AuthConfig = {
   BETTER_AUTH_URL: string;
@@ -8460,9 +8524,54 @@ export type AuthConfig = {
   POLAR_ACCESS_TOKEN: string;
   POLAR_SUCCESS_URL: string;
 {{/if}}
+{{#if (eq payments "stripe")}}
+  STRIPE_SECRET_KEY: string;
+  STRIPE_WEBHOOK_SECRET: string;
+{{/if}}
+{{#if (eq payments "autumn")}}
+  AUTUMN_SECRET_KEY: string;
+{{/if}}
+{{#if (eq payments "dodo")}}
+  DODO_PAYMENTS_API_KEY: string;
+  DODO_PAYMENTS_WEBHOOK_SECRET: string;
+{{/if}}
+{{#if (eq payments "creem")}}
+  CREEM_API_KEY: string;
+  CREEM_WEBHOOK_SECRET: string;
+{{/if}}
+{{#if (eq payments "chargebee")}}
+  CHARGEBEE_API_KEY: string;
+  CHARGEBEE_SITE: string;
+  CHARGEBEE_WEBHOOK_USERNAME: string;
+  CHARGEBEE_WEBHOOK_PASSWORD: string;
+{{/if}}
+{{#if (eq payments "commet")}}
+  COMMET_API_KEY: string;
+  COMMET_WEBHOOK_SECRET: string;
+{{/if}}
 };
 
-export function createAuth(env: AuthConfig{{#if (ne database "none")}}, database: Database{{/if}}{{#if (ne backend "self")}}, desktopOrigins: readonly string[] = []{{/if}}) {
+export function createAuth(env: AuthConfig{{#if (ne database "none")}}, database: Database{{/if}}{{#if (ne backend "self")}}, desktopOrigins: readonly string[] = []{{/if}}){{#if (or (eq payments "creem") (eq payments "chargebee"))}}: Auth<any>{{/if}} {
+{{#if (eq payments "stripe")}}
+  const stripeClient = new Stripe(env.STRIPE_SECRET_KEY, {
+    apiVersion: "2026-12-16.endive",
+  });
+{{/if}}
+{{#if (eq payments "dodo")}}
+  const dodoPayments = new DodoPayments({
+    bearerToken: env.DODO_PAYMENTS_API_KEY,
+    environment: "test_mode",
+  });
+{{/if}}
+{{#if (eq payments "chargebee")}}
+  const chargebeeClient = new Chargebee({
+    apiKey: env.CHARGEBEE_API_KEY,
+    site: env.CHARGEBEE_SITE,
+  });
+{{/if}}
+{{#if (eq payments "commet")}}
+  const commetClient = new Commet({ apiKey: env.COMMET_API_KEY });
+{{/if}}
   return betterAuth({
 {{#if (eq orm "prisma")}}
     database: prismaAdapter(database, {
@@ -8509,6 +8618,75 @@ export function createAuth(env: AuthConfig{{#if (ne database "none")}}, database
             authenticatedUsersOnly: true,
           }),
           portal(),
+        ],
+      }),
+{{/if}}
+{{#if (eq payments "stripe")}}
+      stripe({
+        stripeClient,
+        stripeWebhookSecret: env.STRIPE_WEBHOOK_SECRET,
+        createCustomerOnSignUp: true,
+        subscription: {
+          enabled: true,
+          plans: [
+            {
+              name: "pro",
+              priceId: "price_...",
+              annualDiscountPriceId: "price_...",
+            },
+          ],
+        },
+      }),
+{{/if}}
+{{#if (eq payments "dodo")}}
+      dodopayments({
+        client: dodoPayments,
+        createCustomerOnSignUp: true,
+        use: [
+          checkout({
+            products: [{ productId: "pdt_...", slug: "pro" }],
+            successUrl: "/success",
+            authenticatedUsersOnly: true,
+          }),
+          portal(),
+          webhooks({
+            webhookKey: env.DODO_PAYMENTS_WEBHOOK_SECRET,
+          }),
+        ],
+      }),
+{{/if}}
+{{#if (eq payments "creem")}}
+      creem({
+        apiKey: env.CREEM_API_KEY,
+        webhookSecret: env.CREEM_WEBHOOK_SECRET,
+        testMode: true,
+        defaultSuccessUrl: "/success",
+        persistSubscriptions: true,
+      }),
+{{/if}}
+{{#if (eq payments "chargebee")}}
+      chargebee({
+        chargebeeClient,
+        webhookUsername: env.CHARGEBEE_WEBHOOK_USERNAME,
+        webhookPassword: env.CHARGEBEE_WEBHOOK_PASSWORD,
+        subscription: {
+          enabled: true,
+          plans: [{ name: "pro", itemPriceId: "pro-USD-Monthly", type: "plan" }],
+        },
+      }),
+{{/if}}
+{{#if (eq payments "commet")}}
+      commet({
+        client: commetClient,
+        createCustomerOnSignUp: true,
+        use: [
+          portal({ returnUrl: "/dashboard" }),
+          subscriptions({
+            plans: [{ planId: "pln_...", slug: "pro" }],
+          }),
+          features(),
+          usage(),
+          seats(),
         ],
       }),
 {{/if}}
@@ -9397,6 +9575,21 @@ import { authClient } from "../lib/auth-client";
 {{#if (eq payments "polar")}}
 import { polarClient } from "@polar-sh/better-auth/client";
 {{/if}}
+{{#if (eq payments "stripe")}}
+import { stripeClient } from "@better-auth/stripe/client";
+{{/if}}
+{{#if (eq payments "dodo")}}
+import { dodopaymentsClient } from "@dodopayments/better-auth/client";
+{{/if}}
+{{#if (eq payments "creem")}}
+import { creemClient } from "@creem_io/better-auth/client";
+{{/if}}
+{{#if (eq payments "chargebee")}}
+import { chargebeeClient } from "@chargebee/better-auth/client";
+{{/if}}
+{{#if (eq payments "commet")}}
+import { commetClient } from "@commet/better-auth/client";
+{{/if}}
 {{#if (ne backend "self")}}
 import { ENV } from "../env{{#if (eq webDeploy "cloudflare")}}.public{{/if}}";
 {{/if}}
@@ -9418,10 +9611,28 @@ export const authClient = createAuthClient({
 {{#if (eq payments "polar")}}
   plugins: [polarClient()],
 {{/if}}
+{{#if (eq payments "stripe")}}
+  plugins: [stripeClient({ subscription: true })],
+{{/if}}
+{{#if (eq payments "dodo")}}
+  plugins: [dodopaymentsClient()],
+{{/if}}
+{{#if (eq payments "creem")}}
+  plugins: [creemClient()],
+{{/if}}
+{{#if (eq payments "chargebee")}}
+  plugins: [chargebeeClient({ subscription: true })],
+{{/if}}
+{{#if (eq payments "commet")}}
+  plugins: [commetClient()],
+{{/if}}
 });
 `],
   ["auth/better-auth/web/astro/src/pages/dashboard.astro.hbs", `---
 import Layout from "../layouts/Layout.astro";
+{{#if (and (ne payments "none") (ne payments "polar"))}}
+import PaymentActions from "../components/PaymentActions.astro";
+{{/if}}
 ---
 
 <Layout title="Dashboard - {{projectName}}">
@@ -9455,6 +9666,11 @@ import Layout from "../layouts/Layout.astro";
               <p class="text-white">Loading...</p>
             </div>
           </div>
+          {{else if (and (ne payments "none") (ne payments "polar"))}}
+          <div class="rounded-lg bg-neutral-800/50 p-4">
+            <p class="text-sm text-neutral-400 mb-2">Subscription</p>
+            <PaymentActions />
+          </div>
           {{/if}}
         </div>
       </div>
@@ -9474,6 +9690,9 @@ import Layout from "../layouts/Layout.astro";
   import { authClient } from "../lib/auth-client";
   {{#if (eq api "orpc")}}
   import { orpc } from "../lib/orpc";
+  {{/if}}
+  {{#if (and (ne payments "none") (ne payments "polar"))}}
+  import { checkout, getPaymentState, portal } from "../lib/payments";
   {{/if}}
 
   const dashboardContent = document.getElementById("dashboard-content")!;
@@ -9541,6 +9760,30 @@ import Layout from "../layouts/Layout.astro";
         }
       } catch (e) {
         console.error("Failed to load subscription info", e);
+      }
+      {{else if (and (ne payments "none") (ne payments "polar"))}}
+      try {
+        const paymentState = await getPaymentState();
+        const planLabel = document.getElementById("payment-plan-label");
+        const checkoutButton = document.getElementById("payment-checkout");
+        const portalButton = document.getElementById("payment-portal");
+        if (planLabel) {
+          planLabel.textContent = \`Plan: \${paymentState.planLabel}\`;
+        }
+        if (checkoutButton) {
+          checkoutButton.hidden = paymentState.isActive;
+          checkoutButton.addEventListener("click", () => {
+            void checkout();
+          });
+        }
+        if (portalButton) {
+          portalButton.hidden = !paymentState.isActive;
+          portalButton.addEventListener("click", () => {
+            void portal();
+          });
+        }
+      } catch (e) {
+        console.error("Failed to load payment info", e);
       }
       {{/if}}
 
@@ -9816,6 +10059,9 @@ const handleSignOut = async () => {
   ["auth/better-auth/web/nuxt/app/pages/dashboard.vue.hbs", `<script setup lang="ts">
 {{#if (eq payments "polar")}}
 import type { models } from "@polar-sh/sdk/2026-10";
+{{else if (and (ne payments "none") (ne payments "polar"))}}
+import PaymentActions from "~/components/PaymentActions.vue";
+import { usePayment } from "~/lib/payments";
 {{/if}}
 
 {{#if (eq api "orpc")}}
@@ -9832,6 +10078,8 @@ const { data: session } = await useAuthSession()
 
 {{#if (eq payments "polar")}}
 const customerState = ref<models.CustomerState | null>(null)
+{{else if (and (ne payments "none") (ne payments "polar"))}}
+const { state, isLoading, checkout, portal } = usePayment()
 {{/if}}
 
 {{#if (eq api "orpc")}}
@@ -9916,6 +10164,20 @@ const hasProSubscription = computed(() =>
           </UButton>
         </div>
       </UCard>
+      {{else if (and (ne payments "none") (ne payments "polar"))}}
+      <UCard>
+        <template #header>
+          <div class="font-medium">Subscription</div>
+        </template>
+
+        <PaymentActions
+          :is-active="state.isActive"
+          :plan-label="state.planLabel"
+          :pending="isLoading"
+          @checkout="checkout"
+          @portal="portal"
+        />
+      </UCard>
       {{/if}}
     </div>
   </UContainer>
@@ -9950,6 +10212,21 @@ watchEffect(() => {
 {{#if (eq payments "polar")}}
 import { polarClient } from "@polar-sh/better-auth/client";
 {{/if}}
+{{#if (eq payments "stripe")}}
+import { stripeClient } from "@better-auth/stripe/client";
+{{/if}}
+{{#if (eq payments "dodo")}}
+import { dodopaymentsClient } from "@dodopayments/better-auth/client";
+{{/if}}
+{{#if (eq payments "creem")}}
+import { creemClient } from "@creem_io/better-auth/client";
+{{/if}}
+{{#if (eq payments "chargebee")}}
+import { chargebeeClient } from "@chargebee/better-auth/client";
+{{/if}}
+{{#if (eq payments "commet")}}
+import { commetClient } from "@commet/better-auth/client";
+{{/if}}
 
 {{> getServerUrlSpaces}}
 
@@ -9976,6 +10253,21 @@ export default defineNuxtPlugin(() => {
     {{#if (eq payments "polar")}}
     plugins: [polarClient()],
     {{/if}}
+    {{#if (eq payments "stripe")}}
+    plugins: [stripeClient({ subscription: true })],
+    {{/if}}
+    {{#if (eq payments "dodo")}}
+    plugins: [dodopaymentsClient()],
+    {{/if}}
+    {{#if (eq payments "creem")}}
+    plugins: [creemClient()],
+    {{/if}}
+    {{#if (eq payments "chargebee")}}
+    plugins: [chargebeeClient({ subscription: true })],
+    {{/if}}
+    {{#if (eq payments "commet")}}
+    plugins: [commetClient()],
+    {{/if}}
   });
 
   return {
@@ -9988,6 +10280,21 @@ export default defineNuxtPlugin(() => {
   ["auth/better-auth/web/react/base/src/lib/auth-client.ts.hbs", `import { createAuthClient } from "better-auth/react";
 {{#if (eq payments "polar")}}
 import { polarClient } from "@polar-sh/better-auth/client";
+{{/if}}
+{{#if (eq payments "stripe")}}
+import { stripeClient } from "@better-auth/stripe/client";
+{{/if}}
+{{#if (eq payments "dodo")}}
+import { dodopaymentsClient } from "@dodopayments/better-auth/client";
+{{/if}}
+{{#if (eq payments "creem")}}
+import { creemClient } from "@creem_io/better-auth/client";
+{{/if}}
+{{#if (eq payments "chargebee")}}
+import { chargebeeClient } from "@chargebee/better-auth/client";
+{{/if}}
+{{#if (eq payments "commet")}}
+import { commetClient } from "@commet/better-auth/client";
 {{/if}}
 {{#unless (eq backend "self")}}
 {{#unless (includes frontend "next")}}
@@ -10008,6 +10315,21 @@ export const authClient = createAuthClient({
 {{#if (eq payments "polar")}}
 	plugins: [polarClient()]
 {{/if}}
+{{#if (eq payments "stripe")}}
+	plugins: [stripeClient({ subscription: true })]
+{{/if}}
+{{#if (eq payments "dodo")}}
+	plugins: [dodopaymentsClient()]
+{{/if}}
+{{#if (eq payments "creem")}}
+	plugins: [creemClient()]
+{{/if}}
+{{#if (eq payments "chargebee")}}
+	plugins: [chargebeeClient({ subscription: true })]
+{{/if}}
+{{#if (eq payments "commet")}}
+	plugins: [commetClient()]
+{{/if}}
 });
 `],
   ["auth/better-auth/web/react/next/src/app/dashboard/dashboard.tsx.hbs", `"use client";
@@ -10017,6 +10339,9 @@ import type { models } from "@polar-sh/sdk/2026-10";
 
 {{#if (eq payments "polar")}}
 import { Button } from "@{{projectName}}/ui/components/button";
+{{else if (and (ne payments "none") (ne payments "polar"))}}
+import { PaymentActions } from "@/components/payment-actions";
+import { usePayment } from "@/lib/payments";
 {{/if}}
 import { authClient } from "@/lib/auth-client";
 {{#if (eq api "orpc")}}
@@ -10049,6 +10374,8 @@ export default function Dashboard({
 
 	{{#if (eq payments "polar")}}
 	const hasProSubscription = (customerState?.active_subscriptions?.length ?? 0) > 0;
+	{{else if (and (ne payments "none") (ne payments "polar"))}}
+	const { state, isLoading, checkout, portal } = usePayment();
 	{{/if}}
 
 	return (
@@ -10070,6 +10397,14 @@ export default function Dashboard({
 					Upgrade to Pro
 				</Button>
 			)}
+			{{else if (and (ne payments "none") (ne payments "polar"))}}
+			<PaymentActions
+				isActive={state.isActive}
+				planLabel={state.planLabel}
+				pending={isLoading}
+				onCheckout={checkout}
+				onPortal={portal}
+			/>
 			{{/if}}
 		</>
 	);
@@ -10096,6 +10431,8 @@ export default function DashboardPage() {
 		queryFn: async () => (await authClient.customer.state()).data,
 		enabled: Boolean(session?.user),
 	});
+{{else if (and (ne payments "none") (ne payments "polar"))}}
+	// Payment state is resolved inside the client dashboard component.
 {{/if}}
 
 	useEffect(() => {
@@ -10155,6 +10492,8 @@ export default async function DashboardPage() {
 			headers: await headers(),
 		},
 	});
+	{{else if (and (ne payments "none") (ne payments "polar"))}}
+	// Payment state is resolved inside the client dashboard component.
 	{{/if}}
 
 	return (
@@ -10907,6 +11246,9 @@ export default function UserMenu() {
 `],
   ["auth/better-auth/web/react/react-router/src/routes/dashboard.tsx.hbs", `{{#if (eq payments "polar")}}
 import { Button } from "@{{projectName}}/ui/components/button";
+{{else if (and (ne payments "none") (ne payments "polar"))}}
+import { PaymentActions } from "@/components/payment-actions";
+import { usePayment } from "@/lib/payments";
 {{/if}}
 import { authClient } from "@/lib/auth-client";
 {{#if (eq api "orpc")}}
@@ -10950,6 +11292,11 @@ export function HydrateFallback() {
 {{/unless}}
 export default function Dashboard({ loaderData }: Route.ComponentProps) {
   const { user{{#if (eq payments "polar")}}, customerState{{/if}} } = loaderData;
+{{#if (eq payments "polar")}}
+  const hasProSubscription = (customerState?.active_subscriptions?.length ?? 0) > 0;
+{{else if (and (ne payments "none") (ne payments "polar"))}}
+  const { state, isLoading, checkout, portal } = usePayment();
+{{/if}}
 {{#if (eq api "orpc")}}
   const privateData = useQuery(orpc.privateData.queryOptions());
 {{/if}}
@@ -10957,9 +11304,6 @@ export default function Dashboard({ loaderData }: Route.ComponentProps) {
   const privateData = useQuery(trpc.privateData.queryOptions());
 {{/if}}
 
-  {{#if (eq payments "polar")}}
-  const hasProSubscription = (customerState?.active_subscriptions?.length ?? 0) > 0;
-  {{/if}}
 
   return (
     <div>
@@ -10979,6 +11323,14 @@ export default function Dashboard({ loaderData }: Route.ComponentProps) {
           Upgrade to Pro
         </Button>
       )}
+      {{else if (and (ne payments "none") (ne payments "polar"))}}
+      <PaymentActions
+        isActive={state.isActive}
+        planLabel={state.planLabel}
+        pending={isLoading}
+        onCheckout={checkout}
+        onPortal={portal}
+      />
       {{/if}}
     </div>
   );
@@ -11362,6 +11714,9 @@ export default function UserMenu() {
   ["auth/better-auth/web/react/tanstack-router/src/routes/_auth/dashboard.tsx.hbs", `{{#if (eq payments "polar")}}
 import { Button } from "@{{projectName}}/ui/components/button";
 import { authClient } from "@/lib/auth-client";
+{{else if (and (ne payments "none") (ne payments "polar"))}}
+import { PaymentActions } from "@/components/payment-actions";
+import { usePayment } from "@/lib/payments";
 {{/if}}
 {{#if (eq api "orpc")}}
 import { orpc } from "@/utils/orpc";
@@ -11390,6 +11745,8 @@ function RouteComponent() {
 
 	{{#if (eq payments "polar")}}
 	const hasProSubscription = (customerState?.active_subscriptions?.length ?? 0) > 0;
+	{{else if (and (ne payments "none") (ne payments "polar"))}}
+	const { state, isLoading, checkout, portal } = usePayment();
 	{{/if}}
 
 	return (
@@ -11410,6 +11767,14 @@ function RouteComponent() {
 					Upgrade to Pro
 				</Button>
 			)}
+			{{else if (and (ne payments "none") (ne payments "polar"))}}
+			<PaymentActions
+				isActive={state.isActive}
+				planLabel={state.planLabel}
+				pending={isLoading}
+				onCheckout={checkout}
+				onPortal={portal}
+			/>
 			{{/if}}
 		</div>
 	);
@@ -11430,6 +11795,8 @@ export const Route = createFileRoute("/_auth")({
 		{{#if (eq payments "polar")}}
 		const { data: customerState } = await authClient.customer.state();
 		return { session, customerState };
+		{{else if (and (ne payments "none") (ne payments "polar"))}}
+		return { session };
 		{{else}}
 		return { session };
 		{{/if}}
@@ -11865,6 +12232,9 @@ export const authMiddleware = createMiddleware().server(
   ["auth/better-auth/web/react/tanstack-start/src/routes/_auth/dashboard.tsx.hbs", `{{#if (eq payments "polar") }}
 import { Button } from "@{{projectName}}/ui/components/button";
 import { authClient } from "@/lib/auth-client";
+{{else if (and (ne payments "none") (ne payments "polar"))}}
+import { PaymentActions } from "@/components/payment-actions";
+import { usePayment } from "@/lib/payments";
 {{/if}}
 {{#if (eq api "trpc") }}
 import { useTRPC } from "@/utils/trpc";
@@ -11881,7 +12251,7 @@ export const Route = createFileRoute("/_auth/dashboard")({
 });
 
 function RouteComponent() {
-  const { session{{#if (eq payments "polar") }}, hasProSubscription{{/if}} } = Route.useRouteContext();
+  const { session{{#if (eq payments "polar") }}, customerState{{/if}} } = Route.useRouteContext();
 
   {{#if (eq api "trpc") }}
   const trpc = useTRPC();
@@ -11889,6 +12259,16 @@ function RouteComponent() {
   {{/if}}
   {{#if (eq api "orpc") }}
   const privateData = useQuery(orpc.privateData.queryOptions());
+  {{/if}}
+
+  {{#if (eq payments "polar") }}
+  {{#if (eq backend "self")}}
+  const hasProSubscription = Boolean(customerState);
+  {{else}}
+  const hasProSubscription = (customerState?.active_subscriptions?.length ?? 0) > 0;
+  {{/if}}
+  {{else if (and (ne payments "none") (ne payments "polar"))}}
+  const { state, isLoading, checkout, portal } = usePayment();
   {{/if}}
 
   return (
@@ -11923,6 +12303,14 @@ function RouteComponent() {
           Upgrade to Pro
         </Button>
       )}
+      {{else if (and (ne payments "none") (ne payments "polar"))}}
+      <PaymentActions
+        isActive={state.isActive}
+        planLabel={state.planLabel}
+        pending={isLoading}
+        onCheckout={checkout}
+        onPortal={portal}
+      />
       {{/if}}
     </div>
   );
@@ -11952,8 +12340,10 @@ export const Route = createFileRoute("/_auth")({
       });
     }
     {{#if (eq payments "polar") }}
-    const hasProSubscription = await getPayment();
-    return { session, hasProSubscription };
+    const customerState = await getPayment();
+    return { session, customerState };
+    {{else if (and (ne payments "none") (ne payments "polar"))}}
+    return { session };
     {{else}}
     return { session };
     {{/if}}
@@ -11966,8 +12356,9 @@ export const Route = createFileRoute("/_auth")({
     }
     {{#if (eq payments "polar") }}
     const { data: customerState } = await authClient.customer.state();
-    const hasProSubscription = (customerState?.active_subscriptions.length ?? 0) > 0;
-    return { session, hasProSubscription };
+    return { session, customerState };
+    {{else if (and (ne payments "none") (ne payments "polar"))}}
+    return { session };
     {{else}}
     return { session };
     {{/if}}
@@ -12277,6 +12668,10 @@ import {
 	Show,
 } from "solid-js";
 import { {{#if (eq payments "polar")}}authClient, {{/if}}useSession } from "~/lib/auth-client";
+{{#if (and (ne payments "none") (ne payments "polar"))}}
+import { PaymentActions } from "~/components/payment-actions";
+import { usePayment } from "~/lib/payments";
+{{/if}}
 
 export default function Dashboard() {
 	const navigate = useNavigate();
@@ -12286,6 +12681,8 @@ export default function Dashboard() {
 		if (!session().data?.user.id) return;
 		return (await authClient.customer.state()).data;
 	});
+	{{else if (and (ne payments "none") (ne payments "polar"))}}
+	const { state, isLoading, checkout, portal } = usePayment();
 	{{/if}}
 
 	createEffect(
@@ -12323,6 +12720,14 @@ export default function Dashboard() {
 					Upgrade to Pro
 				</button>
 			)}
+			{{else if (and (ne payments "none") (ne payments "polar"))}}
+			<PaymentActions
+				isActive={state().isActive}
+				planLabel={state().planLabel}
+				pending={isLoading()}
+				onCheckout={checkout}
+				onPortal={portal}
+			/>
 			{{/if}}
 			</div>
 		</Show>
@@ -12681,6 +13086,21 @@ import { createAuthClient } from "better-auth/svelte";
 {{#if (eq payments "polar")}}
 import { polarClient } from "@polar-sh/better-auth/client";
 {{/if}}
+{{#if (eq payments "stripe")}}
+import { stripeClient } from "@better-auth/stripe/client";
+{{/if}}
+{{#if (eq payments "dodo")}}
+import { dodopaymentsClient } from "@dodopayments/better-auth/client";
+{{/if}}
+{{#if (eq payments "creem")}}
+import { creemClient } from "@creem_io/better-auth/client";
+{{/if}}
+{{#if (eq payments "chargebee")}}
+import { chargebeeClient } from "@chargebee/better-auth/client";
+{{/if}}
+{{#if (eq payments "commet")}}
+import { commetClient } from "@commet/better-auth/client";
+{{/if}}
 
 {{#unless (eq backend "self")}}
 {{> getServerUrl}}
@@ -12697,18 +13117,40 @@ export const authClient = createAuthClient({
 {{#if (eq payments "polar")}}
 	plugins: [polarClient()]
 {{/if}}
+{{#if (eq payments "stripe")}}
+	plugins: [stripeClient({ subscription: true })]
+{{/if}}
+{{#if (eq payments "dodo")}}
+	plugins: [dodopaymentsClient()]
+{{/if}}
+{{#if (eq payments "creem")}}
+	plugins: [creemClient()]
+{{/if}}
+{{#if (eq payments "chargebee")}}
+	plugins: [chargebeeClient({ subscription: true })]
+{{/if}}
+{{#if (eq payments "commet")}}
+	plugins: [commetClient()]
+{{/if}}
 });
 `],
   ["auth/better-auth/web/svelte/src/routes/dashboard/+page.svelte.hbs", `<script lang="ts">
 	import type { PageProps } from './$types';
-	{{#if (eq payments "polar")}}
+{{#if (eq payments "polar")}}
 	import { authClient } from '#lib/auth-client.ts';
-	{{/if}}
+{{else if (and (ne payments "none") (ne payments "polar"))}}
+	import PaymentActions from '#lib/components/PaymentActions.svelte';
+	import { usePayment } from '#lib/payments.ts';
+{{/if}}
 	{{#if (eq api "orpc")}}
 	import { orpc } from '#lib/orpc.ts';
 	import { createQuery } from '@tanstack/svelte-query';
 	{{/if}}
 	let { data }: PageProps = $props();
+
+{{#if (and (ne payments "none") (ne payments "polar"))}}
+	const { state: paymentState, isLoading: paymentLoading, checkout, portal } = usePayment();
+{{/if}}
 
 	{{#if (eq api "orpc")}}
 	const privateDataQuery = createQuery(() => orpc.privateData.queryOptions());
@@ -12732,6 +13174,14 @@ export const authClient = createAuthClient({
 				Upgrade to Pro
 			</button>
 		{/if}
+		{{else if (and (ne payments "none") (ne payments "polar"))}}
+		<PaymentActions
+			isActive={$paymentState.isActive}
+			planLabel={$paymentState.planLabel}
+			pending={$paymentLoading}
+			onCheckout={checkout}
+			onPortal={portal}
+		/>
 		{{/if}}
 	</div>
 `],
@@ -14664,7 +15114,7 @@ export default defineConfig({
   plugins: [unwasm({ esmImport: true })],
   {{/if}}
   deps: {
-    alwaysBundle: [/@{{projectName}}\\/.*/],
+    alwaysBundle: (id) => id.startsWith("@{{projectName}}/"),
     {{#if (eq runtime "workers")}}
     neverBundle: ["cloudflare:workers"],
     {{/if}}
@@ -14678,14 +15128,41 @@ import { node } from "@elysiajs/node";
 import { Elysia } from "elysia";
 import { cors } from "@elysiajs/cors";
 {{#if (includes examples "ai")}}
-import { google } from "@ai-sdk/google";
-import { convertToModelMessages, createUIMessageStreamResponse, streamText, toUIMessageStream, type UIMessage, wrapLanguageModel } from "ai";
-import { devToolsMiddleware } from "@ai-sdk/devtools";
+{{> aiImports}}
 {{/if}}
 {{#if (eq api "trpc")}}
 import { createContext } from "@{{projectName}}/api/context";
 import { appRouter } from "@{{projectName}}/api/routers/index";
 import { fetchRequestHandler } from "@trpc/server/adapters/fetch";
+{{/if}}
+{{#if (eq payments "autumn")}}
+	.post("/api/payments/autumn", async (context) => {
+		const session = await auth.api.getSession({ headers: context.request.headers });
+		if (!session?.user) {
+			return context.status(401, { error: "Unauthorized" });
+		}
+
+		const body = (await context.request.json().catch(() => ({}))) as {
+			action?: "state" | "checkout" | "portal";
+			planId?: string;
+		};
+		if (body.action === "checkout") {
+			const url = await createAutumnCheckoutUrl({
+				userId: session.user.id,
+				planId: body.planId ?? "pro",
+				successUrl: \`\${ENV.CORS_ORIGIN}/success\`,
+			});
+			return { url };
+		}
+		if (body.action === "portal") {
+			const url = await createAutumnPortalUrl({
+				userId: session.user.id,
+				returnUrl: \`\${ENV.CORS_ORIGIN}/dashboard\`,
+			});
+			return { url };
+		}
+		return getAutumnPaymentState(session.user.id);
+	})
 {{/if}}
 {{#if (eq api "orpc")}}
 import { OpenAPIHandler } from "@orpc/openapi/fetch";
@@ -14698,6 +15175,12 @@ import { createContext } from "@{{projectName}}/api/context";
 {{/if}}
 {{#if (eq auth "better-auth")}}
 import { auth } from "@{{projectName}}/auth";
+{{/if}}
+{{#if (eq payments "commet")}}
+import { createCommetCheckoutUrl } from "@{{projectName}}/auth/lib/payments";
+{{/if}}
+{{#if (eq payments "autumn")}}
+import { createAutumnCheckoutUrl, createAutumnPortalUrl, getAutumnPaymentState } from "@{{projectName}}/auth/lib/payments";
 {{/if}}
 
 {{#if (eq api "orpc")}}
@@ -14770,6 +15253,27 @@ const apiHandler = new OpenAPIHandler(appRouter, {
 		return status(405)
 	})
 {{/if}}
+{{#if (eq payments "commet")}}
+	.post("/api/payments/commet/checkout", async (context) => {
+		const session = await auth.api.getSession({ headers: context.request.headers });
+		if (!session?.user) {
+			return context.status(401, { error: "Unauthorized" });
+		}
+
+		const body = (await context.request.json().catch(() => ({}))) as { planCode?: string };
+		const planCode = body.planCode ?? "pro";
+		const successUrl = \`\${ENV.CORS_ORIGIN}/success\`;
+		const url = await createCommetCheckoutUrl({
+			userId: session.user.id,
+			planCode,
+			successUrl,
+		});
+		if (!url) {
+			return context.status(204);
+		}
+		return { url };
+	})
+{{/if}}
 {{#if (eq api "orpc")}}
 	.all(
 		"{{apiPrefix webDeploy serverDeploy}}/rpc*",
@@ -14811,20 +15315,8 @@ const apiHandler = new OpenAPIHandler(appRouter, {
 {{/if}}
 {{#if (includes examples "ai")}}
 	.post("{{apiPrefix webDeploy serverDeploy}}/ai", async (context) => {
-		const body = (await context.request.json()) as { messages?: UIMessage[] };
-		const uiMessages = body.messages || [];
-		const model = wrapLanguageModel({
-			model: google("gemini-2.5-flash"),
-			middleware: devToolsMiddleware(),
-		});
-		const result = streamText({
-			model,
-			messages: await convertToModelMessages(uiMessages),
-		});
-
-		return createUIMessageStreamResponse({
-			stream: toUIMessageStream({ stream: result.stream }),
-		});
+		const { messages } = context.body as { messages: UIMessage[] };
+		{{> aiStream signal="context.request.signal"}}
 	})
 {{/if}}
 	.get("/", () => "OK")
@@ -14862,14 +15354,48 @@ import { createContext } from "@{{projectName}}/api/context";
 {{/if}}
 import cors from "cors";
 import express from "express";
+{{#if (eq payments "autumn")}}
+app.post("/api/payments/autumn", async (req, res) => {
+	const session = await auth.api.getSession({ headers: fromNodeHeaders(req.headers) });
+	if (!session?.user) {
+		res.status(401).json({ error: "Unauthorized" });
+		return;
+	}
+
+	const body = (req.body ?? {}) as { action?: "state" | "checkout" | "portal"; planId?: string };
+	if (body.action === "checkout") {
+		const url = await createAutumnCheckoutUrl({
+			userId: session.user.id,
+			planId: body.planId ?? "pro",
+			successUrl: \`\${ENV.CORS_ORIGIN}/success\`,
+		});
+		res.json({ url });
+		return;
+	}
+	if (body.action === "portal") {
+		const url = await createAutumnPortalUrl({
+			userId: session.user.id,
+			returnUrl: \`\${ENV.CORS_ORIGIN}/dashboard\`,
+		});
+		res.json({ url });
+		return;
+	}
+	res.json(await getAutumnPaymentState(session.user.id));
+});
+{{/if}}
+
 {{#if (includes examples "ai")}}
-import { pipeUIMessageStreamToResponse, streamText, toUIMessageStream, type UIMessage, convertToModelMessages, wrapLanguageModel } from "ai";
-import { google } from "@ai-sdk/google";
-import { devToolsMiddleware } from "@ai-sdk/devtools";
+{{> aiImports}}
 {{/if}}
 {{#if (eq auth "better-auth")}}
 import { auth } from "@{{projectName}}/auth";
-import { toNodeHandler } from "better-auth/node";
+import { toNodeHandler{{#if (or (eq payments "commet") (eq payments "autumn"))}}, fromNodeHeaders{{/if}} } from "better-auth/node";
+{{/if}}
+{{#if (eq payments "commet")}}
+import { createCommetCheckoutUrl } from "@{{projectName}}/auth/lib/payments";
+{{/if}}
+{{#if (eq payments "autumn")}}
+import { createAutumnCheckoutUrl, createAutumnPortalUrl, getAutumnPaymentState } from "@{{projectName}}/auth/lib/payments";
 {{/if}}
 {{#if (eq auth "clerk")}}
 import { clerkMiddleware } from "@clerk/express";
@@ -14973,21 +15499,34 @@ app.use(async (req, res, next) => {
 
 app.use(express.json());
 
+{{#if (eq payments "commet")}}
+app.post("/api/payments/commet/checkout", async (req, res) => {
+	const session = await auth.api.getSession({ headers: fromNodeHeaders(req.headers) });
+	if (!session?.user) {
+		res.status(401).json({ error: "Unauthorized" });
+		return;
+	}
+
+	const body = (req.body ?? {}) as { planCode?: string };
+	const planCode = body.planCode ?? "pro";
+	const successUrl = \`\${ENV.CORS_ORIGIN}/success\`;
+	const url = await createCommetCheckoutUrl({
+		userId: session.user.id,
+		planCode,
+		successUrl,
+	});
+	if (!url) {
+		res.status(204).send();
+		return;
+	}
+	res.json({ url });
+});
+{{/if}}
+
 {{#if (includes examples "ai")}}
 app.post("{{apiPrefix webDeploy serverDeploy}}/ai", async (req, res) => {
-	const { messages = [] } = (req.body || {}) as { messages: UIMessage[] };
-	const model = wrapLanguageModel({
-		model: google("gemini-2.5-flash"),
-		middleware: devToolsMiddleware(),
-	});
-	const result = streamText({
-		model,
-		messages: await convertToModelMessages(messages),
-	});
-	pipeUIMessageStreamToResponse({
-		response: res,
-		stream: toUIMessageStream({ stream: result.stream }),
-	});
+  const { messages }: { messages: UIMessage[] } = req.body;
+  {{> aiStream}}
 });
 {{/if}}
 
@@ -15002,6 +15541,40 @@ app.listen(3000, () => {
   ["backend/server/fastify/src/index.ts.hbs", `{{#if (and (ne backend "self") (or (includes addons "electrobun") (includes addons "tauri")))}}import { desktopOrigins, ENV } from "./env.server";{{else}}import { ENV } from "./env.server";{{/if}}
 import Fastify from "fastify";
 import fastifyCors from "@fastify/cors";
+
+{{#if (eq payments "autumn")}}
+fastify.post("/api/payments/autumn", async (request, reply) => {
+	const headers = new Headers();
+	Object.entries(request.headers).forEach(([key, value]) => {
+		if (value) headers.append(key, value.toString());
+	});
+	const session = await auth.api.getSession({ headers });
+	if (!session?.user) {
+		reply.status(401).send({ error: "Unauthorized" });
+		return;
+	}
+
+	const body = (request.body ?? {}) as { action?: "state" | "checkout" | "portal"; planId?: string };
+	if (body.action === "checkout") {
+		const url = await createAutumnCheckoutUrl({
+			userId: session.user.id,
+			planId: body.planId ?? "pro",
+			successUrl: \`\${ENV.CORS_ORIGIN}/success\`,
+		});
+		reply.send({ url });
+		return;
+	}
+	if (body.action === "portal") {
+		const url = await createAutumnPortalUrl({
+			userId: session.user.id,
+			returnUrl: \`\${ENV.CORS_ORIGIN}/dashboard\`,
+		});
+		reply.send({ url });
+		return;
+	}
+	reply.send(await getAutumnPaymentState(session.user.id));
+});
+{{/if}}
 
 {{#if (eq api "trpc")}}
 import { fastifyTRPCPlugin, type FastifyTRPCPluginOptions } from "@trpc/server/adapters/fastify";
@@ -15020,13 +15593,17 @@ import { appRouter } from "@{{projectName}}/api/routers/index";
 {{/if}}
 
 {{#if (includes examples "ai")}}
-import { createUIMessageStreamResponse, streamText, toUIMessageStream, type UIMessage, convertToModelMessages, wrapLanguageModel } from "ai";
-import { google } from "@ai-sdk/google";
-import { devToolsMiddleware } from "@ai-sdk/devtools";
+{{> aiImports}}
 {{/if}}
 
 {{#if (eq auth "better-auth")}}
 import { auth } from "@{{projectName}}/auth";
+{{/if}}
+{{#if (eq payments "commet")}}
+import { createCommetCheckoutUrl } from "@{{projectName}}/auth/lib/payments";
+{{/if}}
+{{#if (eq payments "autumn")}}
+import { createAutumnCheckoutUrl, createAutumnPortalUrl, getAutumnPaymentState } from "@{{projectName}}/auth/lib/payments";
 {{/if}}
 {{#if (eq auth "clerk")}}
 import { clerkPlugin } from "@clerk/fastify";
@@ -15170,6 +15747,34 @@ fastify.route({
 });
 {{/if}}
 
+{{#if (eq payments "commet")}}
+fastify.post("/api/payments/commet/checkout", async (request, reply) => {
+	const headers = new Headers();
+	Object.entries(request.headers).forEach(([key, value]) => {
+		if (value) headers.append(key, value.toString());
+	});
+	const session = await auth.api.getSession({ headers });
+	if (!session?.user) {
+		reply.status(401).send({ error: "Unauthorized" });
+		return;
+	}
+
+	const body = (request.body ?? {}) as { planCode?: string };
+	const planCode = body.planCode ?? "pro";
+	const successUrl = \`\${ENV.CORS_ORIGIN}/success\`;
+	const url = await createCommetCheckoutUrl({
+		userId: session.user.id,
+		planCode,
+		successUrl,
+	});
+	if (!url) {
+		reply.status(204).send();
+		return;
+	}
+	reply.send({ url });
+});
+{{/if}}
+
 {{#if (eq api "trpc")}}
 fastify.register(fastifyTRPCPlugin, {
 	prefix: "{{apiPrefix webDeploy serverDeploy}}/trpc",
@@ -15184,25 +15789,14 @@ fastify.register(fastifyTRPCPlugin, {
 {{/if}}
 
 {{#if (includes examples "ai")}}
-interface AiRequestBody {
-	id?: string;
-	messages: UIMessage[];
-}
-
-fastify.post('{{apiPrefix webDeploy serverDeploy}}/ai', async function (request) {
-	const { messages } = request.body as AiRequestBody;
-	const model = wrapLanguageModel({
-		model: google('gemini-2.5-flash'),
-		middleware: devToolsMiddleware(),
-	});
-	const result = streamText({
-		model,
-		messages: await convertToModelMessages(messages),
-	});
-
-	return createUIMessageStreamResponse({
-		stream: toUIMessageStream({ stream: result.stream }),
-	});
+fastify.post<{ Body: { messages: UIMessage[] } }>("{{apiPrefix webDeploy serverDeploy}}/ai", async function (request, reply) {
+  const { messages } = request.body;
+  const controller = new AbortController();
+  // The request body can close while the response is still streaming.
+  reply.raw.once("close", () => {
+    if (!reply.raw.writableFinished) controller.abort();
+  });
+  {{> aiStream signal="controller.signal"}}
 });
 {{/if}}
 
@@ -15240,18 +15834,17 @@ import { createAuth } from "@{{projectName}}/auth";
 import { auth } from "@{{projectName}}/auth";
 {{/if}}
 {{/if}}
+{{#if (eq payments "commet")}}
+import { createCommetCheckoutUrl } from "@{{projectName}}/auth/lib/payments";
+{{/if}}
+{{#if (eq payments "autumn")}}
+import { createAutumnCheckoutUrl, createAutumnPortalUrl, getAutumnPaymentState } from "@{{projectName}}/auth/lib/payments";
+{{/if}}
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { logger } from "hono/logger";
-{{#if (and (includes examples "ai") (or (eq runtime "bun") (eq runtime "node")))}}
-import { createUIMessageStreamResponse, streamText, toUIMessageStream, type UIMessage, convertToModelMessages, wrapLanguageModel } from "ai";
-import { google } from "@ai-sdk/google";
-import { devToolsMiddleware } from "@ai-sdk/devtools";
-{{/if}}
-{{#if (and (includes examples "ai") (eq runtime "workers"))}}
-import { createUIMessageStreamResponse, streamText, toUIMessageStream, type UIMessage, convertToModelMessages, wrapLanguageModel } from "ai";
-import { createGoogleGenerativeAI } from "@ai-sdk/google";
-import { devToolsMiddleware } from "@ai-sdk/devtools";
+{{#if (includes examples "ai")}}
+{{> aiImports}}
 {{/if}}
 
 const app = new Hono();
@@ -15284,6 +15877,68 @@ app.on(
 );
 {{/if}}
 
+{{#if (eq payments "commet")}}
+app.post("/api/payments/commet/checkout", async (c) => {
+{{#if (or (eq runtime "workers") (eq serverDeploy "cloudflare") (and (eq backend "self") (eq webDeploy "cloudflare")))}}
+	const authInstance = await createAuth();
+{{else}}
+	const authInstance = auth;
+{{/if}}
+	const session = await authInstance.api.getSession({ headers: c.req.raw.headers });
+	if (!session?.user) {
+		return c.json({ error: "Unauthorized" }, 401);
+	}
+
+	const body = (await c.req.json().catch(() => ({}))) as { planCode?: string };
+	const planCode = body.planCode ?? "pro";
+	const successUrl = \`\${ENV.CORS_ORIGIN}/success\`;
+	const url = await createCommetCheckoutUrl({
+		userId: session.user.id,
+		planCode,
+		successUrl,
+	});
+	if (!url) {
+		return c.body(null, 204);
+	}
+	return c.json({ url });
+});
+{{/if}}
+
+
+{{#if (eq payments "autumn")}}
+app.post("/api/payments/autumn", async (c) => {
+{{#if (or (eq runtime "workers") (eq serverDeploy "cloudflare") (and (eq backend "self") (eq webDeploy "cloudflare")))}}
+	const authInstance = await createAuth();
+{{else}}
+	const authInstance = auth;
+{{/if}}
+	const session = await authInstance.api.getSession({ headers: c.req.raw.headers });
+	if (!session?.user) {
+		return c.json({ error: "Unauthorized" }, 401);
+	}
+
+	const body = (await c.req.json().catch(() => ({}))) as {
+		action?: "state" | "checkout" | "portal";
+		planId?: string;
+	};
+	if (body.action === "checkout") {
+		const url = await createAutumnCheckoutUrl({
+			userId: session.user.id,
+			planId: body.planId ?? "pro",
+			successUrl: \`\${ENV.CORS_ORIGIN}/success\`,
+		});
+		return c.json({ url });
+	}
+	if (body.action === "portal") {
+		const url = await createAutumnPortalUrl({
+			userId: session.user.id,
+			returnUrl: \`\${ENV.CORS_ORIGIN}/dashboard\`,
+		});
+		return c.json({ url });
+	}
+	return c.json(await getAutumnPaymentState(session.user.id));
+});
+{{/if}}
 {{#if (and (eq auth "better-auth") (eq payments "polar") (or (includes frontend "native-bare") (includes frontend "native-uniwind") (includes frontend "native-unistyles")))}}
 const nativeAppUrl = "{{projectName}}://";
 const allowedNativeProtocols = new Set(["exp:", new URL(nativeAppUrl).protocol]);
@@ -15367,50 +16022,14 @@ app.use(
 );
 {{/if}}
 
-{{#if (and (includes examples "ai") (or (eq runtime "bun") (eq runtime "node")))}}
+{{#if (includes examples "ai")}}
 app.post("{{apiPrefix webDeploy serverDeploy}}/ai", async (c) => {
-	const body = await c.req.json<{ messages?: UIMessage[] }>();
-	const uiMessages = body.messages || [];
-	const model = wrapLanguageModel({
-		model: google("gemini-2.5-flash"),
-		middleware: devToolsMiddleware(),
-	});
-	const result = streamText({
-		model,
-		messages: await convertToModelMessages(uiMessages),
-	});
-
-	return createUIMessageStreamResponse({
-		stream: toUIMessageStream({ stream: result.stream }),
-	});
+  const { messages } = await c.req.json<{ messages: UIMessage[] }>();
+  {{> aiStream signal="c.req.raw.signal"}}
 });
 {{/if}}
 
-{{#if (and (includes examples "ai") (eq runtime "workers"))}}
-app.post("{{apiPrefix webDeploy serverDeploy}}/ai", async (c) => {
-	const body = await c.req.json<{ messages?: UIMessage[] }>();
-	const uiMessages = body.messages || [];
-	const google = createGoogleGenerativeAI({
-		apiKey: ENV.GOOGLE_GENERATIVE_AI_API_KEY,
-	});
-	const model = wrapLanguageModel({
-		model: google("gemini-2.5-flash"),
-		middleware: devToolsMiddleware(),
-	});
-	const result = streamText({
-		model,
-		messages: await convertToModelMessages(uiMessages),
-	});
-
-	return createUIMessageStreamResponse({
-		stream: toUIMessageStream({ stream: result.stream }),
-	});
-});
-{{/if}}
-
-app.get("/", (c) => {
-	return c.text("OK");
-});
+app.get("/", (c) => c.text("OK"));
 
 {{#if (eq runtime "node")}}
 import { serve } from "@hono/node-server";
@@ -15675,6 +16294,7 @@ local.db-*
 # Logs
 logs
 .evlog/
+.devtools/
 *.log
 npm-debug.log*
 yarn-debug.log*
@@ -15710,7 +16330,7 @@ temp
   ],
 {{#if (and (includes frontend "solid") (ne packageManager "pnpm"))}}
   "overrides": {
-    "solid-js": "^2.0.5"
+    "solid-js": "^2.0.6"
   },
 {{/if}}
   "scripts": {}
@@ -15771,7 +16391,7 @@ volumes:
 
 services:
   postgres:
-    image: postgres:18
+    image: postgres:19
     container_name: {{projectName}}-postgres
     environment:
       POSTGRES_DB: {{projectName}}
@@ -16884,7 +17504,7 @@ services:
 {{#if (eq dbSetup "docker")}}
 {{#if (eq database "postgres")}}
   postgres:
-    image: postgres:18
+    image: postgres:19
     container_name: {{projectName}}-postgres
     environment:
       POSTGRES_DB: {{projectName}}
@@ -17760,6 +18380,7 @@ export const ENV = process.env as Readonly<EnvSchemaAsStrings>;
 {{else if (includes addons "varlock")}}
 {{#if (ne backend "self")}}
 import "varlock/auto-load";
+
 {{/if}}
 export { ENV } from "./env{{#if (and (eq backend "self") (includes frontend "svelte"))}}.generated{{/if}}";
 {{else}}
@@ -17818,7 +18439,7 @@ import { components } from "./_generated/api";
 
 export const chatAgent = new Agent(components.agent, {
   name: "Chat Agent",
-  languageModel: google("gemini-2.5-flash"),
+  languageModel: google("gemini-3.5-flash-lite"),
   instructions: "You are a helpful AI assistant. Be concise and friendly in your responses.",
 });
 `],
@@ -17890,108 +18511,39 @@ export const generateResponseAsync = internalAction({
   },
 });
 `],
-  ["examples/ai/fullstack/next/src/app/api/ai/route.ts.hbs", `import { google } from "@ai-sdk/google";
-import { createUIMessageStreamResponse, streamText, toUIMessageStream, type UIMessage, convertToModelMessages, wrapLanguageModel } from "ai";
-import { devToolsMiddleware } from "@ai-sdk/devtools";
+  ["examples/ai/fullstack/next/src/app/api/ai/route.ts.hbs", `{{> aiImports}}
 
 export const maxDuration = 30;
 
 export async function POST(req: Request) {
-	const { messages }: { messages: UIMessage[] } = await req.json();
-
-	const model = wrapLanguageModel({
-		model: google("gemini-2.5-flash"),
-		middleware: devToolsMiddleware(),
-	});
-	const result = streamText({
-		model,
-		messages: await convertToModelMessages(messages),
-	});
-
-	return createUIMessageStreamResponse({
-		stream: toUIMessageStream({ stream: result.stream }),
-	});
+  const { messages }: { messages: UIMessage[] } = await req.json();
+  {{> aiStream signal="req.signal"}}
 }
 `],
-  ["examples/ai/fullstack/nuxt/server/api/ai.post.ts.hbs", `import { devToolsMiddleware } from "@ai-sdk/devtools";
-import { google } from "@ai-sdk/google";
-import { createUIMessageStreamResponse, streamText, toUIMessageStream, convertToModelMessages, wrapLanguageModel } from "ai";
+  ["examples/ai/fullstack/nuxt/server/api/ai.post.ts.hbs", `{{> aiImports}}
 
 export default defineEventHandler(async (event) => {
-  const body = await readBody(event);
-  const uiMessages = body.messages || [];
-
-  const model = wrapLanguageModel({
-    model: google("gemini-2.5-flash"),
-    middleware: devToolsMiddleware(),
-  });
-
-  const result = streamText({
-    model,
-    messages: await convertToModelMessages(uiMessages),
-  });
-
-  return createUIMessageStreamResponse({
-    stream: toUIMessageStream({ stream: result.stream }),
-  });
+  const { messages } = await readBody<{ messages: UIMessage[] }>(event);
+  {{> aiStream}}
 });
 `],
-  ["examples/ai/fullstack/svelte/src/routes/api/ai/+server.ts.hbs", `import { devToolsMiddleware } from "@ai-sdk/devtools";
-import { google } from "@ai-sdk/google";
-import { convertToModelMessages, createUIMessageStreamResponse, streamText, toUIMessageStream, type UIMessage, wrapLanguageModel } from "ai";
-import type { RequestHandler } from "@sveltejs/kit";
+  ["examples/ai/fullstack/svelte/src/routes/api/ai/+server.ts.hbs", `import type { RequestHandler } from "@sveltejs/kit";
+{{> aiImports}}
 
 export const POST: RequestHandler = async ({ request }) => {
-	const { messages }: { messages: UIMessage[] } = await request.json();
-
-	const model = wrapLanguageModel({
-		model: google("gemini-2.5-flash"),
-		middleware: devToolsMiddleware(),
-	});
-	const result = streamText({
-		model,
-		messages: await convertToModelMessages(messages),
-	});
-
-	return createUIMessageStreamResponse({
-		stream: toUIMessageStream({ stream: result.stream }),
-	});
+  const { messages }: { messages: UIMessage[] } = await request.json();
+  {{> aiStream signal="request.signal"}}
 };
 `],
   ["examples/ai/fullstack/tanstack-start/src/routes/api/ai/$.ts.hbs", `import { createFileRoute } from "@tanstack/react-router";
-import { google } from "@ai-sdk/google";
-import { createUIMessageStreamResponse, streamText, toUIMessageStream, type UIMessage, convertToModelMessages, wrapLanguageModel } from "ai";
-import { devToolsMiddleware } from "@ai-sdk/devtools";
+{{> aiImports}}
 
 export const Route = createFileRoute("/api/ai/$")({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        try {
-          const { messages }: { messages: UIMessage[] } = await request.json();
-
-          const model = wrapLanguageModel({
-            model: google("gemini-2.5-flash"),
-            middleware: devToolsMiddleware(),
-          });
-          const result = streamText({
-            model,
-            messages: await convertToModelMessages(messages),
-          });
-
-          return createUIMessageStreamResponse({
-            stream: toUIMessageStream({ stream: result.stream }),
-          });
-        } catch (error) {
-          console.error("AI API error:", error);
-          return new Response(
-            JSON.stringify({ error: "Failed to process AI request" }),
-            {
-              status: 500,
-              headers: { "Content-Type": "application/json" },
-            },
-          );
-        }
+        const { messages }: { messages: UIMessage[] } = await request.json();
+        {{> aiStream signal="request.signal"}}
       },
     },
   },
@@ -22961,15 +23513,18 @@ function RouteComponent() {
 
 		{#each chat.messages as message (message.id)}
 			<div
-				class="p-3 rounded-lg w-fit max-w-[85%] text-sm md:text-base"
-				class:ml-auto={message.role === "user"}
-				class:bg-primary={message.role === "user"}
-				class:bg-secondary={message.role === "assistant"}
+				class={[
+					"p-3 rounded-lg w-fit max-w-[85%] text-sm md:text-base",
+					message.role === "user" && "ml-auto bg-primary",
+					message.role === "assistant" && "bg-secondary",
+				]}
 			>
 				<p
-					class="mb-1 text-sm font-semibold"
-					class:text-indigo-600={message.role === "user"}
-					class:text-neutral-400={message.role === "assistant"}
+					class={[
+						"mb-1 text-sm font-semibold",
+						message.role === "user" && "text-indigo-600",
+						message.role === "assistant" && "text-neutral-400",
+					]}
 				>
 					{message.role === "user" ? "You" : "AI Assistant"}
 				</p>
@@ -26561,7 +27116,7 @@ export default defineConfig({
     "astro": "astro"
   },
   "dependencies": {
-    "astro": "^7.5.2"
+    "astro": "^7.5.3"
   },
   "devDependencies": {
 		"@astrojs/check": "^0.9.12",
@@ -27935,6 +28490,7 @@ const { withVarlockMetroConfig } = require("@varlock/expo-integration/metro-conf
 const { getDefaultConfig } = require("expo/metro-config");
 
 const config = getDefaultConfig(__dirname);
+{{> convexAuthMetro}}
 {{#if (or (eq webDeploy "cloudflare") (eq serverDeploy "cloudflare"))}}
 // Alchemy writes runtime state here; block it to avoid Metro refresh loops.
 const blockList = config.resolver.blockList ?? [];
@@ -27961,23 +28517,23 @@ module.exports = {{#if (includes addons "varlock")}}withVarlockMetroConfig(confi
     "check-types": "{{#if (and (eq api "orpc") (ne backend "convex") (ne backend "none"))}}tsc -b ../../packages/api && {{/if}}tsc --noEmit"
   },
   "dependencies": {
-    "@expo/ui": "~58.1.2",
+    "@expo/ui": "~58.2.1",
     "@expo/vector-icons": "^15.1.1",
-    "@tanstack/react-query": "^5.108.7",
+    "@tanstack/react-query": "^5.108.10",
     {{#if (includes examples "ai")}}
     "@stardazed/streams-text-encoding": "^1.0.2",
-    "@ungap/structured-clone": "^1.4.0",
+    "@ungap/structured-clone": "^1.4.1",
     {{/if}}
-    "expo": "~58.1.3",
+    "expo": "~58.1.5",
     "expo-constants": "~58.0.16",
     "expo-dev-client": "~58.0.23",
     "expo-crypto": "~58.0.9",
     "expo-font": "~58.0.12",
-    "expo-linking": "~58.0.17",
+    "expo-linking": "~58.0.18",
     "expo-network": "~58.0.6",
-    "expo-router": "~58.1.0",
+    "expo-router": "~58.1.2",
     "expo-secure-store": "~58.0.4",
-    "expo-splash-screen": "~58.0.15",
+    "expo-splash-screen": "~58.0.16",
     "expo-status-bar": "~58.0.6",
     "expo-system-ui": "~58.0.7",
     "expo-web-browser": "~58.1.0",
@@ -27989,7 +28545,7 @@ module.exports = {{#if (includes addons "varlock")}}withVarlockMetroConfig(confi
     "react-native-safe-area-context": "~5.11.1",
     "react-native-screens": "~4.31.0",
     "react-native-web": "~0.21.4",
-    "react-native-worklets": "0.13.0"
+    "react-native-worklets": "0.13.3"
   },
   "devDependencies": {
     "@types/react": "~19.3.4",
@@ -29326,6 +29882,7 @@ const { withVarlockMetroConfig } = require("@varlock/expo-integration/metro-conf
 const { getDefaultConfig } = require("expo/metro-config");
 
 const config = getDefaultConfig(__dirname);
+{{> convexAuthMetro}}
 {{#if (or (eq webDeploy "cloudflare") (eq serverDeploy "cloudflare"))}}
 // Alchemy writes runtime state here; block it to avoid Metro refresh loops.
 const blockList = config.resolver.blockList ?? [];
@@ -29355,18 +29912,18 @@ module.exports = {{#if (includes addons "varlock")}}withVarlockMetroConfig(confi
     "@expo/vector-icons": "^15.1.1",
     {{#if (includes examples "ai")}}
     "@stardazed/streams-text-encoding": "^1.0.2",
-    "@ungap/structured-clone": "^1.4.0",
+    "@ungap/structured-clone": "^1.4.1",
     {{/if}}
-    "expo": "~58.1.3",
+    "expo": "~58.1.5",
     "expo-constants": "~58.0.16",
     "expo-crypto": "~58.0.9",
     "expo-dev-client": "~58.0.23",
     "expo-font": "~58.0.12",
-    "expo-linking": "~58.0.17",
+    "expo-linking": "~58.0.18",
     "expo-network": "~58.0.6",
-    "expo-router": "~58.1.0",
+    "expo-router": "~58.1.2",
     "expo-secure-store": "~58.0.4",
-    "expo-splash-screen": "~58.0.15",
+    "expo-splash-screen": "~58.0.16",
     "expo-status-bar": "~58.0.6",
     "expo-system-ui": "~58.0.7",
     "expo-web-browser": "~58.1.0",
@@ -29380,11 +29937,11 @@ module.exports = {{#if (includes addons "varlock")}}withVarlockMetroConfig(confi
     "react-native-screens": "~4.31.0",
     "react-native-unistyles": "^3.9.1",
     "react-native-web": "~0.21.4",
-    "react-native-worklets": "0.13.0"
+    "react-native-worklets": "0.13.3"
   },
   "devDependencies": {
-    "ajv": "^8.20.0",
-    "@babel/core": "^7.29.19",
+    "ajv": "^8.21.0",
+    "@babel/core": "^7.29.21",
     "@types/react": "~19.3.4",
     "typescript": "~6.0.3"
   }
@@ -30519,6 +31076,7 @@ const { wrapWithReanimatedMetroConfig } = require("react-native-reanimated/metro
 
 /** @type {import('expo/metro-config').MetroConfig} */
 const config = getDefaultConfig(__dirname);
+{{> convexAuthMetro}}
 {{#if (or (eq webDeploy "cloudflare") (eq serverDeploy "cloudflare"))}}
 // Alchemy writes runtime state here; block it to avoid Metro refresh loops.
 const blockList = config.resolver.blockList ?? [];
@@ -30556,18 +31114,18 @@ module.exports = {{#if (includes addons "varlock")}}withVarlockMetroConfig(uniwi
     "@expo/vector-icons": "^15.1.1",
     {{#if (includes examples "ai")}}
     "@stardazed/streams-text-encoding": "^1.0.2",
-    "@ungap/structured-clone": "^1.4.0",
+    "@ungap/structured-clone": "^1.4.1",
     {{/if}}
-    "expo": "~58.1.3",
+    "expo": "~58.1.5",
     "expo-constants": "~58.0.16",
     "expo-dev-client": "~58.0.23",
     "expo-font": "~58.0.12",
     "expo-haptics": "~58.0.8",
-    "expo-linking": "~58.0.17",
+    "expo-linking": "~58.0.18",
     "expo-network": "~58.0.6",
-    "expo-router": "~58.1.0",
+    "expo-router": "~58.1.2",
     "expo-secure-store": "~58.0.4",
-    "expo-splash-screen": "~58.0.15",
+    "expo-splash-screen": "~58.0.16",
     "expo-status-bar": "~58.0.6",
     "expo-system-ui": "~58.0.7",
     "expo-web-browser": "~58.1.0",
@@ -30582,9 +31140,9 @@ module.exports = {{#if (includes addons "varlock")}}withVarlockMetroConfig(uniwi
     "react-native-screens": "~4.31.0",
     "react-native-svg": "15.16.0",
     "react-native-web": "~0.21.4",
-    "react-native-worklets": "0.13.0",
+    "react-native-worklets": "0.13.3",
     "tailwind-merge": "^3.7.3",
-    "tailwind-variants": "^4.1.0",
+    "tailwind-variants": "^4.2.1",
     "tailwindcss": "^4.3.5",
     "uniwind": "^1.14.1"
   },
@@ -31012,15 +31570,15 @@ export default defineNuxtConfig({
     "postinstall": "nuxt prepare"
   },
   "dependencies": {
-    "@nuxt/ui": "^4.13.2",
+    "@nuxt/ui": "^4.13.3",
     "nuxt": "^4.7.1",
-    "vue": "^3.5.47",
-    "vue-router": "^5.7.1"
+    "vue": "^3.5.48",
+    "vue-router": "^5.7.7"
   },
   "devDependencies": {
     "tailwindcss": "^4.3.5",
-    "@iconify-json/lucide": "^1.2.166",
-    "vue-tsc": "^3.4.1"
+    "@iconify-json/lucide": "^1.2.169",
+    "vue-tsc": "^3.4.5"
   },
   "engines": {
     "node": "^22.22.3 || ^24.15.0 || >=26.0.0"
@@ -31115,8 +31673,8 @@ export default {{#if (and (includes addons "varlock") (ne webDeploy "cloudflare"
   "dependencies": {
     "@{{projectName}}/ui": "{{#if (eq packageManager "npm")}}*{{else}}workspace:*{{/if}}",
     "@swc/helpers": "^0.5.24",
-    "lucide-react": "^1.92.0",
-    "next": "^16.5.2",
+    "lucide-react": "^1.96.0",
+    "next": "^16.5.3",
     "next-themes": "^0.4.6",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
@@ -31532,25 +32090,25 @@ export function ThemeProvider({
   },
   "dependencies": {
     "@{{projectName}}/ui": "{{#if (eq packageManager "npm")}}*{{else}}workspace:*{{/if}}",
-    "@react-router/fs-routes": "^8.5.4",
-    "@react-router/node": "^8.5.4",
-    "@react-router/serve": "^8.5.4",
-    "isbot": "^5.2.5",
-    "lucide-react": "^1.92.0",
+    "@react-router/fs-routes": "^8.5.5",
+    "@react-router/node": "^8.5.5",
+    "@react-router/serve": "^8.5.5",
+    "isbot": "^5.2.8",
+    "lucide-react": "^1.96.0",
     "next-themes": "^0.4.6",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "react-router": "^8.5.4",
+    "react-router": "^8.5.5",
     "sonner": "^2.0.8"
   },
   "devDependencies": {
-    "@react-router/dev": "^8.5.4",
+    "@react-router/dev": "^8.5.5",
     "@tailwindcss/vite": "^4.3.5",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "tailwindcss": "^4.3.5",
-    "vite": "^8.4.4"
+    "vite": "^8.4.6"
   }
 }
 `],
@@ -32108,23 +32666,23 @@ export default defineConfig({{#if (and (eq webDeploy "vercel") (not (or (include
 	"dependencies": {
         "@{{projectName}}/ui": "{{#if (eq packageManager "npm")}}*{{else}}workspace:*{{/if}}",
 		"@tailwindcss/vite": "^4.3.5",
-		"@tanstack/react-router": "^1.171.0",
-		"lucide-react": "^1.92.0",
+		"@tanstack/react-router": "^1.172.1",
+		"lucide-react": "^1.96.0",
         "next-themes": "^0.4.6",
 		"react": "^19.3.1",
 		"react-dom": "^19.3.1",
         "sonner": "^2.0.8"
 	},
 	"devDependencies": {
-		"@tanstack/react-router-devtools": "^1.167.5",
-		"@tanstack/router-plugin": "^1.170.1",
+		"@tanstack/react-router-devtools": "^1.167.7",
+		"@tanstack/router-plugin": "^1.170.3",
 		"@types/node": "^26.6.12",
 		"@types/react": "^19.3.4",
 		"@types/react-dom": "^19.3.0",
-		"@vitejs/plugin-react": "^6.3.1",
+		"@vitejs/plugin-react": "^6.4.0",
 		"postcss": "^8.5.35",
 		"tailwindcss": "^4.3.5",
-		"vite": "^8.4.4"
+		"vite": "^8.4.6"
 	}
 }
 `],
@@ -32561,10 +33119,10 @@ export default defineConfig({
   "dependencies": {
     "@{{projectName}}/ui": "{{#if (eq packageManager "npm")}}*{{else}}workspace:*{{/if}}",
     "@tailwindcss/vite": "^4.3.5",
-    "@tanstack/react-query": "^5.108.7",
-    "@tanstack/react-router": "^1.171.0",
-    "@tanstack/react-start": "^1.170.1",
-    "lucide-react": "^1.92.0",
+    "@tanstack/react-query": "^5.108.10",
+    "@tanstack/react-router": "^1.172.1",
+    "@tanstack/react-start": "^1.170.3",
+    "lucide-react": "^1.96.0",
     "next-themes": "^0.4.6",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
@@ -32572,14 +33130,14 @@ export default defineConfig({
     "tailwindcss": "^4.3.5"
   },
   "devDependencies": {
-    "@tanstack/react-router-devtools": "^1.167.5",
+    "@tanstack/react-router-devtools": "^1.167.7",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/react": "^16.3.3",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
-    "@vitejs/plugin-react": "^6.3.1",
+    "@vitejs/plugin-react": "^6.4.0",
     "jsdom": "^31.3.0",
-    "vite": "^8.4.4",
+    "vite": "^8.4.6",
     "web-vitals": "^6.2.3"
   }
 }
@@ -33136,7 +33694,7 @@ import { varlockVitePlugin } from "@varlock/vite-integration";
 {{/if}}
 import { defineConfig } from "{{#if (includes addons "vite-plus")}}vite-plus{{else}}vite{{/if}}";
 import { tanstackStart } from "@tanstack/react-start/plugin/vite";
-{{#if (or (eq webDeploy "docker") (eq webDeploy "vercel") (and (eq webDeploy "prisma") (not (usesPrismaWebsite this))) (and (ne webDeploy "cloudflare") (ne webDeploy "prisma") (includes addons "axiom")))}}
+{{#if (or (eq webDeploy "docker") (eq webDeploy "vercel") (and (eq webDeploy "prisma") (not (usesPrismaWebsite this))) (and (ne webDeploy "cloudflare") (ne webDeploy "prisma") (or (includes addons "axiom") (includes addons "evlog"))))}}
 import { nitro } from "nitro/vite";
 {{/if}}
 import tailwindcss from "@tailwindcss/vite";
@@ -33189,7 +33747,7 @@ export default defineConfig({
         },
       },
 {{/if}}),
-{{#if (or (eq webDeploy "docker") (eq webDeploy "vercel") (and (eq webDeploy "prisma") (not (usesPrismaWebsite this))) (and (ne webDeploy "cloudflare") (ne webDeploy "prisma") (includes addons "axiom")))}}
+{{#if (or (eq webDeploy "docker") (eq webDeploy "vercel") (and (eq webDeploy "prisma") (not (usesPrismaWebsite this))) (and (ne webDeploy "cloudflare") (ne webDeploy "prisma") (or (includes addons "axiom") (includes addons "evlog"))))}}
     nitro({{#if (eq webDeploy "docker")}}{ preset: "{{#if (eq runtime "bun")}}bun{{else}}node-server{{/if}}" }{{/if}}),
 {{/if}}
     viteReact(),
@@ -33414,16 +33972,16 @@ dist
   "dependencies": {
     "@solidjs/meta": "^2.0.0",
     "@solidjs/router": "^2.0.1",
-    "@solidjs/web": "^2.0.5",
-    "solid-js": "^2.0.5"
+    "@solidjs/web": "^2.0.6",
+    "solid-js": "^2.0.6"
   },
   "devDependencies": {
     "@solidjs/vite-plugin": "^3.0.1",
     "@tailwindcss/vite": "^4.3.5",
     "filesystem-routing": "0.5.0",
     "tailwindcss": "^4.3.5",
-    "vite": "^8.4.4"{{#unless (eq webDeploy "cloudflare")}},
-    "nitro": "3.0.261211-rc"{{/unless}}
+    "vite": "^8.4.6"{{#unless (eq webDeploy "cloudflare")}},
+    "nitro": "3.0.26122300"{{/unless}}
   },
   "engines": {
     "node": ">=24"
@@ -33803,17 +34361,17 @@ vite.config.ts.timestamp-*
 	},
 	"devDependencies": {
 		{{#if (or (includes addons "electrobun") (includes addons "tauri"))}}
-		"@sveltejs/adapter-static": "^4.0.1",
+		"@sveltejs/adapter-static": "^4.0.2",
 		{{else if (eq webDeploy "none")}}
 		"@sveltejs/adapter-auto": "^10.0.0",
 		{{/if}}
-		"@sveltejs/kit": "^3.5.3",
-		"@sveltejs/vite-plugin-svelte": "^7.3.3",
+		"@sveltejs/kit": "^3.7.0",
+		"@sveltejs/vite-plugin-svelte": "^7.4.0",
 		"@tailwindcss/vite": "^4.3.5",
-		"svelte": "^5.61.1",
-		"svelte-check": "^4.8.1",
+		"svelte": "^5.63.0",
+		"svelte-check": "^4.8.2",
 		"tailwindcss": "^4.3.5",
-		"vite": "^8.4.4"
+		"vite": "^8.4.6"
 	},
 	"dependencies": {}
 }
@@ -34216,12 +34774,12 @@ export default defineConfig({
     "./postcss.config": "./postcss.config.mjs"
   },
   "dependencies": {
-    "@base-ui/react": "^1.9.0",
+    "@base-ui/react": "^1.10.0",
     "@shadcn/react": "^0.3.1",
     "shadcn": "^4.24.1",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",
-    "lucide-react": "^1.92.0",
+    "lucide-react": "^1.96.0",
     "next-themes": "^0.4.6",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
@@ -35956,6 +36514,1816 @@ export { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider }
   "exclude": ["node_modules"]
 }
 `],
+  ["payments/autumn/fullstack/next/src/app/api/payments/autumn/route.ts.hbs", `{{#if (or (eq runtime "workers") (eq serverDeploy "cloudflare") (and (eq backend "self") (eq webDeploy "cloudflare")))}}
+import { createAuth } from "@{{projectName}}/auth";
+{{else}}
+import { auth } from "@{{projectName}}/auth";
+{{/if}}
+import {
+	createAutumnCheckoutUrl,
+	createAutumnPortalUrl,
+	getAutumnPaymentState,
+} from "@{{projectName}}/auth/lib/payments";
+
+export async function POST(request: Request) {
+{{#if (or (eq runtime "workers") (eq serverDeploy "cloudflare") (and (eq backend "self") (eq webDeploy "cloudflare")))}}
+	const auth = await createAuth();
+{{/if}}
+	const session = await auth.api.getSession({ headers: request.headers });
+	if (!session?.user) {
+		return Response.json({ error: "Unauthorized" }, { status: 401 });
+	}
+
+	const body = (await request.json().catch(() => ({}))) as {
+		action?: "state" | "checkout" | "portal";
+		planId?: string;
+	};
+	if (body.action === "checkout") {
+		const url = await createAutumnCheckoutUrl({
+			userId: session.user.id,
+			planId: body.planId ?? "pro",
+			successUrl: new URL("/success", request.url).toString(),
+		});
+		return Response.json({ url });
+	}
+	if (body.action === "portal") {
+		const url = await createAutumnPortalUrl({
+			userId: session.user.id,
+			returnUrl: new URL("/dashboard", request.url).toString(),
+		});
+		return Response.json({ url });
+	}
+	return Response.json(await getAutumnPaymentState(session.user.id));
+}
+`],
+  ["payments/autumn/fullstack/tanstack-start/src/routes/api/payments/autumn.ts.hbs", `{{#if (eq backend "self")}}
+{{#if (or (eq runtime "workers") (eq serverDeploy "cloudflare") (and (eq backend "self") (eq webDeploy "cloudflare")))}}
+import { createAuth } from '@{{projectName}}/auth'
+{{else}}
+import { auth } from '@{{projectName}}/auth'
+{{/if}}
+{{else}}
+import { createAuth } from '@{{projectName}}/auth'
+{{/if}}
+import { createAutumnCheckoutUrl, createAutumnPortalUrl, getAutumnPaymentState } from '@{{projectName}}/auth/lib/payments'
+import { createFileRoute } from '@tanstack/react-router'
+
+export const Route = createFileRoute('/api/payments/autumn')({
+  server: {
+    handlers: {
+      POST: async ({ request }) => {
+        {{#if (or (eq runtime "workers") (eq serverDeploy "cloudflare") (and (eq backend "self") (eq webDeploy "cloudflare")))}}
+        const auth = await createAuth()
+        {{/if}}
+        const session = await auth.api.getSession({ headers: request.headers })
+        if (!session?.user) {
+          return Response.json({ error: 'Unauthorized' }, { status: 401 })
+        }
+
+        const body = (await request.json().catch(() => ({}))) as {
+          action?: 'state' | 'checkout' | 'portal'
+          planId?: string
+        }
+        if (body.action === 'checkout') {
+          const url = await createAutumnCheckoutUrl({
+            userId: session.user.id,
+            planId: body.planId ?? 'pro',
+            successUrl: new URL('/success', request.url).toString(),
+          })
+          return Response.json({ url })
+        }
+        if (body.action === 'portal') {
+          const url = await createAutumnPortalUrl({
+            userId: session.user.id,
+            returnUrl: new URL('/dashboard', request.url).toString(),
+          })
+          return Response.json({ url })
+        }
+        return Response.json(await getAutumnPaymentState(session.user.id))
+      },
+    },
+  },
+})
+`],
+  ["payments/autumn/server/base/src/lib/payments.ts.hbs", `import { Autumn } from "autumn-js";
+
+function getAutumnClient(): Autumn {
+  const secretKey = process.env.AUTUMN_SECRET_KEY;
+  if (!secretKey) {
+    throw new Error("AUTUMN_SECRET_KEY is not set");
+  }
+  return new Autumn({ secretKey });
+}
+
+export async function getAutumnPaymentState(userId: string): Promise<{
+  isActive: boolean;
+  planLabel: string;
+}> {
+  const customer = await getAutumnClient().customers.getOrCreate({ customerId: userId });
+  const isActive = customer.subscriptions.some((subscription) => subscription.status === "active");
+  return { isActive, planLabel: isActive ? "Pro" : "Free" };
+}
+
+export async function createAutumnCheckoutUrl(params: {
+  userId: string;
+  planId: string;
+  successUrl: string;
+}): Promise<string | null> {
+  const autumn = getAutumnClient();
+  await autumn.customers.getOrCreate({ customerId: params.userId });
+  const result = await autumn.billing.attach({
+    customerId: params.userId,
+    planId: params.planId,
+    successUrl: params.successUrl,
+  });
+  return result.paymentUrl ?? null;
+}
+
+export async function createAutumnPortalUrl(params: {
+  userId: string;
+  returnUrl: string;
+}): Promise<string> {
+  const result = await getAutumnClient().billing.openCustomerPortal({
+    customerId: params.userId,
+    returnUrl: params.returnUrl,
+  });
+  return result.url;
+}
+`],
+  ["payments/autumn/web/react/base/src/lib/payments.ts.hbs", `import { useEffect, useState } from "react";
+{{#if (ne backend "self")}}
+{{#unless (includes frontend "next")}}
+import { ENV } from "../env{{#if (eq webDeploy "cloudflare")}}.public{{/if}}";
+{{/unless}}
+{{/if}}
+
+const PRO_PLAN_ID = "pro";
+
+{{#if (eq backend "self")}}
+const AUTUMN_URL = "/api/payments/autumn";
+{{else if (includes frontend "next")}}
+const AUTUMN_URL = \`\${process.env.NEXT_PUBLIC_SERVER_URL!}/api/payments/autumn\`;
+{{else}}
+const AUTUMN_URL = \`\${ENV.VITE_SERVER_URL.replace(/\\/$/, "")}/api/payments/autumn\`;
+{{/if}}
+
+export interface PaymentState {
+  isActive: boolean;
+  planLabel: string;
+}
+
+export function usePayment(): {
+  state: PaymentState;
+  isLoading: boolean;
+  checkout: () => Promise<void>;
+  portal: () => Promise<void>;
+} {
+  const [isActive, setIsActive] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function load() {
+      const response = await fetch(AUTUMN_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ action: "state" }),
+      });
+      if (cancelled) return;
+      if (response.ok) {
+        const data = (await response.json()) as { isActive?: boolean };
+        if (!cancelled) setIsActive(Boolean(data.isActive));
+      }
+      if (!cancelled) setIsLoading(false);
+    }
+
+    void load();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const runAction = async (action: "checkout" | "portal") => {
+    const response = await fetch(AUTUMN_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "include",
+      body: JSON.stringify(action === "checkout" ? { action, planId: PRO_PLAN_ID } : { action }),
+    });
+    if (!response.ok) return;
+    const data = (await response.json()) as { url?: string | null };
+    if (data.url) {
+      window.location.href = data.url;
+    }
+  };
+
+  const checkout = async (): Promise<void> => {
+    await runAction("checkout");
+  };
+
+  const portal = async (): Promise<void> => {
+    await runAction("portal");
+  };
+
+  return {
+    state: { isActive, planLabel: isActive ? "Pro" : "Free" },
+    isLoading,
+    checkout,
+    portal,
+  };
+}
+`],
+  ["payments/chargebee/server/base/src/lib/payments.ts.hbs", `import Chargebee from "chargebee";
+
+export function createChargebeeClient(config: { CHARGEBEE_API_KEY: string; CHARGEBEE_SITE: string }) {
+  return new Chargebee({
+    apiKey: config.CHARGEBEE_API_KEY,
+    site: config.CHARGEBEE_SITE,
+  });
+}
+`],
+  ["payments/chargebee/web/astro/src/lib/payments.ts.hbs", `import { authClient } from "./auth-client";
+
+const PRO_ITEM_PRICE_ID = "pro-USD-Monthly";
+const ACTIVE_STATUSES = ["active", "in_trial", "non_renewing"];
+
+export interface PaymentState {
+  isActive: boolean;
+  planLabel: string;
+}
+
+export async function getPaymentState(): Promise<PaymentState> {
+  const { data, error } = await authClient.subscription.list();
+  const isActive =
+    !error && (data ?? []).some((subscription: { status: string }) => ACTIVE_STATUSES.includes(subscription.status));
+  return { isActive, planLabel: isActive ? "Pro" : "Free" };
+}
+
+export async function checkout(): Promise<void> {
+  const { data, error } = await authClient.subscription.create({
+    itemPriceId: PRO_ITEM_PRICE_ID,
+    successUrl: "/success",
+    cancelUrl: "/dashboard",
+  });
+  if (error || !data?.url) return;
+  window.location.href = data.url;
+}
+
+export async function portal(): Promise<void> {
+  const { data, error } = await authClient.subscription.portal({ returnUrl: "/dashboard" });
+  if (error || !data?.url) return;
+  window.location.href = data.url;
+}
+`],
+  ["payments/chargebee/web/nuxt/app/lib/payments.ts.hbs", `import type { ComputedRef, Ref } from "vue";
+
+const PRO_ITEM_PRICE_ID = "pro-USD-Monthly";
+const ACTIVE_STATUSES = ["active", "in_trial", "non_renewing"];
+
+export interface PaymentState {
+  isActive: boolean;
+  planLabel: string;
+}
+
+export function usePayment(): {
+  state: ComputedRef<PaymentState>;
+  isLoading: Ref<boolean>;
+  checkout: () => Promise<void>;
+  portal: () => Promise<void>;
+} {
+  const { $authClient } = useNuxtApp();
+  const isActive = ref(false);
+  const isLoading = ref(true);
+
+  onMounted(async () => {
+    const { data, error } = await $authClient.subscription.list();
+    isActive.value =
+      !error &&
+      (data ?? []).some((subscription: { status: string }) => ACTIVE_STATUSES.includes(subscription.status));
+    isLoading.value = false;
+  });
+
+  const checkout = async () => {
+    const { data, error } = await $authClient.subscription.create({
+      itemPriceId: PRO_ITEM_PRICE_ID,
+      successUrl: "/success",
+      cancelUrl: "/dashboard",
+    });
+    if (error || !data?.url) return;
+    window.location.href = data.url;
+  };
+
+  const portal = async () => {
+    const { data, error } = await $authClient.subscription.portal({ returnUrl: "/dashboard" });
+    if (error || !data?.url) return;
+    window.location.href = data.url;
+  };
+
+  const state = computed<PaymentState>(() => ({
+    isActive: isActive.value,
+    planLabel: isActive.value ? "Pro" : "Free",
+  }));
+
+  return { state, isLoading, checkout, portal };
+}
+`],
+  ["payments/chargebee/web/react/base/src/lib/payments.ts.hbs", `import { useEffect, useState } from "react";
+import { authClient } from "@/lib/auth-client";
+
+const PRO_ITEM_PRICE_ID = "pro-USD-Monthly";
+const ACTIVE_STATUSES = ["active", "in_trial", "non_renewing"];
+
+export interface PaymentState {
+  isActive: boolean;
+  planLabel: string;
+}
+
+export function usePayment(): {
+  state: PaymentState;
+  isLoading: boolean;
+  checkout: () => Promise<void>;
+  portal: () => Promise<void>;
+} {
+  const [isActive, setIsActive] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function load() {
+      const { data, error } = await authClient.subscription.list();
+      if (cancelled) return;
+      setIsActive(
+        !error &&
+          (data ?? []).some((subscription: { status: string }) => ACTIVE_STATUSES.includes(subscription.status)),
+      );
+      setIsLoading(false);
+    }
+
+    void load();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const checkout = async () => {
+    const { data, error } = await authClient.subscription.create({
+      itemPriceId: PRO_ITEM_PRICE_ID,
+      successUrl: "/success",
+      cancelUrl: "/dashboard",
+    });
+    if (error || !data?.url) return;
+    window.location.href = data.url;
+  };
+
+  const portal = async () => {
+    const { data, error } = await authClient.subscription.portal({ returnUrl: "/dashboard" });
+    if (error || !data?.url) return;
+    window.location.href = data.url;
+  };
+
+  return {
+    state: { isActive, planLabel: isActive ? "Pro" : "Free" },
+    isLoading,
+    checkout,
+    portal,
+  };
+}
+`],
+  ["payments/chargebee/web/solid/src/lib/payments.ts.hbs", `import { createMemo, createSignal, onMount, type Accessor } from "solid-js";
+import { authClient } from "~/lib/auth-client";
+
+const PRO_ITEM_PRICE_ID = "pro-USD-Monthly";
+const ACTIVE_STATUSES = ["active", "in_trial", "non_renewing"];
+
+export interface PaymentState {
+  isActive: boolean;
+  planLabel: string;
+}
+
+export function usePayment(): {
+  state: Accessor<PaymentState>;
+  isLoading: Accessor<boolean>;
+  checkout: () => Promise<void>;
+  portal: () => Promise<void>;
+} {
+  const [isActive, setIsActive] = createSignal(false);
+  const [isLoading, setIsLoading] = createSignal(true);
+
+  onMount(async () => {
+    const { data, error } = await authClient.subscription.list();
+    setIsActive(
+      !error &&
+        (data ?? []).some((subscription: { status: string }) => ACTIVE_STATUSES.includes(subscription.status)),
+    );
+    setIsLoading(false);
+  });
+
+  const state = createMemo<PaymentState>(() => ({
+    isActive: isActive(),
+    planLabel: isActive() ? "Pro" : "Free",
+  }));
+
+  const checkout = async (): Promise<void> => {
+    const { data, error } = await authClient.subscription.create({
+      itemPriceId: PRO_ITEM_PRICE_ID,
+      successUrl: "/success",
+      cancelUrl: "/dashboard",
+    });
+    if (error || !data?.url) return;
+    window.location.href = data.url;
+  };
+
+  const portal = async (): Promise<void> => {
+    const { data, error } = await authClient.subscription.portal({ returnUrl: "/dashboard" });
+    if (error || !data?.url) return;
+    window.location.href = data.url;
+  };
+
+  return { state, isLoading, checkout, portal };
+}
+`],
+  ["payments/chargebee/web/svelte/src/lib/payments.ts.hbs", `import { derived, writable, type Readable } from "svelte/store";
+import { authClient } from "$lib/auth-client";
+
+const PRO_ITEM_PRICE_ID = "pro-USD-Monthly";
+const ACTIVE_STATUSES = ["active", "in_trial", "non_renewing"];
+
+export interface PaymentState {
+  isActive: boolean;
+  planLabel: string;
+}
+
+const isActive = writable(false);
+const isLoading = writable(true);
+
+const state = derived(isActive, ($isActive): PaymentState => ({
+  isActive: $isActive,
+  planLabel: $isActive ? "Pro" : "Free",
+}));
+
+let hasLoaded = false;
+
+function ensureLoaded(): void {
+  if (hasLoaded) return;
+  hasLoaded = true;
+
+  void authClient.subscription.list().then(({ data, error }) => {
+    isActive.set(
+      !error &&
+        (data ?? []).some((subscription: { status: string }) => ACTIVE_STATUSES.includes(subscription.status)),
+    );
+    isLoading.set(false);
+  });
+}
+
+async function checkout(): Promise<void> {
+  const { data, error } = await authClient.subscription.create({
+    itemPriceId: PRO_ITEM_PRICE_ID,
+    successUrl: "/success",
+    cancelUrl: "/dashboard",
+  });
+  if (error || !data?.url) return;
+  window.location.href = data.url;
+}
+
+async function portal(): Promise<void> {
+  const { data, error } = await authClient.subscription.portal({ returnUrl: "/dashboard" });
+  if (error || !data?.url) return;
+  window.location.href = data.url;
+}
+
+export function usePayment(): {
+  state: Readable<PaymentState>;
+  isLoading: Readable<boolean>;
+  checkout: () => Promise<void>;
+  portal: () => Promise<void>;
+} {
+  ensureLoaded();
+  return { state, isLoading, checkout, portal };
+}
+`],
+  ["payments/commet/fullstack/astro/src/pages/api/payments/commet/checkout.ts.hbs", `{{#if (or (eq runtime "workers") (eq serverDeploy "cloudflare") (and (eq backend "self") (eq webDeploy "cloudflare")))}}
+import { createAuth } from "@{{projectName}}/auth";
+{{else}}
+import { auth } from "@{{projectName}}/auth";
+{{/if}}
+import { createCommetCheckoutUrl } from "@{{projectName}}/auth/lib/payments";
+import type { APIRoute } from "astro";
+
+export const POST: APIRoute = async (ctx) => {
+{{#if (or (eq runtime "workers") (eq serverDeploy "cloudflare") (and (eq backend "self") (eq webDeploy "cloudflare")))}}
+  const authInstance = await createAuth();
+{{else}}
+  const authInstance = auth;
+{{/if}}
+  const session = await authInstance.api.getSession({ headers: ctx.request.headers });
+  if (!session?.user) {
+    return new Response(JSON.stringify({ error: "Unauthorized" }), {
+      status: 401,
+      headers: { "Content-Type": "application/json" },
+    });
+  }
+
+  let planCode = "pro";
+  try {
+    const body = (await ctx.request.json()) as { planCode?: string };
+    planCode = body.planCode ?? planCode;
+  } catch {
+    // No JSON body was provided; fall back to the default plan.
+  }
+
+  const successUrl = new URL("/success", ctx.request.url).toString();
+  const url = await createCommetCheckoutUrl({
+    userId: session.user.id,
+    planCode,
+    successUrl,
+  });
+  if (!url) {
+    return new Response(null, { status: 204 });
+  }
+  return new Response(JSON.stringify({ url }), {
+    status: 200,
+    headers: { "Content-Type": "application/json" },
+  });
+};
+`],
+  ["payments/commet/fullstack/next/src/app/api/payments/commet/checkout/route.ts.hbs", `{{#if (or (eq runtime "workers") (eq serverDeploy "cloudflare") (and (eq backend "self") (eq webDeploy "cloudflare")))}}
+import { createAuth } from "@{{projectName}}/auth";
+{{else}}
+import { auth } from "@{{projectName}}/auth";
+{{/if}}
+import { createCommetCheckoutUrl } from "@{{projectName}}/auth/lib/payments";
+
+export async function POST(request: Request) {
+{{#if (or (eq runtime "workers") (eq serverDeploy "cloudflare") (and (eq backend "self") (eq webDeploy "cloudflare")))}}
+	const auth = await createAuth();
+{{/if}}
+	const session = await auth.api.getSession({ headers: request.headers });
+	if (!session?.user) {
+		return Response.json({ error: "Unauthorized" }, { status: 401 });
+	}
+
+	let planCode = "pro";
+	try {
+		const body = (await request.json()) as { planCode?: string };
+		planCode = body.planCode ?? planCode;
+	} catch {
+		// No JSON body was provided; fall back to the default plan.
+	}
+
+	const successUrl = new URL("/success", request.url).toString();
+	const url = await createCommetCheckoutUrl({
+		userId: session.user.id,
+		planCode,
+		successUrl,
+	});
+	if (!url) {
+		return new Response(null, { status: 204 });
+	}
+	return Response.json({ url });
+}
+`],
+  ["payments/commet/fullstack/nuxt/server/api/payments/commet/checkout.post.ts.hbs", `{{#if (or (eq runtime "workers") (eq serverDeploy "cloudflare") (and (eq backend "self") (eq webDeploy "cloudflare")))}}
+import { createAuth } from "@{{projectName}}/auth";
+{{else}}
+import { auth } from "@{{projectName}}/auth";
+{{/if}}
+{{#if (eq webDeploy "cloudflare")}}
+import type { CloudflareEnv } from "../../../src/env.server";
+{{/if}}
+import { createCommetCheckoutUrl } from "@{{projectName}}/auth/lib/payments";
+
+export default defineEventHandler(async (event) => {
+{{#if (or (eq runtime "workers") (eq serverDeploy "cloudflare") (and (eq backend "self") (eq webDeploy "cloudflare")))}}
+  const auth = (await createAuth({{#if (eq webDeploy "cloudflare")}}(event.context.cloudflare as { env: CloudflareEnv }).env{{/if}}));
+{{/if}}
+  const session = await auth.api.getSession({ headers: toWebRequest(event).headers });
+  if (!session?.user) {
+    setResponseStatus(event, 401);
+    return { error: "Unauthorized" };
+  }
+
+  const body = await readBody<{ planCode?: string }>(event).catch(() => undefined);
+  const planCode = body?.planCode ?? "pro";
+  const successUrl = new URL("/success", toWebRequest(event).url).toString();
+  const url = await createCommetCheckoutUrl({
+    userId: session.user.id,
+    planCode,
+    successUrl,
+  });
+  if (!url) {
+    setResponseStatus(event, 204);
+    return null;
+  }
+  return { url };
+});
+`],
+  ["payments/commet/fullstack/solid/src/routes/api/payments/commet/checkout.ts.hbs", `{{#if (and (eq backend "self") (eq webDeploy "cloudflare"))}}
+import { createAuth } from "@{{projectName}}/auth";
+{{else}}
+import { auth } from "@{{projectName}}/auth";
+{{/if}}
+import { createCommetCheckoutUrl } from "@{{projectName}}/auth/lib/payments";
+import type { APIHandler } from "filesystem-routing/api";
+
+const handle: APIHandler = async ({ request }) => {
+{{#if (and (eq backend "self") (eq webDeploy "cloudflare"))}}
+	const authInstance = await createAuth();
+{{else}}
+	const authInstance = auth;
+{{/if}}
+	const session = await authInstance.api.getSession({ headers: request.headers });
+	if (!session?.user) {
+		return Response.json({ error: "Unauthorized" }, { status: 401 });
+	}
+
+	let planCode = "pro";
+	try {
+		const body = (await request.json()) as { planCode?: string };
+		planCode = body.planCode ?? planCode;
+	} catch {
+		// No JSON body was provided; fall back to the default plan.
+	}
+
+	const successUrl = new URL("/success", request.url).toString();
+	const url = await createCommetCheckoutUrl({
+		userId: session.user.id,
+		planCode,
+		successUrl,
+	});
+	if (!url) {
+		return new Response(null, { status: 204 });
+	}
+	return Response.json({ url });
+};
+
+export const POST = handle;
+`],
+  ["payments/commet/fullstack/svelte/src/routes/api/payments/commet/checkout/+server.ts.hbs", `{{#if (or (eq runtime "workers") (eq serverDeploy "cloudflare") (and (eq backend "self") (eq webDeploy "cloudflare")))}}
+import { createAuth } from "@{{projectName}}/auth";
+{{#if (and (eq backend "self") (eq webDeploy "cloudflare"))}}
+import { ENV } from "../../../../../env.server";
+{{/if}}
+{{else}}
+import { auth } from "@{{projectName}}/auth";
+{{/if}}
+import { createCommetCheckoutUrl } from "@{{projectName}}/auth/lib/payments";
+import { json } from "@sveltejs/kit";
+
+export async function POST({ request, platform }) {
+{{#if (or (eq runtime "workers") (eq serverDeploy "cloudflare") (and (eq backend "self") (eq webDeploy "cloudflare")))}}
+{{#if (and (eq backend "self") (eq webDeploy "cloudflare"))}}
+	const authInstance = await createAuth(platform?.env ?? ENV);
+{{else}}
+	const authInstance = await createAuth();
+{{/if}}
+{{else}}
+	const authInstance = auth;
+{{/if}}
+	const session = await authInstance.api.getSession({ headers: request.headers });
+	if (!session?.user) {
+		return json({ error: "Unauthorized" }, { status: 401 });
+	}
+
+	let planCode = "pro";
+	try {
+		const body = (await request.json()) as { planCode?: string };
+		planCode = body.planCode ?? planCode;
+	} catch {
+		// No JSON body was provided; fall back to the default plan.
+	}
+
+	const successUrl = new URL("/success", request.url).toString();
+	const url = await createCommetCheckoutUrl({
+		userId: session.user.id,
+		planCode,
+		successUrl,
+	});
+	if (!url) {
+		return new Response(null, { status: 204 });
+	}
+	return json({ url });
+}
+`],
+  ["payments/commet/fullstack/tanstack-start/src/routes/api/payments/commet/checkout.ts.hbs", `{{#if (or (eq runtime "workers") (eq serverDeploy "cloudflare") (and (eq backend "self") (eq webDeploy "cloudflare")))}}
+import { createAuth } from '@{{projectName}}/auth'
+{{else}}
+import { auth } from '@{{projectName}}/auth'
+{{/if}}
+import { createCommetCheckoutUrl } from '@{{projectName}}/auth/lib/payments'
+import { createFileRoute } from '@tanstack/react-router'
+
+export const Route = createFileRoute('/api/payments/commet/checkout')({
+  server: {
+    handlers: {
+      POST: async ({ request }) => {
+        {{#if (or (eq runtime "workers") (eq serverDeploy "cloudflare") (and (eq backend "self") (eq webDeploy "cloudflare")))}}
+        const auth = await createAuth()
+        {{/if}}
+        const session = await auth.api.getSession({ headers: request.headers })
+        if (!session?.user) {
+          return Response.json({ error: 'Unauthorized' }, { status: 401 })
+        }
+
+        let planCode = 'pro'
+        try {
+          const body = (await request.json()) as { planCode?: string }
+          planCode = body.planCode ?? planCode
+        } catch {
+          // No JSON body was provided; fall back to the default plan.
+        }
+
+        const successUrl = new URL('/success', request.url).toString()
+        const url = await createCommetCheckoutUrl({
+          userId: session.user.id,
+          planCode,
+          successUrl,
+        })
+        if (!url) {
+          return new Response(null, { status: 204 })
+        }
+        return Response.json({ url })
+      },
+    },
+  },
+})
+`],
+  ["payments/commet/server/base/src/lib/payments.ts.hbs", `import { Commet } from "@commet/node";
+
+export function createCommetClient(config: { COMMET_API_KEY: string }) {
+  return new Commet({ apiKey: config.COMMET_API_KEY });
+}
+
+let client: Commet | undefined;
+
+function getCommetClient(): Commet {
+  if (!client) {
+    const apiKey = process.env.COMMET_API_KEY;
+    if (!apiKey) {
+      throw new Error("COMMET_API_KEY is not set");
+    }
+    client = createCommetClient({ COMMET_API_KEY: apiKey });
+  }
+  return client;
+}
+
+export async function createCommetCheckoutUrl(params: {
+  userId: string;
+  planCode: string;
+  successUrl: string;
+}): Promise<string | null> {
+  const subscription = await getCommetClient().subscriptions.create({
+    customerId: params.userId,
+    planCode: params.planCode,
+    successUrl: params.successUrl,
+  });
+  return subscription.checkoutUrl ?? null;
+}
+`],
+  ["payments/commet/web/astro/src/lib/payments.ts.hbs", `{{#if (ne backend "self")}}
+import { ENV } from "../env{{#if (eq webDeploy "cloudflare")}}.public{{/if}}";
+{{/if}}
+import { authClient } from "./auth-client";
+
+const PRO_PLAN_CODE = "pro";
+const ACTIVE_STATUSES = ["active", "trialing"];
+
+{{#if (eq backend "self")}}
+const COMMET_CHECKOUT_URL = "/api/payments/commet/checkout";
+{{else}}
+const COMMET_CHECKOUT_URL = \`\${ENV.PUBLIC_SERVER_URL.replace(/\\/$/, "")}/api/payments/commet/checkout\`;
+{{/if}}
+
+export interface PaymentState {
+  isActive: boolean;
+  planLabel: string;
+}
+
+export async function getPaymentState(): Promise<PaymentState> {
+  const { data, error } = await authClient.subscription.get();
+  const isActive = !error && ACTIVE_STATUSES.includes(data?.status ?? "");
+  return { isActive, planLabel: isActive ? "Pro" : "Free" };
+}
+
+export async function checkout(): Promise<void> {
+  const response = await fetch(COMMET_CHECKOUT_URL, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ planCode: PRO_PLAN_CODE }),
+  });
+  if (response.status === 204 || !response.ok) return;
+  const data = (await response.json()) as { url?: string };
+  if (!data.url) return;
+  window.location.href = data.url;
+}
+
+export async function portal(): Promise<void> {
+  const { url } = await authClient.customer.portal();
+  if (!url) return;
+  window.location.href = url;
+}
+`],
+  ["payments/commet/web/nuxt/app/lib/payments.ts.hbs", `import type { ComputedRef, Ref } from "vue";
+
+const PRO_PLAN_CODE = "pro";
+const ACTIVE_STATUSES = ["active", "trialing"];
+
+export interface PaymentState {
+  isActive: boolean;
+  planLabel: string;
+}
+
+export function usePayment(): {
+  state: ComputedRef<PaymentState>;
+  isLoading: Ref<boolean>;
+  checkout: () => Promise<void>;
+  portal: () => Promise<void>;
+} {
+  const { $authClient } = useNuxtApp();
+{{#if (eq backend "self")}}
+  const serverUrl = "";
+{{else}}
+  const serverUrl = useRuntimeConfig().public.serverUrl;
+{{/if}}
+  const isActive = ref(false);
+  const isLoading = ref(true);
+
+  onMounted(async () => {
+    const { data, error } = await $authClient.subscription.get();
+    isActive.value = !error && ACTIVE_STATUSES.includes(data?.status ?? "");
+    isLoading.value = false;
+  });
+
+  const checkout = async () => {
+    const response = await fetch(\`\${serverUrl.replace(/\\/$/, "")}/api/payments/commet/checkout\`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ planCode: PRO_PLAN_CODE }),
+    });
+    if (response.status === 204 || !response.ok) return;
+    const data = (await response.json()) as { url?: string };
+    if (!data.url) return;
+    window.location.href = data.url;
+  };
+
+  const portal = async () => {
+    const { data, error } = await $authClient.customer.portal();
+    if (error || !data?.url) return;
+    window.location.href = data.url;
+  };
+
+  const state = computed<PaymentState>(() => ({
+    isActive: isActive.value,
+    planLabel: isActive.value ? "Pro" : "Free",
+  }));
+
+  return { state, isLoading, checkout, portal };
+}
+`],
+  ["payments/commet/web/react/base/src/lib/payments.ts.hbs", `import { useEffect, useState } from "react";
+{{#if (ne backend "self")}}
+{{#unless (includes frontend "next")}}
+import { ENV } from "../env{{#if (eq webDeploy "cloudflare")}}.public{{/if}}";
+{{/unless}}
+{{/if}}
+import { authClient } from "@/lib/auth-client";
+
+const PRO_PLAN_CODE = "pro";
+const ACTIVE_STATUSES = ["active", "trialing"];
+
+{{#if (eq backend "self")}}
+const COMMET_CHECKOUT_URL = "/api/payments/commet/checkout";
+{{else if (includes frontend "next")}}
+const COMMET_CHECKOUT_URL = \`\${process.env.NEXT_PUBLIC_SERVER_URL!}/api/payments/commet/checkout\`;
+{{else}}
+const COMMET_CHECKOUT_URL = \`\${ENV.VITE_SERVER_URL.replace(/\\/$/, "")}/api/payments/commet/checkout\`;
+{{/if}}
+
+export interface PaymentState {
+  isActive: boolean;
+  planLabel: string;
+}
+
+export function usePayment(): {
+  state: PaymentState;
+  isLoading: boolean;
+  checkout: () => Promise<void>;
+  portal: () => Promise<void>;
+} {
+  const [isActive, setIsActive] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function load() {
+      const { data, error } = await authClient.subscription.get();
+      if (cancelled) return;
+      setIsActive(!error && ACTIVE_STATUSES.includes(data?.status ?? ""));
+      setIsLoading(false);
+    }
+
+    void load();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const checkout = async () => {
+    const response = await fetch(COMMET_CHECKOUT_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ planCode: PRO_PLAN_CODE }),
+    });
+    if (response.status === 204 || !response.ok) return;
+    const data = (await response.json()) as { url?: string };
+    if (!data.url) return;
+    window.location.href = data.url;
+  };
+
+  const portal = async () => {
+    const { url } = await authClient.customer.portal();
+    if (!url) return;
+    window.location.href = url;
+  };
+
+  return {
+    state: { isActive, planLabel: isActive ? "Pro" : "Free" },
+    isLoading,
+    checkout,
+    portal,
+  };
+}
+`],
+  ["payments/commet/web/solid/src/lib/payments.ts.hbs", `{{#if (ne backend "self")}}
+import { ENV } from "../env{{#if (eq webDeploy "cloudflare")}}.public{{/if}}";
+{{/if}}
+import { createMemo, createSignal, onMount, type Accessor } from "solid-js";
+import { authClient } from "~/lib/auth-client";
+
+const PRO_PLAN_CODE = "pro";
+const ACTIVE_STATUSES = ["active", "trialing"];
+
+{{#if (eq backend "self")}}
+const COMMET_CHECKOUT_URL = "/api/payments/commet/checkout";
+{{else}}
+const COMMET_CHECKOUT_URL = \`\${ENV.VITE_SERVER_URL.replace(/\\/$/, "")}/api/payments/commet/checkout\`;
+{{/if}}
+
+export interface PaymentState {
+  isActive: boolean;
+  planLabel: string;
+}
+
+export function usePayment(): {
+  state: Accessor<PaymentState>;
+  isLoading: Accessor<boolean>;
+  checkout: () => Promise<void>;
+  portal: () => Promise<void>;
+} {
+  const [isActive, setIsActive] = createSignal(false);
+  const [isLoading, setIsLoading] = createSignal(true);
+
+  onMount(async () => {
+    const { data, error } = await authClient.subscription.get();
+    setIsActive(!error && ACTIVE_STATUSES.includes(data?.status ?? ""));
+    setIsLoading(false);
+  });
+
+  const state = createMemo<PaymentState>(() => ({
+    isActive: isActive(),
+    planLabel: isActive() ? "Pro" : "Free",
+  }));
+
+  const checkout = async (): Promise<void> => {
+    const response = await fetch(COMMET_CHECKOUT_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ planCode: PRO_PLAN_CODE }),
+    });
+    if (response.status === 204 || !response.ok) return;
+    const data = (await response.json()) as { url?: string };
+    if (!data.url) return;
+    window.location.href = data.url;
+  };
+
+  const portal = async (): Promise<void> => {
+    const { url } = await authClient.customer.portal();
+    if (!url) return;
+    window.location.href = url;
+  };
+
+  return { state, isLoading, checkout, portal };
+}
+`],
+  ["payments/commet/web/svelte/src/lib/payments.ts.hbs", `{{#if (ne backend "self")}}
+import { ENV } from "../env{{#if (eq webDeploy "cloudflare")}}.public{{else}}.generated{{/if}}";
+{{/if}}
+import { derived, writable, type Readable } from "svelte/store";
+import { authClient } from "$lib/auth-client";
+
+const PRO_PLAN_CODE = "pro";
+const ACTIVE_STATUSES = ["active", "trialing"];
+
+{{#if (eq backend "self")}}
+const COMMET_CHECKOUT_URL = "/api/payments/commet/checkout";
+{{else}}
+const COMMET_CHECKOUT_URL = \`\${ENV.PUBLIC_SERVER_URL.replace(/\\/$/, "")}/api/payments/commet/checkout\`;
+{{/if}}
+
+export interface PaymentState {
+  isActive: boolean;
+  planLabel: string;
+}
+
+const isActive = writable(false);
+const isLoading = writable(true);
+
+const state = derived(isActive, ($isActive): PaymentState => ({
+  isActive: $isActive,
+  planLabel: $isActive ? "Pro" : "Free",
+}));
+
+let hasLoaded = false;
+
+function ensureLoaded(): void {
+  if (hasLoaded) return;
+  hasLoaded = true;
+
+  void authClient.subscription.get().then(({ data, error }) => {
+    isActive.set(!error && ACTIVE_STATUSES.includes(data?.status ?? ""));
+    isLoading.set(false);
+  });
+}
+
+async function checkout(): Promise<void> {
+  const response = await fetch(COMMET_CHECKOUT_URL, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ planCode: PRO_PLAN_CODE }),
+  });
+  if (response.status === 204 || !response.ok) return;
+  const data = (await response.json()) as { url?: string };
+  if (!data.url) return;
+  window.location.href = data.url;
+}
+
+async function portal(): Promise<void> {
+  const { url } = await authClient.customer.portal();
+  if (!url) return;
+  window.location.href = url;
+}
+
+export function usePayment(): {
+  state: Readable<PaymentState>;
+  isLoading: Readable<boolean>;
+  checkout: () => Promise<void>;
+  portal: () => Promise<void>;
+} {
+  ensureLoaded();
+  return { state, isLoading, checkout, portal };
+}
+`],
+  ["payments/common/web/astro/src/pages/success.astro.hbs", `---
+const checkoutId = Astro.url.searchParams.get("checkout_id");
+---
+
+<div class="container mx-auto px-4 py-8">
+  <h1>Payment Successful!</h1>
+  {checkoutId ? <p>Checkout ID: {checkoutId}</p> : null}
+</div>
+`],
+  ["payments/common/web/nuxt/app/pages/success.vue.hbs", `<script setup lang="ts">
+const route = useRoute()
+const checkout_id = route.query.checkout_id as string
+</script>
+
+<template>
+  <div class="container mx-auto px-4 py-8">
+    <h1 class="text-2xl font-bold mb-4">Payment Successful!</h1>
+    <p v-if="checkout_id">Checkout ID: \\{{ checkout_id }}</p>
+  </div>
+</template>
+`],
+  ["payments/common/web/react/next/src/app/success/page.tsx.hbs", `export default async function SuccessPage({
+    searchParams,
+}: {
+    searchParams: Promise<{ checkout_id: string }>
+}) {
+    const params = await searchParams;
+    const checkout_id = params.checkout_id;
+
+    return (
+        <div className="px-4 py-8">
+            <h1>Payment Successful!</h1>
+            {checkout_id && <p>Checkout ID: {checkout_id}</p>}
+        </div>
+    );
+}
+`],
+  ["payments/common/web/react/react-router/src/routes/success.tsx.hbs", `import { useSearchParams } from "react-router";
+
+export default function SuccessPage() {
+    const [searchParams] = useSearchParams();
+    const checkout_id = searchParams.get("checkout_id");
+
+    return (
+        <div className="container mx-auto px-4 py-8">
+            <h1>Payment Successful!</h1>
+            {checkout_id && <p>Checkout ID: {checkout_id}</p>}
+        </div>
+    );
+}
+`],
+  ["payments/common/web/react/tanstack-router/src/routes/success.tsx.hbs", `import { createFileRoute, useSearch } from "@tanstack/react-router";
+
+export const Route = createFileRoute("/success")({
+	component: SuccessPage,
+	validateSearch: (search) => ({
+		checkout_id: search.checkout_id as string,
+	}),
+});
+
+function SuccessPage() {
+	const { checkout_id } = useSearch({ from: "/success" });
+
+	return (
+		<div className="container mx-auto px-4 py-8">
+			<h1>Payment Successful!</h1>
+			{checkout_id && <p>Checkout ID: {checkout_id}</p>}
+		</div>
+	);
+}
+`],
+  ["payments/common/web/react/tanstack-start/src/routes/success.tsx.hbs", `import { createFileRoute, useSearch } from "@tanstack/react-router";
+
+export const Route = createFileRoute("/success")({
+	component: SuccessPage,
+	validateSearch: (search) => ({
+		checkout_id: search.checkout_id as string,
+	}),
+});
+
+function SuccessPage() {
+	const { checkout_id } = useSearch({ from: "/success" });
+
+	return (
+		<div className="container mx-auto px-4 py-8">
+			<h1>Payment Successful!</h1>
+			{checkout_id && <p>Checkout ID: {checkout_id}</p>}
+		</div>
+	);
+}
+`],
+  ["payments/common/web/solid/src/routes/success.tsx.hbs", `import { useSearchParams } from "@solidjs/router";
+import { Show } from "solid-js";
+
+export default function Success() {
+	const [searchParams] = useSearchParams();
+	const checkoutId = () => searchParams.checkout_id;
+
+	return (
+		<div class="container mx-auto px-4 py-8">
+			<h1>Payment Successful!</h1>
+			<Show when={checkoutId()}>
+				<p>Checkout ID: {checkoutId()}</p>
+			</Show>
+		</div>
+	);
+}
+`],
+  ["payments/common/web/svelte/src/routes/success/+page.svelte.hbs", `<script lang="ts">
+	import { page } from '$app/state';
+	
+	const checkout_id = $derived(page.url.searchParams.get('checkout_id'));
+</script>
+
+<div class="container mx-auto px-4 py-8">
+	<h1>Payment Successful!</h1>
+	{#if checkout_id}
+		<p>Checkout ID: {checkout_id}</p>
+	{/if}
+</div>
+`],
+  ["payments/creem/web/astro/src/lib/payments.ts.hbs", `import { authClient } from "./auth-client";
+
+export interface PaymentState {
+  isActive: boolean;
+  planLabel: string;
+}
+
+export async function getPaymentState(): Promise<PaymentState> {
+  const { data, error } = await authClient.creem.hasAccessGranted();
+  const isActive = !error && (data?.hasAccessGranted ?? false);
+  return { isActive, planLabel: isActive ? "Pro" : "Free" };
+}
+
+export async function checkout(): Promise<void> {
+  // Replace "prod_..." with the Creem product ID for your Pro plan.
+  const { data, error } = await authClient.creem.createCheckout({
+    productId: "prod_...",
+    successUrl: "/success",
+  });
+  if (error || !data?.url) return;
+  window.location.href = data.url;
+}
+
+export async function portal(): Promise<void> {
+  const { data, error } = await authClient.creem.createPortal();
+  if (error || !data?.url) return;
+  window.location.href = data.url;
+}
+`],
+  ["payments/creem/web/nuxt/app/lib/payments.ts.hbs", `import type { ComputedRef, Ref } from "vue";
+
+export interface PaymentState {
+  isActive: boolean;
+  planLabel: string;
+}
+
+export function usePayment(): {
+  state: ComputedRef<PaymentState>;
+  isLoading: Ref<boolean>;
+  checkout: () => Promise<void>;
+  portal: () => Promise<void>;
+} {
+  const { $authClient } = useNuxtApp();
+  const isActive = ref(false);
+  const isLoading = ref(true);
+
+  onMounted(async () => {
+    const { data, error } = await $authClient.creem.hasAccessGranted();
+    isActive.value = !error && (data?.hasAccessGranted ?? false);
+    isLoading.value = false;
+  });
+
+  const checkout = async () => {
+    // Replace "prod_..." with the Creem product ID for your Pro plan.
+    const { data, error } = await $authClient.creem.createCheckout({
+      productId: "prod_...",
+      successUrl: "/success",
+    });
+    if (error || !data?.url) return;
+    window.location.href = data.url;
+  };
+
+  const portal = async () => {
+    const { data, error } = await $authClient.creem.createPortal();
+    if (error || !data?.url) return;
+    window.location.href = data.url;
+  };
+
+  const state = computed<PaymentState>(() => ({
+    isActive: isActive.value,
+    planLabel: isActive.value ? "Pro" : "Free",
+  }));
+
+  return { state, isLoading, checkout, portal };
+}
+`],
+  ["payments/creem/web/react/base/src/lib/payments.ts.hbs", `import { useEffect, useState } from "react";
+import { authClient } from "@/lib/auth-client";
+
+export interface PaymentState {
+  isActive: boolean;
+  planLabel: string;
+}
+
+export function usePayment(): {
+  state: PaymentState;
+  isLoading: boolean;
+  checkout: () => Promise<void>;
+  portal: () => Promise<void>;
+} {
+  const [isActive, setIsActive] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function load() {
+      const { data, error } = await authClient.creem.hasAccessGranted();
+      if (cancelled) return;
+      setIsActive(!error && (data?.hasAccessGranted ?? false));
+      setIsLoading(false);
+    }
+
+    void load();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const checkout = async () => {
+    // Replace "prod_..." with the Creem product ID for your Pro plan.
+    const { data, error } = await authClient.creem.createCheckout({
+      productId: "prod_...",
+      successUrl: "/success",
+    });
+    if (error || !data?.url) return;
+    window.location.href = data.url;
+  };
+
+  const portal = async () => {
+    const { data, error } = await authClient.creem.createPortal();
+    if (error || !data?.url) return;
+    window.location.href = data.url;
+  };
+
+  return {
+    state: { isActive, planLabel: isActive ? "Pro" : "Free" },
+    isLoading,
+    checkout,
+    portal,
+  };
+}
+`],
+  ["payments/creem/web/solid/src/lib/payments.ts.hbs", `import { createMemo, createSignal, onMount, type Accessor } from "solid-js";
+import { authClient } from "~/lib/auth-client";
+
+export interface PaymentState {
+  isActive: boolean;
+  planLabel: string;
+}
+
+export function usePayment(): {
+  state: Accessor<PaymentState>;
+  isLoading: Accessor<boolean>;
+  checkout: () => Promise<void>;
+  portal: () => Promise<void>;
+} {
+  const [isActive, setIsActive] = createSignal(false);
+  const [isLoading, setIsLoading] = createSignal(true);
+
+  onMount(async () => {
+    const { data, error } = await authClient.creem.hasAccessGranted();
+    setIsActive(!error && (data?.hasAccessGranted ?? false));
+    setIsLoading(false);
+  });
+
+  const state = createMemo<PaymentState>(() => ({
+    isActive: isActive(),
+    planLabel: isActive() ? "Pro" : "Free",
+  }));
+
+  const checkout = async (): Promise<void> => {
+    // Replace "prod_..." with the Creem product ID for your Pro plan.
+    const { data, error } = await authClient.creem.createCheckout({
+      productId: "prod_...",
+      successUrl: "/success",
+    });
+    if (error || !data?.url) return;
+    window.location.href = data.url;
+  };
+
+  const portal = async (): Promise<void> => {
+    const { data, error } = await authClient.creem.createPortal();
+    if (error || !data?.url) return;
+    window.location.href = data.url;
+  };
+
+  return { state, isLoading, checkout, portal };
+}
+`],
+  ["payments/creem/web/svelte/src/lib/payments.ts.hbs", `import { derived, writable, type Readable } from "svelte/store";
+import { authClient } from "$lib/auth-client";
+
+export interface PaymentState {
+  isActive: boolean;
+  planLabel: string;
+}
+
+const isActive = writable(false);
+const isLoading = writable(true);
+
+const state = derived(isActive, ($isActive): PaymentState => ({
+  isActive: $isActive,
+  planLabel: $isActive ? "Pro" : "Free",
+}));
+
+let hasLoaded = false;
+
+function ensureLoaded(): void {
+  if (hasLoaded) return;
+  hasLoaded = true;
+
+  void authClient.creem.hasAccessGranted().then(({ data, error }) => {
+    isActive.set(!error && (data?.hasAccessGranted ?? false));
+    isLoading.set(false);
+  });
+}
+
+async function checkout(): Promise<void> {
+  // Replace "prod_..." with the Creem product ID for your Pro plan.
+  const { data, error } = await authClient.creem.createCheckout({
+    productId: "prod_...",
+    successUrl: "/success",
+  });
+  if (error || !data?.url) return;
+  window.location.href = data.url;
+}
+
+async function portal(): Promise<void> {
+  const { data, error } = await authClient.creem.createPortal();
+  if (error || !data?.url) return;
+  window.location.href = data.url;
+}
+
+export function usePayment(): {
+  state: Readable<PaymentState>;
+  isLoading: Readable<boolean>;
+  checkout: () => Promise<void>;
+  portal: () => Promise<void>;
+} {
+  ensureLoaded();
+  return { state, isLoading, checkout, portal };
+}
+`],
+  ["payments/dodo/server/base/src/lib/payments.ts.hbs", `import { DodoPayments } from "dodopayments";
+
+export function createDodoPayments(config: { DODO_PAYMENTS_API_KEY: string }) {
+  return new DodoPayments({
+    bearerToken: config.DODO_PAYMENTS_API_KEY,
+    environment: "test_mode",
+  });
+}
+`],
+  ["payments/dodo/web/astro/src/lib/payments.ts.hbs", `import { authClient } from "./auth-client";
+
+export interface PaymentState {
+  isActive: boolean;
+  planLabel: string;
+}
+
+export async function getPaymentState(): Promise<PaymentState> {
+  const { data, error } = await authClient.dodopayments.customer.subscriptions.list({
+    query: { status: "active" },
+  });
+  const isActive = !error && (data?.items?.length ?? 0) > 0;
+  return { isActive, planLabel: isActive ? "Pro" : "Free" };
+}
+
+export async function checkout(): Promise<void> {
+  const { data, error } = await authClient.dodopayments.checkoutSession({ slug: "pro" });
+  if (error || !data?.url) return;
+  window.location.href = data.url;
+}
+
+export async function portal(): Promise<void> {
+  const { data, error } = await authClient.dodopayments.customer.portal();
+  if (error || !data?.url) return;
+  window.location.href = data.url;
+}
+`],
+  ["payments/dodo/web/nuxt/app/lib/payments.ts.hbs", `import type { ComputedRef, Ref } from "vue";
+
+export interface PaymentState {
+  isActive: boolean;
+  planLabel: string;
+}
+
+export function usePayment(): {
+  state: ComputedRef<PaymentState>;
+  isLoading: Ref<boolean>;
+  checkout: () => Promise<void>;
+  portal: () => Promise<void>;
+} {
+  const { $authClient } = useNuxtApp();
+  const isActive = ref(false);
+  const isLoading = ref(true);
+
+  onMounted(async () => {
+    const { data, error } = await $authClient.dodopayments.customer.subscriptions.list({
+      query: { status: "active" },
+    });
+    isActive.value = !error && (data?.items?.length ?? 0) > 0;
+    isLoading.value = false;
+  });
+
+  const checkout = async () => {
+    const { data, error } = await $authClient.dodopayments.checkoutSession({ slug: "pro" });
+    if (error || !data?.url) return;
+    window.location.href = data.url;
+  };
+
+  const portal = async () => {
+    const { data, error } = await $authClient.dodopayments.customer.portal();
+    if (error || !data?.url) return;
+    window.location.href = data.url;
+  };
+
+  const state = computed<PaymentState>(() => ({
+    isActive: isActive.value,
+    planLabel: isActive.value ? "Pro" : "Free",
+  }));
+
+  return { state, isLoading, checkout, portal };
+}
+`],
+  ["payments/dodo/web/react/base/src/lib/payments.ts.hbs", `import { useEffect, useState } from "react";
+import { authClient } from "@/lib/auth-client";
+
+export interface PaymentState {
+  isActive: boolean;
+  planLabel: string;
+}
+
+export function usePayment(): {
+  state: PaymentState;
+  isLoading: boolean;
+  checkout: () => Promise<void>;
+  portal: () => Promise<void>;
+} {
+  const [isActive, setIsActive] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function load() {
+      const { data, error } = await authClient.dodopayments.customer.subscriptions.list({
+        query: { status: "active" },
+      });
+      if (cancelled) return;
+      setIsActive(!error && (data?.items?.length ?? 0) > 0);
+      setIsLoading(false);
+    }
+
+    void load();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const checkout = async () => {
+    const { data, error } = await authClient.dodopayments.checkoutSession({ slug: "pro" });
+    if (error || !data?.url) return;
+    window.location.href = data.url;
+  };
+
+  const portal = async () => {
+    const { data, error } = await authClient.dodopayments.customer.portal();
+    if (error || !data?.url) return;
+    window.location.href = data.url;
+  };
+
+  return {
+    state: { isActive, planLabel: isActive ? "Pro" : "Free" },
+    isLoading,
+    checkout,
+    portal,
+  };
+}
+`],
+  ["payments/dodo/web/solid/src/lib/payments.ts.hbs", `import { createMemo, createSignal, onMount, type Accessor } from "solid-js";
+import { authClient } from "~/lib/auth-client";
+
+export interface PaymentState {
+  isActive: boolean;
+  planLabel: string;
+}
+
+export function usePayment(): {
+  state: Accessor<PaymentState>;
+  isLoading: Accessor<boolean>;
+  checkout: () => Promise<void>;
+  portal: () => Promise<void>;
+} {
+  const [isActive, setIsActive] = createSignal(false);
+  const [isLoading, setIsLoading] = createSignal(true);
+
+  onMount(async () => {
+    const { data, error } = await authClient.dodopayments.customer.subscriptions.list({
+      query: { status: "active" },
+    });
+    setIsActive(!error && (data?.items?.length ?? 0) > 0);
+    setIsLoading(false);
+  });
+
+  const state = createMemo<PaymentState>(() => ({
+    isActive: isActive(),
+    planLabel: isActive() ? "Pro" : "Free",
+  }));
+
+  const checkout = async (): Promise<void> => {
+    const { data, error } = await authClient.dodopayments.checkoutSession({ slug: "pro" });
+    if (error || !data?.url) return;
+    window.location.href = data.url;
+  };
+
+  const portal = async (): Promise<void> => {
+    const { data, error } = await authClient.dodopayments.customer.portal();
+    if (error || !data?.url) return;
+    window.location.href = data.url;
+  };
+
+  return { state, isLoading, checkout, portal };
+}
+`],
+  ["payments/dodo/web/svelte/src/lib/payments.ts.hbs", `import { derived, writable, type Readable } from "svelte/store";
+import { authClient } from "$lib/auth-client";
+
+export interface PaymentState {
+  isActive: boolean;
+  planLabel: string;
+}
+
+const isActive = writable(false);
+const isLoading = writable(true);
+
+const state = derived(isActive, ($isActive): PaymentState => ({
+  isActive: $isActive,
+  planLabel: $isActive ? "Pro" : "Free",
+}));
+
+let hasLoaded = false;
+
+function ensureLoaded(): void {
+  if (hasLoaded) return;
+  hasLoaded = true;
+
+  void authClient.dodopayments.customer.subscriptions
+    .list({ query: { status: "active" } })
+    .then(({ data, error }) => {
+      isActive.set(!error && (data?.items?.length ?? 0) > 0);
+      isLoading.set(false);
+    });
+}
+
+async function checkout(): Promise<void> {
+  const { data, error } = await authClient.dodopayments.checkoutSession({ slug: "pro" });
+  if (error || !data?.url) return;
+  window.location.href = data.url;
+}
+
+async function portal(): Promise<void> {
+  const { data, error } = await authClient.dodopayments.customer.portal();
+  if (error || !data?.url) return;
+  window.location.href = data.url;
+}
+
+export function usePayment(): {
+  state: Readable<PaymentState>;
+  isLoading: Readable<boolean>;
+  checkout: () => Promise<void>;
+  portal: () => Promise<void>;
+} {
+  ensureLoaded();
+  return { state, isLoading, checkout, portal };
+}
+`],
+  ["payments/generic/web/astro/src/components/PaymentActions.astro.hbs", `---
+interface Props {
+  planLabel?: string;
+  isActive?: boolean;
+  pending?: boolean;
+}
+
+const { planLabel = "Free", isActive = false, pending = false } = Astro.props;
+---
+
+<div class="flex items-center justify-between" data-payment-actions>
+  <p id="payment-plan-label" class="text-white">Plan: {planLabel}</p>
+  <button
+    id="payment-portal"
+    type="button"
+    class="rounded px-3 py-1.5 text-sm bg-neutral-700 hover:bg-neutral-600 text-white transition-colors"
+    disabled={pending}
+    hidden={!isActive}
+  >
+    Manage Subscription
+  </button>
+  <button
+    id="payment-checkout"
+    type="button"
+    class="rounded px-3 py-1.5 text-sm bg-indigo-600 hover:bg-indigo-700 text-white transition-colors"
+    disabled={pending}
+    hidden={isActive}
+  >
+    Upgrade to Pro
+  </button>
+</div>
+`],
+  ["payments/generic/web/nuxt/app/components/PaymentActions.vue.hbs", `<script setup lang="ts">
+defineProps<{
+  isActive: boolean;
+  planLabel: string;
+  pending: boolean;
+}>();
+
+const emit = defineEmits<{
+  checkout: [];
+  portal: [];
+}>();
+</script>
+
+<template>
+  <div class="flex items-center justify-between">
+    <div class="flex items-center gap-2">
+      <UIcon
+        :name="isActive ? 'i-lucide-crown' : 'i-lucide-user'"
+        :class="isActive ? 'text-warning' : 'text-muted'"
+      />
+      <span>Plan: \\{{ planLabel }}</span>
+    </div>
+    <UButton v-if="isActive" variant="outline" :loading="pending" @click="emit('portal')">
+      Manage Subscription
+    </UButton>
+    <UButton v-else :loading="pending" @click="emit('checkout')"> Upgrade to Pro </UButton>
+  </div>
+</template>
+`],
+  ["payments/generic/web/react/base/src/components/payment-actions.tsx.hbs", `import { Button } from "@{{projectName}}/ui/components/button";
+
+export interface PaymentActionsProps {
+  isActive: boolean;
+  planLabel: string;
+  pending: boolean;
+  onCheckout: () => Promise<void>;
+  onPortal: () => Promise<void>;
+}
+
+export function PaymentActions({
+  isActive,
+  planLabel,
+  pending,
+  onCheckout,
+  onPortal,
+}: PaymentActionsProps) {
+  return (
+    <div>
+      <p>Plan: {planLabel}</p>
+      {isActive ? (
+        <Button disabled={pending} onClick={() => void onPortal()}>
+          Manage Subscription
+        </Button>
+      ) : (
+        <Button disabled={pending} onClick={() => void onCheckout()}>
+          Upgrade to Pro
+        </Button>
+      )}
+    </div>
+  );
+}
+`],
+  ["payments/generic/web/solid/src/components/payment-actions.tsx.hbs", `export interface PaymentActionsProps {
+  isActive: boolean;
+  planLabel: string;
+  pending: boolean;
+  onCheckout: () => Promise<void>;
+  onPortal: () => Promise<void>;
+}
+
+export function PaymentActions(props: PaymentActionsProps) {
+  return (
+    <div>
+      <p>Plan: {props.planLabel}</p>
+      {props.isActive ? (
+        <button disabled={props.pending} onClick={() => void props.onPortal()}>
+          Manage Subscription
+        </button>
+      ) : (
+        <button disabled={props.pending} onClick={() => void props.onCheckout()}>
+          Upgrade to Pro
+        </button>
+      )}
+    </div>
+  );
+}
+`],
+  ["payments/generic/web/svelte/src/lib/components/PaymentActions.svelte.hbs", `<script lang="ts">
+	interface Props {
+		isActive: boolean;
+		planLabel: string;
+		pending: boolean;
+		onCheckout: () => Promise<void>;
+		onPortal: () => Promise<void>;
+	}
+
+	let { isActive, planLabel, pending, onCheckout, onPortal }: Props = $props();
+</script>
+
+<div>
+	<p>Plan: {planLabel}</p>
+	{#if isActive}
+		<button disabled={pending} onclick={() => void onPortal()}>
+			Manage Subscription
+		</button>
+	{:else}
+		<button disabled={pending} onclick={() => void onCheckout()}>
+			Upgrade to Pro
+		</button>
+	{/if}
+</div>
+`],
   ["payments/polar/convex/backend/convex/polar.ts.hbs", `import { Polar } from "@convex-dev/polar";
 
 import { api, components } from "./_generated/api";
@@ -36027,68 +38395,6 @@ export function createPolarClient(config: { POLAR_ACCESS_TOKEN: string }) {
   return createPolarCore({ accessToken: config.POLAR_ACCESS_TOKEN, environment: "sandbox" });
 }
 `],
-  ["payments/polar/web/nuxt/app/pages/success.vue.hbs", `<script setup lang="ts">
-const route = useRoute()
-const checkout_id = route.query.checkout_id as string
-</script>
-
-<template>
-  <div class="container mx-auto px-4 py-8">
-    <h1 class="text-2xl font-bold mb-4">Payment Successful!</h1>
-    <p v-if="checkout_id">Checkout ID: \\{{ checkout_id }}</p>
-  </div>
-</template>
-`],
-  ["payments/polar/web/react/next/src/app/success/page.tsx.hbs", `export default async function SuccessPage({
-    searchParams,
-}: {
-    searchParams: Promise<{ checkout_id: string }>
-}) {
-    const params = await searchParams;
-    const checkout_id = params.checkout_id;
-
-    return (
-        <div className="px-4 py-8">
-            <h1>Payment Successful!</h1>
-            {checkout_id && <p>Checkout ID: {checkout_id}</p>}
-        </div>
-    );
-}
-`],
-  ["payments/polar/web/react/react-router/src/routes/success.tsx.hbs", `import { useSearchParams } from "react-router";
-
-export default function SuccessPage() {
-    const [searchParams] = useSearchParams();
-    const checkout_id = searchParams.get("checkout_id");
-
-    return (
-        <div className="container mx-auto px-4 py-8">
-            <h1>Payment Successful!</h1>
-            {checkout_id && <p>Checkout ID: {checkout_id}</p>}
-        </div>
-    );
-}
-`],
-  ["payments/polar/web/react/tanstack-router/src/routes/success.tsx.hbs", `import { createFileRoute, useSearch } from "@tanstack/react-router";
-
-export const Route = createFileRoute("/success")({
-	component: SuccessPage,
-	validateSearch: (search) => ({
-		checkout_id: search.checkout_id as string,
-	}),
-});
-
-function SuccessPage() {
-	const { checkout_id } = useSearch({ from: "/success" });
-
-	return (
-		<div className="container mx-auto px-4 py-8">
-			<h1>Payment Successful!</h1>
-			{checkout_id && <p>Checkout ID: {checkout_id}</p>}
-		</div>
-	);
-}
-`],
   ["payments/polar/web/react/tanstack-start/src/functions/get-payment.ts.hbs", `import { authClient } from "@/lib/auth-client";
 import { authMiddleware } from "@/middleware/auth";
 import { createServerFn } from "@tanstack/react-start";
@@ -36106,56 +38412,273 @@ export const getPayment = createServerFn({ method: "GET" })
         return (customerState?.active_subscriptions.length ?? 0) > 0;
     });
 `],
-  ["payments/polar/web/react/tanstack-start/src/routes/success.tsx.hbs", `import { createFileRoute, useSearch } from "@tanstack/react-router";
+  ["payments/stripe/server/base/src/lib/payments.ts.hbs", `import Stripe from "stripe";
 
-export const Route = createFileRoute("/success")({
-	component: SuccessPage,
-	validateSearch: (search) => ({
-		checkout_id: search.checkout_id as string,
-	}),
-});
-
-function SuccessPage() {
-	const { checkout_id } = useSearch({ from: "/success" });
-
-	return (
-		<div className="container mx-auto px-4 py-8">
-			<h1>Payment Successful!</h1>
-			{checkout_id && <p>Checkout ID: {checkout_id}</p>}
-		</div>
-	);
+export function createStripeClient(config: { STRIPE_SECRET_KEY: string }) {
+  return new Stripe(config.STRIPE_SECRET_KEY, {
+    apiVersion: "2026-12-16.endive",
+  });
 }
 `],
-  ["payments/polar/web/solid/src/routes/success.tsx.hbs", `import { useSearchParams } from "@solidjs/router";
-import { Show } from "solid-js";
+  ["payments/stripe/web/astro/src/lib/payments.ts.hbs", `import { authClient } from "./auth-client";
 
-export default function Success() {
-	const [searchParams] = useSearchParams();
-	const checkoutId = () => searchParams.checkout_id;
+export interface PaymentState {
+  isActive: boolean;
+  planLabel: string;
+}
 
-	return (
-		<div class="container mx-auto px-4 py-8">
-			<h1>Payment Successful!</h1>
-			<Show when={checkoutId()}>
-				<p>Checkout ID: {checkoutId()}</p>
-			</Show>
-		</div>
-	);
+export async function getPaymentState(): Promise<PaymentState> {
+  const { data, error } = await authClient.subscription.list();
+  const isActive =
+    !error &&
+    (data?.some(
+      (subscription) => subscription.status === "active" || subscription.status === "trialing",
+    ) ?? false);
+  return { isActive, planLabel: isActive ? "Pro" : "Free" };
+}
+
+export async function checkout(): Promise<void> {
+  const { error } = await authClient.subscription.upgrade({
+    plan: "pro",
+    successUrl: "/success",
+    cancelUrl: "/dashboard",
+  });
+  if (error) return;
+}
+
+export async function portal(): Promise<void> {
+  const { error } = await authClient.subscription.billingPortal({
+    returnUrl: "/dashboard",
+  });
+  if (error) return;
 }
 `],
-  ["payments/polar/web/svelte/src/routes/success/+page.svelte.hbs", `<script lang="ts">
-	import { page } from '$app/state';
-	
-	const checkout_id = $derived(page.url.searchParams.get('checkout_id'));
-</script>
+  ["payments/stripe/web/nuxt/app/lib/payments.ts.hbs", `import type { ComputedRef, Ref } from "vue";
 
-<div class="container mx-auto px-4 py-8">
-	<h1>Payment Successful!</h1>
-	{#if checkout_id}
-		<p>Checkout ID: {checkout_id}</p>
-	{/if}
-</div>
+export interface PaymentState {
+  isActive: boolean;
+  planLabel: string;
+}
+
+export function usePayment(): {
+  state: ComputedRef<PaymentState>;
+  isLoading: Ref<boolean>;
+  checkout: () => Promise<void>;
+  portal: () => Promise<void>;
+} {
+  const { $authClient } = useNuxtApp();
+  const isActive = ref(false);
+  const isLoading = ref(true);
+
+  onMounted(async () => {
+    const { data, error } = await $authClient.subscription.list();
+    isActive.value =
+      !error &&
+      (data?.some(
+        (subscription) => subscription.status === "active" || subscription.status === "trialing",
+      ) ?? false);
+    isLoading.value = false;
+  });
+
+  const checkout = async () => {
+    const { error } = await $authClient.subscription.upgrade({
+      plan: "pro",
+      successUrl: "/success",
+      cancelUrl: "/dashboard",
+    });
+    if (error) return;
+  };
+
+  const portal = async () => {
+    const { error } = await $authClient.subscription.billingPortal({
+      returnUrl: "/dashboard",
+    });
+    if (error) return;
+  };
+
+  const state = computed<PaymentState>(() => ({
+    isActive: isActive.value,
+    planLabel: isActive.value ? "Pro" : "Free",
+  }));
+
+  return { state, isLoading, checkout, portal };
+}
+`],
+  ["payments/stripe/web/react/base/src/lib/payments.ts.hbs", `import { useEffect, useState } from "react";
+import { authClient } from "@/lib/auth-client";
+
+export interface PaymentState {
+  isActive: boolean;
+  planLabel: string;
+}
+
+export function usePayment(): {
+  state: PaymentState;
+  isLoading: boolean;
+  checkout: () => Promise<void>;
+  portal: () => Promise<void>;
+} {
+  const [isActive, setIsActive] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function load() {
+      const { data, error } = await authClient.subscription.list();
+      if (cancelled) return;
+      setIsActive(
+        !error &&
+          (data?.some(
+            (subscription) =>
+              subscription.status === "active" || subscription.status === "trialing",
+          ) ?? false),
+      );
+      setIsLoading(false);
+    }
+
+    void load();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const checkout = async () => {
+    const { error } = await authClient.subscription.upgrade({
+      plan: "pro",
+      successUrl: "/success",
+      cancelUrl: "/dashboard",
+    });
+    if (error) return;
+  };
+
+  const portal = async () => {
+    const { error } = await authClient.subscription.billingPortal({
+      returnUrl: "/dashboard",
+    });
+    if (error) return;
+  };
+
+  return {
+    state: { isActive, planLabel: isActive ? "Pro" : "Free" },
+    isLoading,
+    checkout,
+    portal,
+  };
+}
+`],
+  ["payments/stripe/web/solid/src/lib/payments.ts.hbs", `import { createMemo, createSignal, onMount, type Accessor } from "solid-js";
+import { authClient } from "~/lib/auth-client";
+
+export interface PaymentState {
+  isActive: boolean;
+  planLabel: string;
+}
+
+export function usePayment(): {
+  state: Accessor<PaymentState>;
+  isLoading: Accessor<boolean>;
+  checkout: () => Promise<void>;
+  portal: () => Promise<void>;
+} {
+  const [isActive, setIsActive] = createSignal(false);
+  const [isLoading, setIsLoading] = createSignal(true);
+
+  onMount(async () => {
+    const { data, error } = await authClient.subscription.list();
+    setIsActive(
+      !error &&
+        (data?.some(
+          (subscription) => subscription.status === "active" || subscription.status === "trialing",
+        ) ?? false),
+    );
+    setIsLoading(false);
+  });
+
+  const state = createMemo<PaymentState>(() => ({
+    isActive: isActive(),
+    planLabel: isActive() ? "Pro" : "Free",
+  }));
+
+  const checkout = async (): Promise<void> => {
+    const { error } = await authClient.subscription.upgrade({
+      plan: "pro",
+      successUrl: "/success",
+      cancelUrl: "/dashboard",
+    });
+    if (error) return;
+  };
+
+  const portal = async (): Promise<void> => {
+    const { error } = await authClient.subscription.billingPortal({
+      returnUrl: "/dashboard",
+    });
+    if (error) return;
+  };
+
+  return { state, isLoading, checkout, portal };
+}
+`],
+  ["payments/stripe/web/svelte/src/lib/payments.ts.hbs", `import { derived, writable, type Readable } from "svelte/store";
+import { authClient } from "$lib/auth-client";
+
+export interface PaymentState {
+  isActive: boolean;
+  planLabel: string;
+}
+
+const isActive = writable(false);
+const isLoading = writable(true);
+
+const state = derived(isActive, ($isActive): PaymentState => ({
+  isActive: $isActive,
+  planLabel: $isActive ? "Pro" : "Free",
+}));
+
+let hasLoaded = false;
+
+function ensureLoaded(): void {
+  if (hasLoaded) return;
+  hasLoaded = true;
+
+  void authClient.subscription.list().then(({ data, error }) => {
+    isActive.set(
+      !error &&
+        (data?.some(
+          (subscription) => subscription.status === "active" || subscription.status === "trialing",
+        ) ?? false),
+    );
+    isLoading.set(false);
+  });
+}
+
+async function checkout(): Promise<void> {
+  const { error } = await authClient.subscription.upgrade({
+    plan: "pro",
+    successUrl: "/success",
+    cancelUrl: "/dashboard",
+  });
+  if (error) return;
+}
+
+async function portal(): Promise<void> {
+  const { error } = await authClient.subscription.billingPortal({
+    returnUrl: "/dashboard",
+  });
+  if (error) return;
+}
+
+export function usePayment(): {
+  state: Readable<PaymentState>;
+  isLoading: Readable<boolean>;
+  checkout: () => Promise<void>;
+  portal: () => Promise<void>;
+} {
+  ensureLoaded();
+  return { state, isLoading, checkout, portal };
+}
 `]
 ]);
 
-export const TEMPLATE_COUNT = 543;
+export const TEMPLATE_COUNT = 588;

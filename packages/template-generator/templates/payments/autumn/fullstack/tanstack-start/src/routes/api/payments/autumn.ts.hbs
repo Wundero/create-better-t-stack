@@ -1,0 +1,48 @@
+{{#if (eq backend "self")}}
+{{#if (or (eq runtime "workers") (eq serverDeploy "cloudflare") (and (eq backend "self") (eq webDeploy "cloudflare")))}}
+import { createAuth } from '@{{projectName}}/auth'
+{{else}}
+import { auth } from '@{{projectName}}/auth'
+{{/if}}
+{{else}}
+import { createAuth } from '@{{projectName}}/auth'
+{{/if}}
+import { createAutumnCheckoutUrl, createAutumnPortalUrl, getAutumnPaymentState } from '@{{projectName}}/auth/lib/payments'
+import { createFileRoute } from '@tanstack/react-router'
+
+export const Route = createFileRoute('/api/payments/autumn')({
+  server: {
+    handlers: {
+      POST: async ({ request }) => {
+        {{#if (or (eq runtime "workers") (eq serverDeploy "cloudflare") (and (eq backend "self") (eq webDeploy "cloudflare")))}}
+        const auth = await createAuth()
+        {{/if}}
+        const session = await auth.api.getSession({ headers: request.headers })
+        if (!session?.user) {
+          return Response.json({ error: 'Unauthorized' }, { status: 401 })
+        }
+
+        const body = (await request.json().catch(() => ({}))) as {
+          action?: 'state' | 'checkout' | 'portal'
+          planId?: string
+        }
+        if (body.action === 'checkout') {
+          const url = await createAutumnCheckoutUrl({
+            userId: session.user.id,
+            planId: body.planId ?? 'pro',
+            successUrl: new URL('/success', request.url).toString(),
+          })
+          return Response.json({ url })
+        }
+        if (body.action === 'portal') {
+          const url = await createAutumnPortalUrl({
+            userId: session.user.id,
+            returnUrl: new URL('/dashboard', request.url).toString(),
+          })
+          return Response.json({ url })
+        }
+        return Response.json(await getAutumnPaymentState(session.user.id))
+      },
+    },
+  },
+})

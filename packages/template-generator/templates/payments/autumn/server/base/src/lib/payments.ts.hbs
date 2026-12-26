@@ -1,0 +1,44 @@
+import { Autumn } from "autumn-js";
+
+function getAutumnClient(): Autumn {
+  const secretKey = process.env.AUTUMN_SECRET_KEY;
+  if (!secretKey) {
+    throw new Error("AUTUMN_SECRET_KEY is not set");
+  }
+  return new Autumn({ secretKey });
+}
+
+export async function getAutumnPaymentState(userId: string): Promise<{
+  isActive: boolean;
+  planLabel: string;
+}> {
+  const customer = await getAutumnClient().customers.getOrCreate({ customerId: userId });
+  const isActive = customer.subscriptions.some((subscription) => subscription.status === "active");
+  return { isActive, planLabel: isActive ? "Pro" : "Free" };
+}
+
+export async function createAutumnCheckoutUrl(params: {
+  userId: string;
+  planId: string;
+  successUrl: string;
+}): Promise<string | null> {
+  const autumn = getAutumnClient();
+  await autumn.customers.getOrCreate({ customerId: params.userId });
+  const result = await autumn.billing.attach({
+    customerId: params.userId,
+    planId: params.planId,
+    successUrl: params.successUrl,
+  });
+  return result.paymentUrl ?? null;
+}
+
+export async function createAutumnPortalUrl(params: {
+  userId: string;
+  returnUrl: string;
+}): Promise<string> {
+  const result = await getAutumnClient().billing.openCustomerPortal({
+    customerId: params.userId,
+    returnUrl: params.returnUrl,
+  });
+  return result.url;
+}
