@@ -944,14 +944,6 @@ export const getDisabledReason = (
   }
 
   if (category === "dbSetup" && isStackOption("dbSetup", optionId) && optionId !== "none") {
-    if (currentStack.database === "none") {
-      return "Select a database first";
-    }
-
-    if (!supportsDatabaseSetup(optionId, currentStack.database)) {
-      const names = getDatabaseSetupDatabases(optionId).join(" or ");
-      return `${TECH_OPTIONS.dbSetup.find((option) => option.id === optionId)?.name ?? optionId} requires ${names || "a compatible database"}`;
-    }
     if (optionId === "aurora") {
       const hasAwsTarget = isSelfHostedFullstackBackend(currentStack.backend)
         ? currentStack.webDeploy === "aws"
@@ -961,15 +953,13 @@ export const getDisabledReason = (
       }
     }
     if (
+      optionId !== "d1" &&
       !supportsDatabaseSetupRuntime(
         optionId,
         currentStack.runtime,
         getStackBackend(currentStack.backend),
       )
     ) {
-      if (optionId === "d1") {
-        return "D1 requires Cloudflare Workers runtime or a self fullstack backend";
-      }
       if (optionId === "aurora") {
         return "Aurora requires the Bun or Node.js runtime";
       }

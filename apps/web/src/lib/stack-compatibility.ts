@@ -1,3 +1,5 @@
+import { getDatabaseSetupDatabases, supportsDatabaseSetup } from "@better-t-stack/types";
+
 import { analyzeStackCompatibility } from "@/lib/stack-validation";
 
 import type { StackState } from "./constant";
@@ -49,5 +51,40 @@ export function applyStackUpdate(
   const resolvedCurrentStack = resolveStackCompatibility(currentStack).stack;
   const partialUpdate = update instanceof Function ? update(resolvedCurrentStack) : update;
   const requestedStack = sanitizeStackState({ ...resolvedCurrentStack, ...partialUpdate });
-  return resolveStackCompatibility(requestedStack);
+  const changes: CompatibilityAnalysis["changes"] = [];
+
+  if (
+    partialUpdate.dbSetup !== undefined &&
+    partialUpdate.database === undefined &&
+    requestedStack.dbSetup !== "none" &&
+    !supportsDatabaseSetup(requestedStack.dbSetup, requestedStack.database)
+  ) {
+    const database = getDatabaseSetupDatabases(requestedStack.dbSetup)[0];
+    if (database) {
+      requestedStack.database = database;
+      changes.push({
+        category: "dbSetup",
+        message: `Database set to '${database}' (required for ${requestedStack.dbSetup})`,
+      });
+    }
+  }
+
+  if (
+    partialUpdate.database !== undefined &&
+    partialUpdate.database !== "none" &&
+    partialUpdate.dbSetup === undefined &&
+    requestedStack.dbSetup !== "none" &&
+    !supportsDatabaseSetup(requestedStack.dbSetup, requestedStack.database)
+  ) {
+    requestedStack.dbSetup = "none";
+    changes.push({
+      category: "database",
+      message: `DB Setup set to 'None' (incompatible with ${requestedStack.database})`,
+    });
+  }
+
+  const resolution = resolveStackCompatibility(requestedStack);
+  return changes.length
+    ? { ...resolution, changes: [...changes, ...resolution.changes] }
+    : resolution;
 }
