@@ -121,12 +121,12 @@ export const dependencyVersionMap = {
   oxfmt: "^0.84.0",
   "@shadcn/lint": "^0.2.0",
 
-  eslint: "^10.11.0",
+  eslint: "^10.17.0",
   "@eslint/js": "^10.0.1",
-  "typescript-eslint": "^8.70.1",
-  "eslint-config-prettier": "^10.1.8",
-  prettier: "^3.9.9",
-  globals: "^17.12.0",
+  "typescript-eslint": "^8.77.0",
+  "eslint-config-prettier": "^10.2.0",
+  prettier: "^3.10.3",
+  globals: "^17.15.1",
 
   husky: "^9.1.7",
   lefthook: "^2.3.3",
