@@ -239,7 +239,6 @@ export const dependencyVersionMap = {
   "@effect/platform-bun": "4.2.2",
   "@cloudflare/containers": "^0.3.7",
   "@cloudflare/sandbox": "1.0.3",
-  "workers-ai-provider": "^4.0.0",
   "@aws-sdk/client-sesv2": "^3.1197.0",
   agents: "^0.38.1",
   "@ai-sdk/provider": "^4.0.43",

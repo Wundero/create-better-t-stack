@@ -9854,7 +9854,7 @@ report.[0-9]_.[0-9]_.[0-9]_.[0-9]_.json
   },
   "devDependencies": {}
 }`],
-  ["auth/better-auth/server/base/src/index.ts.hbs", `import { betterAuth } from "better-auth";
+  ["auth/better-auth/server/base/src/index.ts.hbs", `import { betterAuth{{#if (or (eq payments "creem") (eq payments "chargebee"))}}, type Auth{{/if}} } from "better-auth";
 {{#if (includes addons "turnstile")}}
 import { captcha } from "better-auth/plugins";
 {{/if}}
@@ -9876,9 +9876,6 @@ import { createPolarClient } from "./lib/payments";
 {{#if (eq payments "stripe")}}
 import { stripe } from "@better-auth/stripe";
 import Stripe from "stripe";
-{{/if}}
-{{#if (eq payments "autumn")}}
-import { autumn } from "autumn-js/better-auth";
 {{/if}}
 {{#if (eq payments "dodo")}}
 import { dodopayments, checkout, portal, webhooks } from "@dodopayments/better-auth";
@@ -9936,10 +9933,10 @@ export type AuthConfig = {
 {{/if}}
 };
 
-export function createAuth(env: AuthConfig{{#if (ne database "none")}}, database: Database{{/if}}{{#if (ne backend "self")}}, desktopOrigins: readonly string[] = []{{/if}}) {
+export function createAuth(env: AuthConfig{{#if (ne database "none")}}, database: Database{{/if}}{{#if (ne backend "self")}}, desktopOrigins: readonly string[] = []{{/if}}){{#if (or (eq payments "creem") (eq payments "chargebee"))}}: Auth<any>{{/if}} {
 {{#if (eq payments "stripe")}}
   const stripeClient = new Stripe(env.STRIPE_SECRET_KEY, {
-    apiVersion: "2026-08-26.dahlia",
+    apiVersion: "2026-12-16.endive",
   });
 {{/if}}
 {{#if (eq payments "dodo")}}
@@ -10029,9 +10026,6 @@ export function createAuth(env: AuthConfig{{#if (ne database "none")}}, database
           ],
         },
       }),
-{{/if}}
-{{#if (eq payments "autumn")}}
-      autumn(),
 {{/if}}
 {{#if (eq payments "dodo")}}
       dodopayments({
@@ -16950,6 +16944,35 @@ import { createContext } from "@{{projectName}}/api/context";
 import { appRouter } from "@{{projectName}}/api/routers/index";
 import { fetchRequestHandler } from "@trpc/server/adapters/fetch";
 {{/if}}
+{{#if (eq payments "autumn")}}
+	.post("/api/payments/autumn", async (context) => {
+		const session = await auth.api.getSession({ headers: context.request.headers });
+		if (!session?.user) {
+			return context.status(401, { error: "Unauthorized" });
+		}
+
+		const body = (await context.request.json().catch(() => ({}))) as {
+			action?: "state" | "checkout" | "portal";
+			planId?: string;
+		};
+		if (body.action === "checkout") {
+			const url = await createAutumnCheckoutUrl({
+				userId: session.user.id,
+				planId: body.planId ?? "pro",
+				successUrl: \`\${ENV.CORS_ORIGIN}/success\`,
+			});
+			return { url };
+		}
+		if (body.action === "portal") {
+			const url = await createAutumnPortalUrl({
+				userId: session.user.id,
+				returnUrl: \`\${ENV.CORS_ORIGIN}/dashboard\`,
+			});
+			return { url };
+		}
+		return getAutumnPaymentState(session.user.id);
+	})
+{{/if}}
 {{#if (eq api "orpc")}}
 import { OpenAPIHandler } from "@orpc/openapi/fetch";
 import { OpenAPIReferencePlugin } from "@orpc/openapi/plugins";
@@ -16964,6 +16987,9 @@ import { auth } from "@{{projectName}}/auth";
 {{/if}}
 {{#if (eq payments "commet")}}
 import { createCommetCheckoutUrl } from "@{{projectName}}/auth/lib/payments";
+{{/if}}
+{{#if (eq payments "autumn")}}
+import { createAutumnCheckoutUrl, createAutumnPortalUrl, getAutumnPaymentState } from "@{{projectName}}/auth/lib/payments";
 {{/if}}
 
 {{#if (eq api "orpc")}}
@@ -17137,15 +17163,48 @@ import { createContext } from "@{{projectName}}/api/context";
 {{/if}}
 import cors from "cors";
 import express from "express";
+{{#if (eq payments "autumn")}}
+app.post("/api/payments/autumn", async (req, res) => {
+	const session = await auth.api.getSession({ headers: fromNodeHeaders(req.headers) });
+	if (!session?.user) {
+		res.status(401).json({ error: "Unauthorized" });
+		return;
+	}
+
+	const body = (req.body ?? {}) as { action?: "state" | "checkout" | "portal"; planId?: string };
+	if (body.action === "checkout") {
+		const url = await createAutumnCheckoutUrl({
+			userId: session.user.id,
+			planId: body.planId ?? "pro",
+			successUrl: \`\${ENV.CORS_ORIGIN}/success\`,
+		});
+		res.json({ url });
+		return;
+	}
+	if (body.action === "portal") {
+		const url = await createAutumnPortalUrl({
+			userId: session.user.id,
+			returnUrl: \`\${ENV.CORS_ORIGIN}/dashboard\`,
+		});
+		res.json({ url });
+		return;
+	}
+	res.json(await getAutumnPaymentState(session.user.id));
+});
+{{/if}}
+
 {{#if (includes examples "ai")}}
 {{> aiImports}}
 {{/if}}
 {{#if (eq auth "better-auth")}}
 import { auth } from "@{{projectName}}/auth";
-import { toNodeHandler{{#if (eq payments "commet")}}, fromNodeHeaders{{/if}} } from "better-auth/node";
+import { toNodeHandler{{#if (or (eq payments "commet") (eq payments "autumn"))}}, fromNodeHeaders{{/if}} } from "better-auth/node";
 {{/if}}
 {{#if (eq payments "commet")}}
 import { createCommetCheckoutUrl } from "@{{projectName}}/auth/lib/payments";
+{{/if}}
+{{#if (eq payments "autumn")}}
+import { createAutumnCheckoutUrl, createAutumnPortalUrl, getAutumnPaymentState } from "@{{projectName}}/auth/lib/payments";
 {{/if}}
 {{#if (eq auth "clerk")}}
 import { clerkMiddleware } from "@clerk/express";
@@ -17292,6 +17351,40 @@ app.listen({{#if portless}}Number(process.env.PORT) || 3000{{else}}3000{{/if}}, 
 import Fastify from "fastify";
 import fastifyCors from "@fastify/cors";
 
+{{#if (eq payments "autumn")}}
+fastify.post("/api/payments/autumn", async (request, reply) => {
+	const headers = new Headers();
+	Object.entries(request.headers).forEach(([key, value]) => {
+		if (value) headers.append(key, value.toString());
+	});
+	const session = await auth.api.getSession({ headers });
+	if (!session?.user) {
+		reply.status(401).send({ error: "Unauthorized" });
+		return;
+	}
+
+	const body = (request.body ?? {}) as { action?: "state" | "checkout" | "portal"; planId?: string };
+	if (body.action === "checkout") {
+		const url = await createAutumnCheckoutUrl({
+			userId: session.user.id,
+			planId: body.planId ?? "pro",
+			successUrl: \`\${ENV.CORS_ORIGIN}/success\`,
+		});
+		reply.send({ url });
+		return;
+	}
+	if (body.action === "portal") {
+		const url = await createAutumnPortalUrl({
+			userId: session.user.id,
+			returnUrl: \`\${ENV.CORS_ORIGIN}/dashboard\`,
+		});
+		reply.send({ url });
+		return;
+	}
+	reply.send(await getAutumnPaymentState(session.user.id));
+});
+{{/if}}
+
 {{#if (eq api "trpc")}}
 import { fastifyTRPCPlugin, type FastifyTRPCPluginOptions } from "@trpc/server/adapters/fastify";
 import { createContext } from "@{{projectName}}/api/context";
@@ -17317,6 +17410,9 @@ import { auth } from "@{{projectName}}/auth";
 {{/if}}
 {{#if (eq payments "commet")}}
 import { createCommetCheckoutUrl } from "@{{projectName}}/auth/lib/payments";
+{{/if}}
+{{#if (eq payments "autumn")}}
+import { createAutumnCheckoutUrl, createAutumnPortalUrl, getAutumnPaymentState } from "@{{projectName}}/auth/lib/payments";
 {{/if}}
 {{#if (eq auth "clerk")}}
 import { clerkPlugin } from "@clerk/fastify";
@@ -17551,6 +17647,9 @@ import { auth } from "@{{projectName}}/auth";
 {{#if (eq payments "commet")}}
 import { createCommetCheckoutUrl } from "@{{projectName}}/auth/lib/payments";
 {{/if}}
+{{#if (eq payments "autumn")}}
+import { createAutumnCheckoutUrl, createAutumnPortalUrl, getAutumnPaymentState } from "@{{projectName}}/auth/lib/payments";
+{{/if}}
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { logger } from "hono/logger";
@@ -17618,6 +17717,41 @@ app.post("/api/payments/commet/checkout", async (c) => {
 });
 {{/if}}
 
+
+{{#if (eq payments "autumn")}}
+app.post("/api/payments/autumn", async (c) => {
+{{#if (or (eq runtime "workers") (eq serverDeploy "cloudflare") (and (eq backend "self") (eq webDeploy "cloudflare")))}}
+	const authInstance = await createAuth();
+{{else}}
+	const authInstance = auth;
+{{/if}}
+	const session = await authInstance.api.getSession({ headers: c.req.raw.headers });
+	if (!session?.user) {
+		return c.json({ error: "Unauthorized" }, 401);
+	}
+
+	const body = (await c.req.json().catch(() => ({}))) as {
+		action?: "state" | "checkout" | "portal";
+		planId?: string;
+	};
+	if (body.action === "checkout") {
+		const url = await createAutumnCheckoutUrl({
+			userId: session.user.id,
+			planId: body.planId ?? "pro",
+			successUrl: \`\${ENV.CORS_ORIGIN}/success\`,
+		});
+		return c.json({ url });
+	}
+	if (body.action === "portal") {
+		const url = await createAutumnPortalUrl({
+			userId: session.user.id,
+			returnUrl: \`\${ENV.CORS_ORIGIN}/dashboard\`,
+		});
+		return c.json({ url });
+	}
+	return c.json(await getAutumnPaymentState(session.user.id));
+});
+{{/if}}
 {{#if (and (eq auth "better-auth") (eq payments "polar") (or (includes frontend "native-bare") (includes frontend "native-uniwind") (includes frontend "native-unistyles")))}}
 const nativeAppUrl = "{{projectName}}://";
 const allowedNativeProtocols = new Set(["exp:", new URL(nativeAppUrl).protocol]);
@@ -33778,7 +33912,7 @@ export default {{#if (and (includes addons "varlock") (ne webDeploy "cloudflare"
     "@swc/helpers": "^0.5.24",
     "lucide-react": "^1.96.0",
     "next": "^16.5.3",
-    "@wrksz/themes": "^2.0.2",
+    "@wrksz/themes": "^2.1.2",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "sonner": "^2.0.8",
@@ -34065,9 +34199,6 @@ import { getQueryClient, makeTRPCClient, TRPCProvider } from "@/utils/trpc";
 import { Toaster } from "@{{projectName}}/ui/components/sonner";
 {{#unless (eq shadcn.base "react-aria")}}import { TooltipProvider } from "@{{projectName}}/ui/components/tooltip";
 {{/unless}}
-{{#if (eq payments "autumn")}}
-import { AutumnProvider } from "autumn-js/react";
-{{/if}}
 
 {{#if (eq backend "convex")}}
 const convex = new ConvexReactClient(ENV.NEXT_PUBLIC_CONVEX_URL);
@@ -34109,9 +34240,6 @@ export default function Providers({
 {{/if}}
   return (
     <>
-{{#if (eq payments "autumn")}}
-      <AutumnProvider useBetterAuth={true}>
-{{/if}}
       {{#unless (eq shadcn.base "react-aria")}}<TooltipProvider>
       {{/unless}}{{#if (eq backend "convex")}}
         {{#if (eq auth "clerk")}}
@@ -34152,9 +34280,6 @@ export default function Providers({
       </TooltipProvider>
       {{/unless}}
       <Toaster richColors />
-{{#if (eq payments "autumn")}}
-      </AutumnProvider>
-{{/if}}
     </>
   );
 }
@@ -34223,7 +34348,7 @@ export default function Providers({
     "@react-router/serve": "^8.5.5",
     "isbot": "^5.2.8",
     "lucide-react": "^1.96.0",
-    "@wrksz/themes": "^2.0.2",
+    "@wrksz/themes": "^2.1.2",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-router": "^8.5.5",
@@ -34315,9 +34440,6 @@ import { Toaster } from "@{{projectName}}/ui/components/sonner";
 {{#if (usesShadcnDirection shadcn i18n i18nOptions)}}import { LocaleDirectionProvider } from "./components/locale-direction-provider";
 {{else if shadcn.rtl}}import { DirectionProvider } from "@{{projectName}}/ui/components/direction";
 {{/if}}
-{{#if (eq payments "autumn")}}
-import { AutumnProvider } from "autumn-js/react";
-{{/if}}
 {{#if (eq auth "clerk")}}
 import { ClerkProvider{{#if (or (eq backend "convex") (ne api "none"))}}, useAuth{{/if}} } from "@clerk/react-router";
 import { clerkMiddleware, rootAuthLoader } from "@clerk/react-router/server";
@@ -34397,11 +34519,9 @@ export function Layout({ children }: { children: React.ReactNode }) {
       <body>
         {{#if (usesShadcnDirection shadcn i18n i18nOptions)}}<LocaleDirectionProvider>
         {{else if shadcn.rtl}}<DirectionProvider direction="rtl">
-        {{/if}}{{#if (eq payments "autumn")}}<AutumnProvider useBetterAuth={true}>
-        {{/if}}{{#unless (eq shadcn.base "react-aria")}}<TooltipProvider>{children}</TooltipProvider>{{else}}{children}{{/unless}}
+        {{/if}}        {{#unless (eq shadcn.base "react-aria")}}<TooltipProvider>{children}</TooltipProvider>{{else}}{children}{{/unless}}
         <ScrollRestoration />
-        <Scripts />{{#if (eq payments "autumn")}}
-        </AutumnProvider>{{/if}}{{#if (usesShadcnDirection shadcn i18n i18nOptions)}}
+        <Scripts />{{#if (usesShadcnDirection shadcn i18n i18nOptions)}}
         </LocaleDirectionProvider>
         {{else if shadcn.rtl}}
         </DirectionProvider>{{/if}}
@@ -34811,7 +34931,7 @@ export default defineConfig({{#if (and (eq webDeploy "vercel") (not (or (include
 		"@tailwindcss/vite": "^4.3.5",
 		"@tanstack/react-router": "^1.172.1",
 		"lucide-react": "^1.96.0",
-        "@wrksz/themes": "^2.0.2",
+        "@wrksz/themes": "^2.1.2",
 		"react": "^19.3.1",
 		"react-dom": "^19.3.1",
         "sonner": "^2.0.8"
@@ -35018,9 +35138,6 @@ import { Toaster } from "@{{projectName}}/ui/components/sonner";
 {{#if (usesShadcnDirection shadcn i18n i18nOptions)}}import { LocaleDirectionProvider } from "@/components/locale-direction-provider";
 {{else if shadcn.rtl}}import { DirectionProvider } from "@{{projectName}}/ui/components/direction";
 {{/if}}
-{{#if (eq payments "autumn")}}
-import { AutumnProvider } from "autumn-js/react";
-{{/if}}
 {{#if (eq api "orpc")}}
 import { link, orpc } from "@/utils/orpc";
 import type { QueryClient } from "@tanstack/react-query";
@@ -35089,9 +35206,6 @@ function RootComponent() {
     {{else if shadcn.rtl}}<DirectionProvider direction="rtl">
     {{/if}}{{#unless (eq shadcn.base "react-aria")}}<TooltipProvider>{{else}}<>{{/unless}}
       <HeadContent />
-{{#if (eq payments "autumn")}}
-      <AutumnProvider useBetterAuth={true}>
-{{/if}}
       {{#if (eq api "orpc")}}
         <ThemeProvider
           attribute="class"
@@ -35119,9 +35233,6 @@ function RootComponent() {
         <Toaster richColors />
       </ThemeProvider>
       {{/if}}
-{{#if (eq payments "autumn")}}
-      </AutumnProvider>
-{{/if}}
       <TanStackRouterDevtools position="bottom-left" />
       {{#if (or (eq api "orpc") (eq api "trpc"))}}
       <ReactQueryDevtools position="bottom" buttonPosition="bottom-right" />
@@ -35515,9 +35626,6 @@ import {
 import { TanStackRouterDevtools } from "@tanstack/react-router-devtools";
 import Header from "../components/header";
 import appCss from "../index.css?url";
-{{#if (eq payments "autumn")}}
-import { AutumnProvider } from "autumn-js/react";
-{{/if}}
 {{#if (eq backend "convex")}}
 import type { QueryClient } from "@tanstack/react-query";
 import type { ConvexQueryClient } from "@convex-dev/react-query";
@@ -35772,8 +35880,7 @@ function RootDocument() {
       <body>
         {{#if (usesShadcnDirection shadcn i18n i18nOptions)}}<LocaleDirectionProvider>
         {{else if shadcn.rtl}}<DirectionProvider direction="rtl">
-        {{/if}}{{#if (eq payments "autumn")}}<AutumnProvider useBetterAuth={true}>
-{{/if}}{{#unless (eq shadcn.base "react-aria")}}<TooltipProvider>{{/unless}}
+        {{/if}}{{#unless (eq shadcn.base "react-aria")}}<TooltipProvider>{{/unless}}
           <div className="grid h-svh grid-rows-[auto_1fr]">
             <Header />
             <Outlet />
@@ -35784,8 +35891,7 @@ function RootDocument() {
           <ReactQueryDevtools position="bottom" buttonPosition="bottom-right" />
           {{/unless}}
           <Scripts />
-        {{#unless (eq shadcn.base "react-aria")}}</TooltipProvider>{{/unless}}{{#if (eq payments "autumn")}}
-        </AutumnProvider>{{/if}}{{#if (usesShadcnDirection shadcn i18n i18nOptions)}}
+        {{#unless (eq shadcn.base "react-aria")}}</TooltipProvider>{{/unless}}{{#if (usesShadcnDirection shadcn i18n i18nOptions)}}
         </LocaleDirectionProvider>
         {{else if shadcn.rtl}}
         </DirectionProvider>{{/if}}
@@ -49822,7 +49928,7 @@ export default WelcomeEmail;
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",
     "lucide-react": "^1.96.0",
-    "@wrksz/themes": "^2.0.2",
+    "@wrksz/themes": "^2.1.2",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "sonner": "^2.0.8",
@@ -51563,7 +51669,158 @@ export { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider }
   "exclude": ["node_modules"]
 }
 `],
-  ["payments/autumn/web/react/base/src/lib/payments.ts.hbs", `import { useCustomer } from "autumn-js/react";
+  ["payments/autumn/fullstack/next/src/app/api/payments/autumn/route.ts.hbs", `{{#if (or (eq runtime "workers") (eq serverDeploy "cloudflare") (and (eq backend "self") (eq webDeploy "cloudflare")))}}
+import { createAuth } from "@{{projectName}}/auth";
+{{else}}
+import { auth } from "@{{projectName}}/auth";
+{{/if}}
+import {
+	createAutumnCheckoutUrl,
+	createAutumnPortalUrl,
+	getAutumnPaymentState,
+} from "@{{projectName}}/auth/lib/payments";
+
+export async function POST(request: Request) {
+{{#if (or (eq runtime "workers") (eq serverDeploy "cloudflare") (and (eq backend "self") (eq webDeploy "cloudflare")))}}
+	const auth = await createAuth();
+{{/if}}
+	const session = await auth.api.getSession({ headers: request.headers });
+	if (!session?.user) {
+		return Response.json({ error: "Unauthorized" }, { status: 401 });
+	}
+
+	const body = (await request.json().catch(() => ({}))) as {
+		action?: "state" | "checkout" | "portal";
+		planId?: string;
+	};
+	if (body.action === "checkout") {
+		const url = await createAutumnCheckoutUrl({
+			userId: session.user.id,
+			planId: body.planId ?? "pro",
+			successUrl: new URL("/success", request.url).toString(),
+		});
+		return Response.json({ url });
+	}
+	if (body.action === "portal") {
+		const url = await createAutumnPortalUrl({
+			userId: session.user.id,
+			returnUrl: new URL("/dashboard", request.url).toString(),
+		});
+		return Response.json({ url });
+	}
+	return Response.json(await getAutumnPaymentState(session.user.id));
+}
+`],
+  ["payments/autumn/fullstack/tanstack-start/src/routes/api/payments/autumn.ts.hbs", `{{#if (eq backend "self")}}
+{{#if (or (eq runtime "workers") (eq serverDeploy "cloudflare") (and (eq backend "self") (eq webDeploy "cloudflare")))}}
+import { createAuth } from '@{{projectName}}/auth'
+{{else}}
+import { auth } from '@{{projectName}}/auth'
+{{/if}}
+{{else}}
+import { createAuth } from '@{{projectName}}/auth'
+{{/if}}
+import { createAutumnCheckoutUrl, createAutumnPortalUrl, getAutumnPaymentState } from '@{{projectName}}/auth/lib/payments'
+import { createFileRoute } from '@tanstack/react-router'
+
+export const Route = createFileRoute('/api/payments/autumn')({
+  server: {
+    handlers: {
+      POST: async ({ request }) => {
+        {{#if (or (eq runtime "workers") (eq serverDeploy "cloudflare") (and (eq backend "self") (eq webDeploy "cloudflare")))}}
+        const auth = await createAuth()
+        {{/if}}
+        const session = await auth.api.getSession({ headers: request.headers })
+        if (!session?.user) {
+          return Response.json({ error: 'Unauthorized' }, { status: 401 })
+        }
+
+        const body = (await request.json().catch(() => ({}))) as {
+          action?: 'state' | 'checkout' | 'portal'
+          planId?: string
+        }
+        if (body.action === 'checkout') {
+          const url = await createAutumnCheckoutUrl({
+            userId: session.user.id,
+            planId: body.planId ?? 'pro',
+            successUrl: new URL('/success', request.url).toString(),
+          })
+          return Response.json({ url })
+        }
+        if (body.action === 'portal') {
+          const url = await createAutumnPortalUrl({
+            userId: session.user.id,
+            returnUrl: new URL('/dashboard', request.url).toString(),
+          })
+          return Response.json({ url })
+        }
+        return Response.json(await getAutumnPaymentState(session.user.id))
+      },
+    },
+  },
+})
+`],
+  ["payments/autumn/server/base/src/lib/payments.ts.hbs", `import { Autumn } from "autumn-js";
+
+function getAutumnClient(): Autumn {
+  const secretKey = process.env.AUTUMN_SECRET_KEY;
+  if (!secretKey) {
+    throw new Error("AUTUMN_SECRET_KEY is not set");
+  }
+  return new Autumn({ secretKey });
+}
+
+export async function getAutumnPaymentState(userId: string): Promise<{
+  isActive: boolean;
+  planLabel: string;
+}> {
+  const customer = await getAutumnClient().customers.getOrCreate({ customerId: userId });
+  const isActive = customer.subscriptions.some((subscription) => subscription.status === "active");
+  return { isActive, planLabel: isActive ? "Pro" : "Free" };
+}
+
+export async function createAutumnCheckoutUrl(params: {
+  userId: string;
+  planId: string;
+  successUrl: string;
+}): Promise<string | null> {
+  const autumn = getAutumnClient();
+  await autumn.customers.getOrCreate({ customerId: params.userId });
+  const result = await autumn.billing.attach({
+    customerId: params.userId,
+    planId: params.planId,
+    successUrl: params.successUrl,
+  });
+  return result.paymentUrl ?? null;
+}
+
+export async function createAutumnPortalUrl(params: {
+  userId: string;
+  returnUrl: string;
+}): Promise<string> {
+  const result = await getAutumnClient().billing.openCustomerPortal({
+    customerId: params.userId,
+    returnUrl: params.returnUrl,
+  });
+  return result.url;
+}
+`],
+  ["payments/autumn/web/react/base/src/lib/payments.ts.hbs", `import { useEffect, useState } from "react";
+{{#if (ne backend "self")}}
+{{#unless (includes frontend "next")}}
+import { ENV } from "../env{{#if (eq webDeploy "cloudflare")}}.public{{/if}}";
+{{/unless}}
+{{/if}}
+
+const PRO_PLAN_ID = "pro";
+
+{{#if (eq backend "self")}}
+const AUTUMN_URL = "/api/payments/autumn";
+{{else if (includes frontend "next")}}
+const AUTUMN_URL = \`\${process.env.NEXT_PUBLIC_SERVER_URL!}/api/payments/autumn\`;
+{{else}}
+const AUTUMN_URL = \`\${ENV.VITE_SERVER_URL.replace(/\\/$/, "")}/api/payments/autumn\`;
+{{/if}}
 
 export interface PaymentState {
   isActive: boolean;
@@ -51576,17 +51833,54 @@ export function usePayment(): {
   checkout: () => Promise<void>;
   portal: () => Promise<void>;
 } {
-  const { data, isLoading, attach, openCustomerPortal } = useCustomer();
+  const [isActive, setIsActive] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
 
-  const isActive =
-    data?.subscriptions?.some((subscription) => subscription.status === "active") ?? false;
+  useEffect(() => {
+    let cancelled = false;
+
+    async function load() {
+      const response = await fetch(AUTUMN_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ action: "state" }),
+      });
+      if (cancelled) return;
+      if (response.ok) {
+        const data = (await response.json()) as { isActive?: boolean };
+        if (!cancelled) setIsActive(Boolean(data.isActive));
+      }
+      if (!cancelled) setIsLoading(false);
+    }
+
+    void load();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const runAction = async (action: "checkout" | "portal") => {
+    const response = await fetch(AUTUMN_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "include",
+      body: JSON.stringify(action === "checkout" ? { action, planId: PRO_PLAN_ID } : { action }),
+    });
+    if (!response.ok) return;
+    const data = (await response.json()) as { url?: string | null };
+    if (data.url) {
+      window.location.href = data.url;
+    }
+  };
 
   const checkout = async (): Promise<void> => {
-    await attach({ planId: "pro", successUrl: "/success" });
+    await runAction("checkout");
   };
 
   const portal = async (): Promise<void> => {
-    await openCustomerPortal({ returnUrl: "/dashboard" });
+    await runAction("portal");
   };
 
   return {
@@ -51619,7 +51913,7 @@ export interface PaymentState {
 export async function getPaymentState(): Promise<PaymentState> {
   const { data, error } = await authClient.subscription.list();
   const isActive =
-    !error && (data ?? []).some((subscription) => ACTIVE_STATUSES.includes(subscription.status));
+    !error && (data ?? []).some((subscription: { status: string }) => ACTIVE_STATUSES.includes(subscription.status));
   return { isActive, planLabel: isActive ? "Pro" : "Free" };
 }
 
@@ -51663,7 +51957,7 @@ export function usePayment(): {
     const { data, error } = await $authClient.subscription.list();
     isActive.value =
       !error &&
-      (data ?? []).some((subscription) => ACTIVE_STATUSES.includes(subscription.status));
+      (data ?? []).some((subscription: { status: string }) => ACTIVE_STATUSES.includes(subscription.status));
     isLoading.value = false;
   });
 
@@ -51719,7 +52013,7 @@ export function usePayment(): {
       if (cancelled) return;
       setIsActive(
         !error &&
-          (data ?? []).some((subscription) => ACTIVE_STATUSES.includes(subscription.status)),
+          (data ?? []).some((subscription: { status: string }) => ACTIVE_STATUSES.includes(subscription.status)),
       );
       setIsLoading(false);
     }
@@ -51779,7 +52073,7 @@ export function usePayment(): {
     const { data, error } = await authClient.subscription.list();
     setIsActive(
       !error &&
-        (data ?? []).some((subscription) => ACTIVE_STATUSES.includes(subscription.status)),
+        (data ?? []).some((subscription: { status: string }) => ACTIVE_STATUSES.includes(subscription.status)),
     );
     setIsLoading(false);
   });
@@ -51836,7 +52130,7 @@ function ensureLoaded(): void {
   void authClient.subscription.list().then(({ data, error }) => {
     isActive.set(
       !error &&
-        (data ?? []).some((subscription) => ACTIVE_STATUSES.includes(subscription.status)),
+        (data ?? []).some((subscription: { status: string }) => ACTIVE_STATUSES.includes(subscription.status)),
     );
     isLoading.set(false);
   });
@@ -52184,9 +52478,9 @@ export async function checkout(): Promise<void> {
 }
 
 export async function portal(): Promise<void> {
-  const { data, error } = await authClient.customer.portal();
-  if (error || !data?.url) return;
-  window.location.href = data.url;
+  const { url } = await authClient.customer.portal();
+  if (!url) return;
+  window.location.href = url;
 }
 `],
   ["payments/commet/web/nuxt/app/lib/payments.ts.hbs", `import type { ComputedRef, Ref } from "vue";
@@ -52309,9 +52603,9 @@ export function usePayment(): {
   };
 
   const portal = async () => {
-    const { data, error } = await authClient.customer.portal();
-    if (error || !data?.url) return;
-    window.location.href = data.url;
+    const { url } = await authClient.customer.portal();
+    if (!url) return;
+    window.location.href = url;
   };
 
   return {
@@ -52375,9 +52669,9 @@ export function usePayment(): {
   };
 
   const portal = async (): Promise<void> => {
-    const { data, error } = await authClient.customer.portal();
-    if (error || !data?.url) return;
-    window.location.href = data.url;
+    const { url } = await authClient.customer.portal();
+    if (!url) return;
+    window.location.href = url;
   };
 
   return { state, isLoading, checkout, portal };
@@ -52436,9 +52730,9 @@ async function checkout(): Promise<void> {
 }
 
 async function portal(): Promise<void> {
-  const { data, error } = await authClient.customer.portal();
-  if (error || !data?.url) return;
-  window.location.href = data.url;
+  const { url } = await authClient.customer.portal();
+  if (!url) return;
+  window.location.href = url;
 }
 
 export function usePayment(): {
@@ -53277,7 +53571,7 @@ export const getPayment = createServerFn({ method: "GET" })
 
 export function createStripeClient(config: { STRIPE_SECRET_KEY: string }) {
   return new Stripe(config.STRIPE_SECRET_KEY, {
-    apiVersion: "2026-08-26.dahlia",
+    apiVersion: "2026-12-16.endive",
   });
 }
 `],
@@ -53542,4 +53836,4 @@ export function usePayment(): {
 `]
 ]);
 
-export const TEMPLATE_COUNT = 872;
+export const TEMPLATE_COUNT = 875;

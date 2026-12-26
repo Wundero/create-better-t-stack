@@ -781,7 +781,7 @@ describe("routing generation", () => {
       }),
     );
     expect(next.readFile("apps/web/src/components/header.tsx") ?? "").toContain(
-      "href={localeHref(to)}",
+      "href={localeHref(to) as Route}",
     );
     expect(next.exists("apps/web/src/i18n-link.ts")).toBe(true);
 
