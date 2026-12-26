@@ -119,7 +119,7 @@ export const dependencyVersionMap = {
 
   oxlint: "^1.99.0",
   oxfmt: "^0.84.0",
-  "@shadcn/lint": "^0.2.0",
+  "@shadcn/lint": "^0.2.5",
 
   eslint: "^10.17.0",
   "@eslint/js": "^10.0.1",
